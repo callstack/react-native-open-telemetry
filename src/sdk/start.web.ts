@@ -10,6 +10,10 @@ import {noopHandle} from './noop';
 import {sessionProcessor, webSession} from './session';
 import {register, startOnce, TAG} from './shared';
 
+const traceIds = new RandomIdGenerator();
+const newSessionId = () =>
+  traceIds.generateTraceId().replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, '$1-$2-4$3-a$4-$5').toUpperCase();
+
 function isHttpUrl(url: string): boolean {
   try {
     const u = new URL(url);
@@ -38,8 +42,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   });
   const exporter = new OTLPTraceExporter({url: exportConfig.url, headers: exportConfig.headers});
   const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
-  const ids = new RandomIdGenerator();
-  const current = webSession(backgroundInactivityTimeout, maxLifetime, testMode ? sequentialSessionId : () => ids.generateTraceId());
+  const current = webSession(backgroundInactivityTimeout, maxLifetime, testMode ? sequentialSessionId : newSessionId);
   return register(
     new TracerProvider({
       resource,

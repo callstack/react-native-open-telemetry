@@ -46,7 +46,7 @@ class HybridOtel : HybridOtelSpec() {
   override fun getSession(): SeamSession {
     val sessions = checkNotNull(OtelCore.instance) { "not initialized" }.sessions
     val s = sessions.current()
-    return SeamSession(s.id, s.previousId, s.startEpochNanos / 1e6, sessions.maxLifetime.inWholeMilliseconds.toDouble())
+    return SeamSession(s.id, s.previousId, s.startTimestamp / 1e6, sessions.maxLifetime.inWholeMilliseconds.toDouble())
   }
 
   private val io = CoroutineScope(Dispatchers.IO)

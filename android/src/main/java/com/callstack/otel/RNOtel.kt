@@ -14,6 +14,7 @@ import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.InitResult
 import com.callstack.otel.core.OtelCore
 import com.margelo.nitro.callstack.otel.BuildConfig
+import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
@@ -63,6 +64,9 @@ object RNOtel {
     val provider = OtelCore.instance?.tracerProvider ?: OpenTelemetry.noop().tracerProvider
     return provider.tracerBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
   }
+
+  @JvmField
+  val sessionProvider = SessionProvider { OtelCore.instance?.sessions?.getSessionId().orEmpty() }
 
   @JvmStatic
   fun setGlobalAttributes(attributes: Attributes) {

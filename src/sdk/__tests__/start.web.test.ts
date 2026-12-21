@@ -174,3 +174,10 @@ describe('web session', () => {
     expect(current()).toMatchObject({id: 's2', previousId: 's1'});
   });
 });
+
+test('session ids are uppercase v4 UUIDs, as on Android and iOS', () => {
+  const exporter = new InMemorySpanExporter();
+  const h = startReactNativeSdk({...CONFIG, spanProcessors: [new SimpleSpanProcessor({exporter})]});
+  h.tracerProvider.getTracer('t').startSpan('s').end();
+  expect(exporter.getFinishedSpans()[0]!.attributes['session.id']).toMatch(/^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-A[0-9A-F]{3}-[0-9A-F]{12}$/);
+});

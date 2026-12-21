@@ -5,33 +5,36 @@
 
 package com.callstack.otel.core
 
+import io.opentelemetry.android.session.Session
+import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.context.Context
 import io.opentelemetry.sdk.common.Clock
-import io.opentelemetry.sdk.trace.IdGenerator
 import io.opentelemetry.sdk.trace.ReadWriteSpan
 import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SpanProcessor
 import kotlin.time.Duration
 
-data class Session(val id: String, val previousId: String?, val startEpochNanos: Long)
+data class LinkedSession(override val id: String, override val startTimestamp: Long, val previousId: String?) : Session
 
 class SessionManager(
   private val clock: Clock,
   private val backgroundInactivityTimeout: Duration,
   val maxLifetime: Duration,
-  private val ids: IdGenerator,
-) : SpanProcessor {
-  private var session: Session? = null
+  private val newId: () -> String,
+) : SpanProcessor, SessionProvider {
+  private var session: LinkedSession? = null
   private var foreground = true
   private var backgroundStartNanos = 0L
   private var expiredOnForeground = false
 
-  @Synchronized fun current(): Session {
+  @Synchronized fun current(): LinkedSession {
     session?.takeUnless(::hasExpired)?.let { return it }
     expiredOnForeground = false
     backgroundStartNanos = clock.nanoTime()
-    return Session(ids.generateTraceId(), session?.id, clock.now()).also { session = it }
+    return LinkedSession(newId(), clock.now(), session?.id).also { session = it }
   }
+
+  override fun getSessionId() = current().id
 
   @Synchronized fun onForeground() {
     expiredOnForeground = hasTimedOut()
@@ -47,7 +50,7 @@ class SessionManager(
     expiredOnForeground ||
       (!foreground && clock.nanoTime() - backgroundStartNanos >= backgroundInactivityTimeout.inWholeNanoseconds)
 
-  private fun hasExpired(s: Session) = clock.now() - s.startEpochNanos >= maxLifetime.inWholeNanoseconds || hasTimedOut()
+  private fun hasExpired(s: Session) = clock.now() - s.startTimestamp >= maxLifetime.inWholeNanoseconds || hasTimedOut()
 
   override fun onStart(parentContext: Context, span: ReadWriteSpan) {
     val s = current()

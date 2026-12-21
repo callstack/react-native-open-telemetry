@@ -162,7 +162,7 @@ RNOtel.start { c in c.session = .init(backgroundInactivityTimeout: 5 * 60, maxLi
 startReactNativeSdk({ session: { backgroundInactivityTimeout: 5 * 60_000, maxLifetime: 60 * 60_000 } }); // ms
 ```
 
-On iOS the session is registered with opentelemetry-swift's `SessionManagerProvider`, so its `SessionSpanProcessor` and `SessionLogRecordProcessor` use the same session by default.
+`session.id` is an uppercase UUID on every platform. OpenTelemetry's own tools can read the same session: on Android pass `RNOtel.sessionProvider` (opentelemetry-android's `SessionProvider`); on iOS it is registered with opentelemetry-swift's `SessionManagerProvider`, which its `SessionSpanProcessor` and `SessionLogRecordProcessor` use by default.
 
 ### 3. Connect JS and Native spans (optional)
 

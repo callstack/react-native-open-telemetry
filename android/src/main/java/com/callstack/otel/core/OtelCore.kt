@@ -11,6 +11,7 @@ import io.opentelemetry.sdk.resources.Resource
 import io.opentelemetry.sdk.trace.IdGenerator
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.hours
@@ -65,7 +66,7 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     clock = DeviceClock,
     backgroundInactivityTimeout = if (testMode) 2.seconds else config.backgroundInactivityTimeout ?: 15.minutes,
     maxLifetime = if (testMode) 30.seconds else config.maxLifetime ?: 4.hours,
-    ids = if (testMode) SequentialIds("0c") else IdGenerator.random(),
+    newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
 
   val tracerProvider: SdkTracerProvider = SdkTracerProvider.builder()
