@@ -54,6 +54,12 @@
                   "value": {
                     "intValue": "0"
                   }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
                 }
               ],
               "status": {},

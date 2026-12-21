@@ -11,6 +11,7 @@ import com.facebook.proguard.annotations.DoNotStrip
 import com.margelo.nitro.core.Promise
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlin.time.Duration.Companion.milliseconds
 
 @DoNotStrip
 @Keep
@@ -23,6 +24,8 @@ class HybridOtel : HybridOtelSpec() {
         resourceAttributes = attributesOf(it.resourceAttributes),
         exportUrl = it.exportUrl,
         exportHeaders = it.exportHeaders.mapNotNull { h -> h.value.asFifthOrNull()?.let { v -> h.key to v } }.toMap(),
+        backgroundInactivityTimeout = it.backgroundInactivityTimeout?.milliseconds,
+        maxLifetime = it.maxLifetime?.milliseconds,
       )
     })
     return SeamInitResult(r.alreadyInitialized, r.testMode, r.error)
@@ -39,6 +42,12 @@ class HybridOtel : HybridOtelSpec() {
 
   override fun setGlobalAttributes(set: Array<SeamAttribute>, remove: Array<String>): Array<SeamAttribute> =
     seamAttributesOf(GlobalAttributes.update(attributesOf(set), remove.toList()))
+
+  override fun getSession(): SeamSession {
+    val sessions = checkNotNull(OtelCore.instance) { "not initialized" }.sessions
+    val s = sessions.current()
+    return SeamSession(s.id, s.previousId, s.startTimestamp / 1e6, sessions.maxLifetime.inWholeMilliseconds.toDouble())
+  }
 
   private val io = CoroutineScope(Dispatchers.IO)
 }

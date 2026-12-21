@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {AppState, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
 import {setGlobalAttributes, startReactNativeSdk} from 'react-native-open-telemetry';
 import {getOtel} from '../../src/native/otel';
@@ -15,7 +15,20 @@ g.__otelFirstPatch ??= {then: Promise.prototype.then, setTimeout: g.setTimeout};
 const patchIdentity = () =>
   `${g.__otelFirstPatch.then === Promise.prototype.then && g.__otelFirstPatch.setTimeout === g.setTimeout ? 'same' : 'changed'} refreshes=${g.__otelRefreshes ?? 0}`;
 
-async function runScenario(name: string) {
+const backgrounded = (onWait: (waiting: boolean) => void) => () =>
+  new Promise<void>(resolve => {
+    let left = false;
+    onWait(true);
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'background') left = true;
+      if (state !== 'active' || !left) return;
+      sub.remove();
+      onWait(false);
+      resolve();
+    });
+  });
+
+async function runScenario(name: string, onWait: (waiting: boolean) => void) {
   const s = allScenarios().find(x => x.name === name)!;
   const sdk = startReactNativeSdk();
   await s.run({
@@ -24,6 +37,7 @@ async function runScenario(name: string) {
     at,
     native: NitroModules.createHybridObject<TestNative>('TestNative'),
     setGlobalAttributes,
+    backgrounded: backgrounded(onWait),
   });
   if (!NO_FLUSH.has(name)) await sdk.forceFlush();
 }
@@ -38,9 +52,10 @@ export function ScenariosScreen() {
   }, []);
 
   const [running, setRunning] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
   useEffect(() => {
     if (!running) return;
-    runScenario(running).then(
+    runScenario(running, setWaiting).then(
       () => setStatus('done'),
       e => setStatus(`error ${String(e)}`),
     ).finally(() => setRunning(null));
@@ -65,6 +80,7 @@ export function ScenariosScreen() {
     <ScrollView contentContainerStyle={styles.container}>
       <Text testID="native-test-mode">{testMode}</Text>
       {status === 'done' && <Text testID="scenario-done">done</Text>}
+      {waiting && <Text testID="waiting-background">waiting for background</Text>}
       {status.startsWith('error') && <Text testID="scenario-error">{status}</Text>}
       {TEST_MODE && (
         <View style={styles.chips}>

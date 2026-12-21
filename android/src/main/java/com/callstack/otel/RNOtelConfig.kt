@@ -2,20 +2,31 @@ package com.callstack.otel
 
 import com.callstack.otel.core.CoreConfig
 import io.opentelemetry.api.common.Attributes
+import kotlin.time.Duration
 
 class RNOtelConfig {
   var serviceName: String = ""
   var serviceVersion: String? = null
   var resourceAttributes: Map<String, String> = emptyMap()
   private var export = Export()
+  private var session = Session()
 
   class Export {
     var url: String = ""
     var headers: Map<String, String> = emptyMap()
   }
 
+  class Session {
+    var backgroundInactivityTimeout: Duration? = null
+    var maxLifetime: Duration? = null
+  }
+
   fun export(block: Export.() -> Unit) {
     export = Export().apply(block)
+  }
+
+  fun session(block: Session.() -> Unit) {
+    session = Session().apply(block)
   }
 
   internal fun toCore() = CoreConfig(
@@ -24,5 +35,7 @@ class RNOtelConfig {
     resourceAttributes = Attributes.builder().apply { resourceAttributes.forEach { (k, v) -> put(k, v) } }.build(),
     exportUrl = export.url,
     exportHeaders = export.headers,
+    backgroundInactivityTimeout = session.backgroundInactivityTimeout,
+    maxLifetime = session.maxLifetime,
   )
 }

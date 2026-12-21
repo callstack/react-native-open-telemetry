@@ -48,10 +48,12 @@ namespace margelo::nitro::callstack::otel {
     std::vector<SeamAttribute> resourceAttributes     SWIFT_PRIVATE;
     std::string exportUrl     SWIFT_PRIVATE;
     std::vector<SeamAttribute> exportHeaders     SWIFT_PRIVATE;
+    std::optional<double> backgroundInactivityTimeout     SWIFT_PRIVATE;
+    std::optional<double> maxLifetime     SWIFT_PRIVATE;
 
   public:
     SeamConfig() = default;
-    explicit SeamConfig(std::string serviceName, std::optional<std::string> serviceVersion, std::vector<SeamAttribute> resourceAttributes, std::string exportUrl, std::vector<SeamAttribute> exportHeaders): serviceName(serviceName), serviceVersion(serviceVersion), resourceAttributes(resourceAttributes), exportUrl(exportUrl), exportHeaders(exportHeaders) {}
+    explicit SeamConfig(std::string serviceName, std::optional<std::string> serviceVersion, std::vector<SeamAttribute> resourceAttributes, std::string exportUrl, std::vector<SeamAttribute> exportHeaders, std::optional<double> backgroundInactivityTimeout, std::optional<double> maxLifetime): serviceName(serviceName), serviceVersion(serviceVersion), resourceAttributes(resourceAttributes), exportUrl(exportUrl), exportHeaders(exportHeaders), backgroundInactivityTimeout(backgroundInactivityTimeout), maxLifetime(maxLifetime) {}
 
   public:
     friend bool operator==(const SeamConfig& lhs, const SeamConfig& rhs) = default;
@@ -71,7 +73,9 @@ namespace margelo::nitro {
         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "serviceVersion"))),
         JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "resourceAttributes"))),
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "exportUrl"))),
-        JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "exportHeaders")))
+        JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "exportHeaders"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "backgroundInactivityTimeout"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::callstack::otel::SeamConfig& arg) {
@@ -81,6 +85,8 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "resourceAttributes"), JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::toJSI(runtime, arg.resourceAttributes));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "exportUrl"), JSIConverter<std::string>::toJSI(runtime, arg.exportUrl));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "exportHeaders"), JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::toJSI(runtime, arg.exportHeaders));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "backgroundInactivityTimeout"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.backgroundInactivityTimeout));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.maxLifetime));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -96,6 +102,8 @@ namespace margelo::nitro {
       if (!JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "resourceAttributes")))) return false;
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "exportUrl")))) return false;
       if (!JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "exportHeaders")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "backgroundInactivityTimeout")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime")))) return false;
       return true;
     }
   };

@@ -58,6 +58,7 @@ namespace margelo::nitro::callstack::otel {
     void handOff(const std::vector<SeamSpan>& spans) override;
     std::shared_ptr<Promise<void>> flush(double timeoutMs) override;
     std::vector<SeamAttribute> setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) override;
+    SeamSession getSession() override;
 
   private:
     jni::global_ref<JHybridOtelSpec::JavaPart> _javaPart;

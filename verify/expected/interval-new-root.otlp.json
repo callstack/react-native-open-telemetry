@@ -25,7 +25,15 @@
               "startTimeUnixNano": "1767225600000000000",
               "endTimeUnixNano": "1767225600000400000",
               "status": {},
-              "flags": 257
+              "flags": 257,
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ]
             },
             {
               "traceId": "0a000000000000000000000000000002",
@@ -35,7 +43,15 @@
               "startTimeUnixNano": "1767225600000100000",
               "endTimeUnixNano": "1767225600000101000",
               "status": {},
-              "flags": 257
+              "flags": 257,
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ]
             },
             {
               "traceId": "0a000000000000000000000000000003",
@@ -45,7 +61,15 @@
               "startTimeUnixNano": "1767225600000200000",
               "endTimeUnixNano": "1767225600000201000",
               "status": {},
-              "flags": 257
+              "flags": 257,
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ]
             },
             {
               "traceId": "0a000000000000000000000000000001",
@@ -56,7 +80,15 @@
               "startTimeUnixNano": "1767225600000300000",
               "endTimeUnixNano": "1767225600000301000",
               "status": {},
-              "flags": 257
+              "flags": 257,
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ]
             }
           ]
         }

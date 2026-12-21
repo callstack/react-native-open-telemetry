@@ -1,7 +1,9 @@
 package com.callstack.otel.core
 
+import android.os.SystemClock
 import com.margelo.nitro.callstack.otel.SeamSpan
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter
+import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SpanExporter
@@ -9,14 +11,23 @@ import io.opentelemetry.sdk.resources.Resource
 import io.opentelemetry.sdk.trace.IdGenerator
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
-private class SequentialIds : IdGenerator {
+private class SequentialIds(private val prefix: String) : IdGenerator {
   private val t = AtomicLong()
   private val s = AtomicLong()
-  override fun generateTraceId() = "0b" + t.incrementAndGet().toString().padStart(30, '0')
-  override fun generateSpanId() = "0b" + s.incrementAndGet().toString().padStart(14, '0')
+  override fun generateTraceId() = prefix + t.incrementAndGet().toString().padStart(30, '0')
+  override fun generateSpanId() = prefix + s.incrementAndGet().toString().padStart(14, '0')
+}
+
+private object DeviceClock : Clock {
+  override fun now() = Clock.getDefault().now()
+  override fun nanoTime() = SystemClock.elapsedRealtimeNanos()
 }
 
 const val DISTRO_NAME = "react-native-open-telemetry"
@@ -51,11 +62,19 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     },
   ).apply { if (testMode) setScheduleDelay(120, TimeUnit.SECONDS) }.build()
 
+  val sessions = SessionManager(
+    clock = DeviceClock,
+    backgroundInactivityTimeout = if (testMode) 2.seconds else config.backgroundInactivityTimeout ?: 15.minutes,
+    maxLifetime = if (testMode) 30.seconds else config.maxLifetime ?: 4.hours,
+    newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
+  )
+
   val tracerProvider: SdkTracerProvider = SdkTracerProvider.builder()
     .setResource(resource)
     .addSpanProcessor(GlobalAttributes)
+    .addSpanProcessor(sessions)
     .addSpanProcessor(bsp)
-    .apply { if (testMode) setIdGenerator(SequentialIds()) }
+    .apply { if (testMode) setIdGenerator(SequentialIds("0b")) }
     .build()
 
   fun handOff(spans: Array<SeamSpan>) {

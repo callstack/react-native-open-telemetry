@@ -101,9 +101,15 @@
                   }
                 },
                 {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
                   "key": "str",
                   "value": {
-                    "stringValue": "zażółć 🚀"
+                    "stringValue": "za\u017c\u00f3\u0142\u0107 \ud83d\ude80"
                   }
                 },
                 {

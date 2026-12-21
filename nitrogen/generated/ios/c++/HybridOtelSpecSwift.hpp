@@ -30,6 +30,8 @@ namespace margelo::nitro::callstack::otel { struct SeamLink; }
 namespace margelo::nitro::callstack::otel { struct SeamStatus; }
 // Forward declaration of `SeamScope` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamScope; }
+// Forward declaration of `SeamSession` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamSession; }
 
 #include "SeamInitResult.hpp"
 #include <string>
@@ -45,6 +47,7 @@ namespace margelo::nitro::callstack::otel { struct SeamScope; }
 #include "SeamStatus.hpp"
 #include "SeamScope.hpp"
 #include <NitroModules/Promise.hpp>
+#include "SeamSession.hpp"
 
 #include "ReactNativeOpenTelemetry-Swift-Cxx-Umbrella.hpp"
 
@@ -120,6 +123,14 @@ namespace margelo::nitro::callstack::otel {
     }
     inline std::vector<SeamAttribute> setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) override {
       auto __result = _swiftPart.setGlobalAttributes(set, remove);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline SeamSession getSession() override {
+      auto __result = _swiftPart.getSession();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

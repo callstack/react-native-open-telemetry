@@ -3,6 +3,7 @@ import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trac
 import {MARKER} from '../../context/patch';
 import {contextManager} from '../../setup';
 import pkg from '../../../package.json';
+import {webSession} from '../session';
 import {startReactNativeSdk} from '../start.web';
 
 const CONFIG = {serviceName: 'shop', exportConfig: {url: 'https://c.example.com:4318/v1/traces', headers: {'x-api-key': 'k'}}};
@@ -102,4 +103,81 @@ test('test mode: 0a ids and no distro attributes', () => {
   expect(span.spanContext().traceId).toBe('0a' + '1'.padStart(30, '0'));
   expect(span.spanContext().spanId).toBe('0a' + '1'.padStart(14, '0'));
   expect(span.resource.attributes).toEqual({'service.name': 'shop'});
+});
+
+function fakeBrowser() {
+  const store = new Map<string, string>();
+  const listeners: (() => void)[] = [];
+  const page = {
+    visibilityState: 'visible',
+    addEventListener: (_: string, l: () => void) => listeners.push(l),
+    setVisibility(state: 'visible' | 'hidden') {
+      page.visibilityState = state;
+      listeners.forEach(l => l());
+    },
+  };
+  (globalThis as any).document = page;
+  (globalThis as any).localStorage = {getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v)};
+  return page;
+}
+
+describe('web session', () => {
+  let now: jest.SpyInstance;
+  let n: number;
+  const newId = () => `s${++n}`;
+  beforeEach(() => {
+    n = 0;
+    now = jest.spyOn(Date, 'now').mockReturnValue(0);
+  });
+  afterEach(() => {
+    delete (globalThis as any).document;
+    delete (globalThis as any).localStorage;
+  });
+
+  test('a reload keeps the stored session until its max lifetime, then links the next one', () => {
+    fakeBrowser();
+    expect(webSession(100, 1_000, newId)()).toMatchObject({id: 's1'});
+    now.mockReturnValue(999);
+    const afterReload = webSession(100, 1_000, newId);
+    expect(afterReload()).toMatchObject({id: 's1'});
+    now.mockReturnValue(1_000);
+    expect(afterReload()).toMatchObject({id: 's2', previousId: 's1'});
+  });
+
+  test('hidden for the background inactivity timeout rotates; a shorter hide does not', () => {
+    const page = fakeBrowser();
+    const current = webSession(100, 10_000, newId);
+    page.setVisibility('hidden');
+    now.mockReturnValue(99);
+    page.setVisibility('visible');
+    expect(current()).toMatchObject({id: 's1'});
+    page.setVisibility('hidden');
+    now.mockReturnValue(199);
+    page.setVisibility('visible');
+    now.mockReturnValue(5_000);
+    expect(current()).toMatchObject({id: 's2', previousId: 's1'});
+  });
+
+  test('a stored session left hidden past the timeout is not resumed on the next load', () => {
+    const page = fakeBrowser();
+    webSession(100, 10_000, newId)();
+    page.setVisibility('hidden');
+    now.mockReturnValue(100);
+    page.visibilityState = 'visible';
+    expect(webSession(100, 10_000, newId)()).toMatchObject({id: 's2', previousId: 's1'});
+  });
+
+  test('works without localStorage or document', () => {
+    const current = webSession(100, 1_000, newId);
+    expect(current()).toMatchObject({id: 's1'});
+    now.mockReturnValue(1_000);
+    expect(current()).toMatchObject({id: 's2', previousId: 's1'});
+  });
+});
+
+test('session ids are uppercase v4 UUIDs, as on Android and iOS', () => {
+  const exporter = new InMemorySpanExporter();
+  const h = startReactNativeSdk({...CONFIG, spanProcessors: [new SimpleSpanProcessor({exporter})]});
+  h.tracerProvider.getTracer('t').startSpan('s').end();
+  expect(exporter.getFinishedSpans()[0]!.attributes['session.id']).toMatch(/^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-A[0-9A-F]{3}-[0-9A-F]{12}$/);
 });

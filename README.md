@@ -11,6 +11,7 @@ Best in class observability brought to React Native.
 * [**Tracing** API](https://opentelemetry.io/docs/specs/otel/trace/api/)
 * **One trace across JS and Native**, exported together
 * Context carried through `await`, promises and timers
+* **Sessions**: `session.id` and `session.previous_id` on every JS and native span
 * **Web**, **Android** and **iOS** support
 
 ## Platform support
@@ -144,6 +145,24 @@ function App() {
 ```
 
 `url` is the OTLP/HTTP traces endpoint, used as given (no path is appended).
+
+### Sessions
+
+Every span carries `session.id`, and `session.previous_id` once a session has rotated. Native owns the session; JS reads it. A new session starts on cold launch (web: kept in `localStorage` across reloads), after the app was in the background (web: tab hidden) for `backgroundInactivityTimeout` (default 15 min), and when it is older than `maxLifetime` (default 4 h).
+
+```kt
+RNOtel.start(this) { session { backgroundInactivityTimeout = 5.minutes; maxLifetime = 1.hours } }
+```
+
+```swift
+RNOtel.start { c in c.session = .init(backgroundInactivityTimeout: 5 * 60, maxLifetime: 60 * 60) }
+```
+
+```js
+startReactNativeSdk({ session: { backgroundInactivityTimeout: 5 * 60_000, maxLifetime: 60 * 60_000 } }); // ms
+```
+
+`session.id` is an uppercase UUID on every platform. OpenTelemetry's own tools can read the same session: on Android pass `RNOtel.sessionProvider` (opentelemetry-android's `SessionProvider`); on iOS it is registered with opentelemetry-swift's `SessionManagerProvider`, which its `SessionSpanProcessor` and `SessionLogRecordProcessor` use by default.
 
 ### 3. Connect JS and Native spans (optional)
 

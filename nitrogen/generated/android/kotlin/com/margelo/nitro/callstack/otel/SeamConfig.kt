@@ -32,7 +32,13 @@ data class SeamConfig(
   val exportUrl: String,
   @DoNotStrip
   @Keep
-  val exportHeaders: Array<SeamAttribute>
+  val exportHeaders: Array<SeamAttribute>,
+  @DoNotStrip
+  @Keep
+  val backgroundInactivityTimeout: Double?,
+  @DoNotStrip
+  @Keep
+  val maxLifetime: Double?
 ) {
   /* primary constructor */
 
@@ -44,6 +50,8 @@ data class SeamConfig(
       && Objects.deepEquals(this.resourceAttributes, other.resourceAttributes)
       && Objects.deepEquals(this.exportUrl, other.exportUrl)
       && Objects.deepEquals(this.exportHeaders, other.exportHeaders)
+      && Objects.deepEquals(this.backgroundInactivityTimeout, other.backgroundInactivityTimeout)
+      && Objects.deepEquals(this.maxLifetime, other.maxLifetime)
   }
 
   override fun hashCode(): Int {
@@ -52,7 +60,9 @@ data class SeamConfig(
       serviceVersion,
       resourceAttributes,
       exportUrl,
-      exportHeaders
+      exportHeaders,
+      backgroundInactivityTimeout,
+      maxLifetime
     ).contentDeepHashCode()
   }
 
@@ -64,8 +74,8 @@ data class SeamConfig(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, exportUrl: String, exportHeaders: Array<SeamAttribute>): SeamConfig {
-      return SeamConfig(serviceName, serviceVersion, resourceAttributes, exportUrl, exportHeaders)
+    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, exportUrl: String, exportHeaders: Array<SeamAttribute>, backgroundInactivityTimeout: Double?, maxLifetime: Double?): SeamConfig {
+      return SeamConfig(serviceName, serviceVersion, resourceAttributes, exportUrl, exportHeaders, backgroundInactivityTimeout, maxLifetime)
     }
   }
 }

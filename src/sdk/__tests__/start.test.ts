@@ -1,6 +1,7 @@
 import {trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
-import type {Otel, SeamAttribute, SeamConfig, SeamSpan} from '../../native/Otel.nitro';
+import {AppState} from 'react-native';
+import type {Otel, SeamAttribute, SeamConfig, SeamSession, SeamSpan} from '../../native/Otel.nitro';
 import {MARKER} from '../../context/patch';
 import {DEGRADED_ATTR, markDegraded} from '../../context/scope';
 import {getOtel} from '../../native/otel';
@@ -8,6 +9,7 @@ import {setGlobalAttributes} from '../globalAttributes';
 import {startReactNativeSdk} from '../start';
 
 jest.mock('../../native/otel', () => ({getOtel: jest.fn()}));
+jest.mock('react-native', () => ({AppState: {addEventListener: jest.fn()}}));
 
 const CONFIG = {serviceName: 'shop', exportConfig: {url: 'https://collector.example.com:4318/v1/traces'}};
 
@@ -19,7 +21,9 @@ function fakeOtel({
 }: {initialized?: boolean; testMode?: boolean; error?: string; globals?: Record<string, SeamAttribute['value']>} = {}) {
   const calls: (SeamConfig | undefined)[] = [];
   const spans: SeamSpan[] = [];
+  const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity};
   const otel = {
+    getSession: jest.fn(() => ({...session})),
     initialize(cfg?: SeamConfig) {
       calls.push(cfg);
       if (error) return {alreadyInitialized: initialized, testMode, error};
@@ -37,7 +41,7 @@ function fakeOtel({
     },
   } as unknown as Otel;
   jest.mocked(getOtel).mockReturnValue(otel);
-  return {calls, spans, globals, otel};
+  return {calls, spans, globals, otel, session};
 }
 
 let err: jest.SpyInstance;
@@ -184,7 +188,7 @@ test('global attributes set before start reach native; values native kept across
     require('../start').startReactNativeSdk().tracerProvider.getTracer('t').startSpan('s').end();
   });
   expect(globals).toEqual({'user.tier': 'pro', 'app.screen.name': 'Cart'});
-  expect(spanAttrs(spans[0]!)).toEqual({'user.tier': 'pro', 'app.screen.name': 'Cart'});
+  expect(spanAttrs(spans[0]!)).toEqual({'user.tier': 'pro', 'app.screen.name': 'Cart', 'session.id': 's1'});
 });
 
 test('a span keeps the global value from its start, which overwrites its own start attributes; null removes', () => {
@@ -196,5 +200,31 @@ test('a span keeps the global value from its start, which overwrites its own sta
   onCart.end();
   setGlobalAttributes({'app.screen.name': null});
   tracer.startSpan('after_clear').end();
-  expect(spans.map(spanAttrs)).toEqual([{'app.screen.name': 'Cart', own: 1}, {}]);
+  expect(spans.map(spanAttrs)).toEqual([
+    {'app.screen.name': 'Cart', own: 1, 'session.id': 's1'},
+    {'session.id': 's1'},
+  ]);
+});
+
+test('JS spans carry the native session from their start; JS re-reads it on active and once the max lifetime passed', () => {
+  const {spans, otel, session} = fakeOtel({initialized: true});
+  Object.assign(session, {startTime: 1_000, maxLifetime: 500});
+  const now = jest.spyOn(Date, 'now').mockReturnValue(1_200);
+  const tracer = startReactNativeSdk().tracerProvider.getTracer('t');
+  const onChange = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
+  tracer.startSpan('first').end();
+  Object.assign(session, {id: 's2', previousId: 's1', startTime: 1_250});
+  tracer.startSpan('still_first').end();
+  onChange('active');
+  tracer.startSpan('after_active').end();
+  Object.assign(session, {id: 's3', previousId: 's2'});
+  now.mockReturnValue(1_750);
+  tracer.startSpan('after_max_lifetime').end();
+  expect(spans.map(spanAttrs)).toEqual([
+    {'session.id': 's1'},
+    {'session.id': 's1'},
+    {'session.id': 's2', 'session.previous_id': 's1'},
+    {'session.id': 's3', 'session.previous_id': 's2'},
+  ]);
+  expect(otel.getSession).toHaveBeenCalledTimes(3);
 });

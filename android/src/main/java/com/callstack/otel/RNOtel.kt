@@ -14,6 +14,7 @@ import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.InitResult
 import com.callstack.otel.core.OtelCore
 import com.margelo.nitro.callstack.otel.BuildConfig
+import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
@@ -43,7 +44,12 @@ object RNOtel {
     if (OtelCore.instance != null && observing.compareAndSet(false, true)) {
       Handler(Looper.getMainLooper()).post {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+          override fun onStart(owner: LifecycleOwner) {
+            OtelCore.instance?.sessions?.onForeground()
+          }
+
           override fun onStop(owner: LifecycleOwner) {
+            OtelCore.instance?.sessions?.onBackground()
             OtelCore.instance?.tracerProvider?.forceFlush()
           }
         })
@@ -58,6 +64,9 @@ object RNOtel {
     val provider = OtelCore.instance?.tracerProvider ?: OpenTelemetry.noop().tracerProvider
     return provider.tracerBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
   }
+
+  @JvmField
+  val sessionProvider = SessionProvider { OtelCore.instance?.sessions?.getSessionId().orEmpty() }
 
   @JvmStatic
   fun setGlobalAttributes(attributes: Attributes) {

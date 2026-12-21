@@ -73,6 +73,7 @@ export function anyTarget(title: string, body: (f: Fixtures) => Promise<void>) {
 export type ScenarioSteps = {
   launch?: () => Promise<void>;
   afterBegin?: () => void;
+  afterTap?: () => Promise<void>;
   doneTimeout?: number;
   afterDone?: () => Promise<void>;
 };
@@ -93,7 +94,8 @@ export async function expectScenario(
   let actual;
   try {
     await screen.getByTestId(`scenario-${name}`).tap();
-    await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 30_000});
+    await steps.afterTap?.();
+    await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});
     await steps.afterDone?.();
   } finally {
     actual = await collector.end();

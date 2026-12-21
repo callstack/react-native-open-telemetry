@@ -18,7 +18,7 @@ public extension SeamConfig {
   /**
    * Create a new instance of `SeamConfig`.
    */
-  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], exportUrl: String, exportHeaders: [SeamAttribute]) {
+  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], exportUrl: String, exportHeaders: [SeamAttribute], backgroundInactivityTimeout: Double?, maxLifetime: Double?) {
     self.init(std.string(serviceName), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = serviceVersion {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -37,6 +37,18 @@ public extension SeamConfig {
         __vector.push_back(__item)
       }
       return __vector
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = backgroundInactivityTimeout {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = maxLifetime {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
     }())
   }
 
@@ -70,5 +82,29 @@ public extension SeamConfig {
   @inline(__always)
   var exportHeaders: [SeamAttribute] {
     return self.__exportHeaders.map({ __item in __item })
+  }
+  
+  @inline(__always)
+  var backgroundInactivityTimeout: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__backgroundInactivityTimeout) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__backgroundInactivityTimeout)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var maxLifetime: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__maxLifetime) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__maxLifetime)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
   }
 }
