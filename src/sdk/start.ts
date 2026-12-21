@@ -74,7 +74,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
       new NativeHandOffProcessor(native),
     ],
   });
-  return register(provider);
+  return register(provider, [/.*/]);
 }
 
 export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);

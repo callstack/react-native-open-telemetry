@@ -87,6 +87,18 @@ an argument) can be off by that skew on iOS.
 
 The fake collector listens on port 4318; the app reaches it at `10.0.2.2` (Android emulator) or `localhost` (iOS simulator).
 
+## Network
+
+`src/sdk/network.ts` uses `@opentelemetry/browser-instrumentation`, which reads `document` and `location` without a
+guard and so throws on Hermes. `patches/` adds the guards, and `bun run bundle:network` (part of `prepare`) inlines the
+patched package into `lib/module/sdk/network.js`. It is a dev dependency for that reason: a consumer's package manager
+would install the unpatched one. Drop the patch and the bundling, and make it a dependency, once upstream has the guards.
+
+- **HTTP client spans** have real times and a host that depends on the platform, so `harness/normalize.ts` pins their
+  times and host. It also merges the `/xhr` and `/fetch` scopes: bare React Native `fetch` runs on `XMLHttpRequest`.
+- **`traceparent`:** the collector's `POST /echo` returns the one it received. On web the harness routes the page's own
+  `/echo` to it, because `traceparent` goes to the same origin only.
+
 ## Expo app
 
 `example-expo/`: **Expo SDK 58** (`expo` 58.0.26), **React Native 0.88.1**, React 19.3.0, `react-native-nitro-modules`
@@ -282,6 +294,9 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `session-rotation` | background (web: tab hidden) past the timeout gives a new `session.id` with `session.previous_id` | #44 | e2e | passing |
 | `session-max-lifetime` | JS and native spans after the max lifetime carry the new `session.id` | #44 | e2e (android, ios) | passing |
 | `session-max-lifetime-web` | JS spans after the max lifetime carry the new `session.id` | #44 | e2e (web) | passing |
+| `network-fetch-js` | a JS `fetch` is one client span under the active span, and the server receives its `traceparent` | #64 | e2e | passing |
+| `network-no-double-span` | one `fetch` and one `XMLHttpRequest` are exactly one client span each | #64 | e2e | passing |
+| `network-export-not-traced` | OTLP exports create no spans | #64 | e2e | passing |
 
 ### Adding a scenario
 

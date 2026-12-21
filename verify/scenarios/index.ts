@@ -23,6 +23,9 @@ import nestAfterAwait from './nest-after-await';
 import nestPromiseAllRace from './nest-promise-all-race';
 import nestRaf from './nest-raf';
 import nestTimersMicrotasks from './nest-timers-microtasks';
+import networkExportNotTraced from './network-export-not-traced';
+import networkFetchJs from './network-fetch-js';
+import networkNoDoubleSpan from './network-no-double-span';
 import neverSettlingPromise from './never-settling-promise';
 import oddAttributes from './odd-attributes';
 import richSpan from './rich-span';
@@ -32,4 +35,4 @@ import sessionMaxLifetimeWeb from './session-max-lifetime-web';
 import sessionMaxLifetime from './session-max-lifetime';
 import sessionRotation from './session-rotation';
 
-export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];
+export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, networkExportNotTraced, networkFetchJs, networkNoDoubleSpan, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];

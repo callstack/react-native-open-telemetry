@@ -71,7 +71,8 @@
     "static": "bun verify/run.ts static",
     "verify": "bun verify/run.ts",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
-    "prepare": "bunx bob build && (git config core.hooksPath .githooks || true)",
+    "bundle:network": "bun build lib/module/sdk/network.js --outfile lib/module/sdk/network.js --external @opentelemetry/api --external @opentelemetry/core && cp node_modules/@opentelemetry/browser-instrumentation/LICENSE lib/module/sdk/network.LICENSE",
+    "prepare": "bunx bob build && bun run bundle:network && (git config core.hooksPath .githooks || true)",
     "version": "bunx changeset version",
     "publish": "bunx changeset publish"
   },
@@ -87,6 +88,7 @@
     "@changesets/cli": "^2.28.1",
     "@e2e-dev/mobile": "0.12.8",
     "@e2e-dev/web": "0.16.1",
+    "@opentelemetry/browser-instrumentation": "0.15.0",
     "@react-native/babel-preset": "^0.88.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
@@ -119,6 +121,7 @@
     ]
   },
   "patchedDependencies": {
-    "nitrogen@0.37.2": "patches/nitrogen@0.37.2.patch"
+    "nitrogen@0.37.2": "patches/nitrogen@0.37.2.patch",
+    "@opentelemetry/browser-instrumentation@0.15.0": "patches/@opentelemetry%2Fbrowser-instrumentation@0.15.0.patch"
   }
 }

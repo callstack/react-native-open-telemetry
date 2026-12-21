@@ -228,3 +228,59 @@ test('JS spans carry the native session from their start; JS re-reads it on acti
   ]);
   expect(otel.getSession).toHaveBeenCalledTimes(3);
 });
+
+describe('network', () => {
+  const API = 'https://api.example.com/orders';
+  const realFetch = globalThis.fetch;
+  let sent: {url: string; traceparent: string | null}[];
+  const fakeFetch = async (url: string, init?: RequestInit) => {
+    sent.push({url, traceparent: new Headers(init?.headers).get('traceparent')});
+    return new Response();
+  };
+  class FakeXhr extends EventTarget {
+    status = 200;
+    url = '';
+    traceparent: string | null = null;
+    open(_method: string, url: string) {
+      this.url = url;
+    }
+    setRequestHeader(name: string, value: string) {
+      if (name === 'traceparent') this.traceparent = value;
+    }
+    send() {
+      sent.push({url: this.url, traceparent: this.traceparent});
+      this.dispatchEvent(new Event('load'));
+    }
+  }
+  const fetchOnXhr = Object.assign(
+    async (url: string) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', url);
+      xhr.send();
+      return new Response();
+    },
+    {polyfill: true},
+  );
+
+  beforeEach(() => {
+    sent = [];
+    (globalThis as any).XMLHttpRequest = class extends FakeXhr {};
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    delete (globalThis as any).XMLHttpRequest;
+  });
+
+  test.each([
+    ['native fetch', fakeFetch],
+    ['fetch on top of XMLHttpRequest', fetchOnXhr],
+  ])('%s: one client span, its traceparent reaches any origin', async (_, impl) => {
+    globalThis.fetch = impl as typeof fetch;
+    const {spans} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    await fetch(API);
+    expect(spans).toHaveLength(1);
+    expect(spanAttrs(spans[0]!)).toMatchObject({'http.request.method': 'GET', 'url.full': API, 'http.response.status_code': 200});
+    expect(sent).toEqual([{url: API, traceparent: `00-${spans[0]!.context.traceId}-${spans[0]!.context.spanId}-01`}]);
+  });
+});

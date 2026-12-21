@@ -181,3 +181,12 @@ test('session ids are uppercase v4 UUIDs, as on Android and iOS', () => {
   h.tracerProvider.getTracer('t').startSpan('s').end();
   expect(exporter.getFinishedSpans()[0]!.attributes['session.id']).toMatch(/^[0-9A-F]{8}-[0-9A-F]{4}-4[0-9A-F]{3}-A[0-9A-F]{3}-[0-9A-F]{12}$/);
 });
+
+test('fetch: one client span per request, none for our own exports', async () => {
+  const exporter = new InMemorySpanExporter();
+  const h = startReactNativeSdk({...CONFIG, spanProcessors: [new SimpleSpanProcessor({exporter})]});
+  await fetch('https://api.example.com/orders');
+  await h.forceFlush();
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://api.example.com/orders', CONFIG.exportConfig.url]);
+  expect(exporter.getFinishedSpans().map(s => s.attributes['url.full'])).toEqual(['https://api.example.com/orders']);
+});

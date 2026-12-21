@@ -24,6 +24,25 @@ test('normalize sorts spans by spanId and attributes by key', () => {
   expect(spans[1].attributes.map((a: any) => a.key)).toEqual(['a', 'b']);
 });
 
+test('normalize pins what differs per run and platform on HTTP client spans', () => {
+  const http = (host: string, port: string, time: string, entry: string) => ({
+    resourceSpans: [{resource: res, scopeSpans: [{
+      scope: {name: `@opentelemetry/browser-instrumentation/${entry}`},
+      spans: [{
+        spanId: '01',
+        startTimeUnixNano: time,
+        endTimeUnixNano: time,
+        attributes: [
+          {key: 'url.full', value: {stringValue: `http://${host}:${port}/echo`}},
+          {key: 'server.address', value: {stringValue: host}},
+          {key: 'server.port', value: {intValue: port}},
+        ],
+      }],
+    }]}],
+  });
+  expect(normalize([http('10.0.2.2', '4318', '1', 'xhr')])).toEqual(normalize([http('localhost', '4173', '2', 'fetch')]));
+});
+
 test('normalize never changes a value', () => {
   const input = [req(span('02', ['b', 'a']), span('01', ['z']))];
   const before = JSON.parse(JSON.stringify(input));

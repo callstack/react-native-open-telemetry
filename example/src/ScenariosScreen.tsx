@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {AppState, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
 import {setGlobalAttributes, startReactNativeSdk} from 'react-native-open-telemetry';
 import {getOtel} from '../../src/native/otel';
@@ -9,6 +9,12 @@ import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
 
 const NO_FLUSH = new Set(['collector-down', 'flush-after-reload', 'background-flush']);
 const TEST_MODE = process.env.OTEL_TEST_MODE === '1';
+
+const ECHO_URL = Platform.select({
+  android: 'http://10.0.2.2:4318/echo',
+  ios: 'http://localhost:4318/echo',
+  web: '/echo',
+});
 
 const g = globalThis as any;
 g.__otelFirstPatch ??= {then: Promise.prototype.then, setTimeout: g.setTimeout};
@@ -36,6 +42,8 @@ async function runScenario(name: string, onWait: (waiting: boolean) => void) {
     getTracer: (n, v, o) => sdk.tracerProvider.getTracer(n, v, o),
     at,
     native: NitroModules.createHybridObject<TestNative>('TestNative'),
+    echoUrl: ECHO_URL,
+    forceFlush: sdk.forceFlush,
     setGlobalAttributes,
     backgrounded: backgrounded(onWait),
   });
