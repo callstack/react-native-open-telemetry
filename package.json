@@ -53,7 +53,7 @@
     "metro",
     "app.plugin.js",
     "react-native.config.js",
-    "NOTICE",
+    "LICENSE-APACHE",
     "!ios/build",
     "!android/build",
     "!android/gradle",

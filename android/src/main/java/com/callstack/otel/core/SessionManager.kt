@@ -1,6 +1,8 @@
 /*
  * Copyright The OpenTelemetry Authors
  * SPDX-License-Identifier: Apache-2.0
+ *
+ * Modified by Callstack: trimmed from opentelemetry-android v1.9.0 (9ff70d1), SessionManager.kt and SessionIdTimeoutHandler.kt.
  */
 
 package com.callstack.otel.core
