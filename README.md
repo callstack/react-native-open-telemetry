@@ -162,6 +162,8 @@ RNOtel.start { c in c.session = .init(backgroundInactivityTimeout: 5 * 60, maxLi
 startReactNativeSdk({ session: { backgroundInactivityTimeout: 5 * 60_000, maxLifetime: 60 * 60_000 } }); // ms
 ```
 
+On iOS the session is registered with opentelemetry-swift's `SessionManagerProvider`, so its `SessionSpanProcessor` and `SessionLogRecordProcessor` use the same session by default.
+
 ### 3. Connect JS and Native spans (optional)
 
 Pass a W3C `traceparent` across your own native module. Parent the native span with `RNOtel.contextFrom(traceparent)`, or return `RNOtel.traceparentOf(span)` to JS to continue from native.

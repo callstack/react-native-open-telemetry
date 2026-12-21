@@ -3,8 +3,6 @@ package com.callstack.otel
 import com.callstack.otel.core.CoreConfig
 import io.opentelemetry.api.common.Attributes
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 
 class RNOtelConfig {
   var serviceName: String = ""
@@ -19,8 +17,8 @@ class RNOtelConfig {
   }
 
   class Session {
-    var backgroundInactivityTimeout: Duration = 15.minutes
-    var maxLifetime: Duration = 4.hours
+    var backgroundInactivityTimeout: Duration? = null
+    var maxLifetime: Duration? = null
   }
 
   fun export(block: Export.() -> Unit) {

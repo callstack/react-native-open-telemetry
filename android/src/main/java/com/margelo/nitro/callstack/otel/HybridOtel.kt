@@ -24,12 +24,9 @@ class HybridOtel : HybridOtelSpec() {
         resourceAttributes = attributesOf(it.resourceAttributes),
         exportUrl = it.exportUrl,
         exportHeaders = it.exportHeaders.mapNotNull { h -> h.value.asFifthOrNull()?.let { v -> h.key to v } }.toMap(),
-      ).let { c ->
-        c.copy(
-          backgroundInactivityTimeout = it.backgroundInactivityTimeout?.milliseconds ?: c.backgroundInactivityTimeout,
-          maxLifetime = it.maxLifetime?.milliseconds ?: c.maxLifetime,
-        )
-      }
+        backgroundInactivityTimeout = it.backgroundInactivityTimeout?.milliseconds,
+        maxLifetime = it.maxLifetime?.milliseconds,
+      )
     })
     return SeamInitResult(r.alreadyInitialized, r.testMode, r.error)
   }

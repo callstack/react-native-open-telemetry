@@ -7,6 +7,7 @@ package com.callstack.otel.core
 
 import io.opentelemetry.context.Context
 import io.opentelemetry.sdk.common.Clock
+import io.opentelemetry.sdk.trace.IdGenerator
 import io.opentelemetry.sdk.trace.ReadWriteSpan
 import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SpanProcessor
@@ -18,7 +19,7 @@ class SessionManager(
   private val clock: Clock,
   private val backgroundInactivityTimeout: Duration,
   val maxLifetime: Duration,
-  private val newId: () -> String,
+  private val ids: IdGenerator,
 ) : SpanProcessor {
   private var session: Session? = null
   private var foreground = true
@@ -29,7 +30,7 @@ class SessionManager(
     session?.takeUnless(::hasExpired)?.let { return it }
     expiredOnForeground = false
     backgroundStartNanos = clock.nanoTime()
-    return Session(newId(), session?.id, clock.now()).also { session = it }
+    return Session(ids.generateTraceId(), session?.id, clock.now()).also { session = it }
   }
 
   @Synchronized fun onForeground() {

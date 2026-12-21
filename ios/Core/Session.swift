@@ -18,6 +18,7 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
   private let lock = NSLock()
   private var backgroundedAt: Date?
   private let backgroundInactivityTimeout: TimeInterval
+  private let sequence = SequentialIds(prefix: "0c")
   private var testIds: [String: String]?
   private var observers: [NSObjectProtocol] = []
 
@@ -27,6 +28,7 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
     manager = SessionManager(configuration: SessionConfig(sessionTimeout: TimeInterval(Int32.max), maxLifetime: maxLifetime,
                                                           restorePersistedSession: false))
     manager.endSession()
+    SessionManagerProvider.register(sessionManager: manager)
     testIds = testMode ? [:] : nil
     let center = NotificationCenter.default
     observers = [
@@ -57,12 +59,10 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
   }
 
   private func reported(_ id: String) -> String {
-    guard testIds != nil else { return id }
-    if let known = testIds?[id] { return known }
-    let n = String(testIds!.count + 1)
-    let seq = "0c" + String(repeating: "0", count: 30 - n.count) + n
-    testIds?[id] = seq
-    return seq
+    guard let known = testIds else { return id }
+    let testId = known[id] ?? sequence.generateTraceId().hexString
+    testIds?[id] = testId
+    return testId
   }
 
   package func onStart(parentContext: SpanContext?, span: ReadableSpan) {

@@ -3,11 +3,13 @@ import OpenTelemetryApi
 import OpenTelemetryProtocolExporterHttp
 import OpenTelemetrySdk
 
-private final class SequentialIds: IdGenerator, @unchecked Sendable {
+final class SequentialIds: IdGenerator, @unchecked Sendable {
+  private let prefix: String
   private let lock = NSLock()
   private var t = 0
   private var s = 0
-  private func pad(_ n: Int, _ w: Int) -> String { "0b" + String(repeating: "0", count: w - String(n).count) + String(n) }
+  init(prefix: String) { self.prefix = prefix }
+  private func pad(_ n: Int, _ w: Int) -> String { prefix + String(repeating: "0", count: w - String(n).count) + String(n) }
   func generateTraceId() -> TraceId { lock.withLock { t += 1; return TraceId(fromHexString: pad(t, 30)) } }
   func generateSpanId() -> SpanId { lock.withLock { s += 1; return SpanId(fromHexString: pad(s, 14)) } }
 }
@@ -57,12 +59,11 @@ package final class OtelCore {
       }
     }
     bsp = BatchSpanProcessor(spanExporter: exporter, scheduleDelay: testMode ? 120 : 5)
-    sessions = testMode
-      ? SessionTracker(backgroundInactivityTimeout: 2, maxLifetime: 30, testMode: true)
-      : SessionTracker(backgroundInactivityTimeout: config.backgroundInactivityTimeout, maxLifetime: config.maxLifetime, testMode: false)
+    sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
+                              maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60, testMode: testMode)
     let b = TracerProviderBuilder().with(resource: resource)
       .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions).add(spanProcessor: bsp)
-    tracerProvider = (testMode ? b.with(idGenerator: SequentialIds()) : b).build()
+    tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
   }
 
   package func handOff(_ spans: [ReadableSpan]) {

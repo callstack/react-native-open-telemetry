@@ -7,15 +7,14 @@ package struct CoreConfig {
   var resourceAttributes: [String: AttributeValue] = [:]
   var exportUrl: String
   var exportHeaders: [String: String] = [:]
-  var backgroundInactivityTimeout: TimeInterval
-  var maxLifetime: TimeInterval
+  var backgroundInactivityTimeout: TimeInterval? = nil
+  var maxLifetime: TimeInterval? = nil
   package init(serviceName: String, serviceVersion: String? = nil, resourceAttributes: [String: AttributeValue] = [:],
                exportUrl: String, exportHeaders: [String: String] = [:],
                backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil) {
     self.serviceName = serviceName; self.serviceVersion = serviceVersion; self.resourceAttributes = resourceAttributes
     self.exportUrl = exportUrl; self.exportHeaders = exportHeaders
-    self.backgroundInactivityTimeout = backgroundInactivityTimeout ?? 15 * 60
-    self.maxLifetime = maxLifetime ?? 4 * 60 * 60
+    self.backgroundInactivityTimeout = backgroundInactivityTimeout; self.maxLifetime = maxLifetime
   }
 }
 

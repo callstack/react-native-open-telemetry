@@ -14,9 +14,9 @@ public final class RNOtelConfig {
   }
 
   public struct Session {
-    public var backgroundInactivityTimeout: TimeInterval
-    public var maxLifetime: TimeInterval
-    public init(backgroundInactivityTimeout: TimeInterval = 15 * 60, maxLifetime: TimeInterval = 4 * 60 * 60) {
+    public var backgroundInactivityTimeout: TimeInterval?
+    public var maxLifetime: TimeInterval?
+    public init(backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil) {
       self.backgroundInactivityTimeout = backgroundInactivityTimeout; self.maxLifetime = maxLifetime
     }
   }
