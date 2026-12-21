@@ -53,6 +53,7 @@
     "metro",
     "app.plugin.js",
     "react-native.config.js",
+    "NOTICE",
     "!ios/build",
     "!android/build",
     "!android/gradle",

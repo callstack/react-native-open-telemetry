@@ -183,4 +183,16 @@ open class HybridOtelSpec_cxx {
       return bridge.create_Result_std__vector_SeamAttribute__(__exceptionPtr)
     }
   }
+  
+  @inline(__always)
+  public final func getSession() -> bridge.Result_SeamSession_ {
+    do {
+      let __result = try self.__implementation.getSession()
+      let __resultCpp = __result
+      return bridge.create_Result_SeamSession_(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_SeamSession_(__exceptionPtr)
+    }
+  }
 }

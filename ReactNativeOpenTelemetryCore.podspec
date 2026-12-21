@@ -26,7 +26,7 @@ Pod::Spec.new do |s|
   spm_dependency(s,
     url: 'https://github.com/open-telemetry/opentelemetry-swift',
     requirement: { kind: 'exactVersion', version: '2.6.0' },
-    products: ['OpenTelemetryProtocolExporterHTTP'])
+    products: ['OpenTelemetryProtocolExporterHTTP', 'Sessions'])
   spm_dependency(s,
     url: 'https://github.com/open-telemetry/opentelemetry-swift-core',
     requirement: { kind: 'exactVersion', version: '2.6.0' },

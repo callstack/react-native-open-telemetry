@@ -45,6 +45,10 @@ abstract class HybridOtelSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun setGlobalAttributes(set: Array<SeamAttribute>, remove: Array<String>): Array<SeamAttribute>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun getSession(): SeamSession
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

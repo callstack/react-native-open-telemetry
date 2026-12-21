@@ -27,5 +27,9 @@ import neverSettlingPromise from './never-settling-promise';
 import oddAttributes from './odd-attributes';
 import richSpan from './rich-span';
 import rootNoLeak from './root-no-leak';
+import sessionAttribute from './session-attribute';
+import sessionMaxLifetimeWeb from './session-max-lifetime-web';
+import sessionMaxLifetime from './session-max-lifetime';
+import sessionRotation from './session-rotation';
 
-export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak];
+export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];

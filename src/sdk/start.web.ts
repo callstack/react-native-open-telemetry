@@ -1,12 +1,13 @@
 import '../setup';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
 import {resourceFromAttributes} from '@opentelemetry/resources';
-import {BatchSpanProcessor, TracerProvider} from '@opentelemetry/sdk-trace';
-import {isTestModeBuild, sequentialIds} from '../internal/testMode';
+import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@opentelemetry/sdk-trace';
+import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
 import pkg from 'react-native-open-telemetry/package.json';
 import type {SdkConfig, SdkHandle} from './config';
 import {globalAttributesProcessor} from './globalAttributes';
 import {noopHandle} from './noop';
+import {sessionProcessor, webSession} from './session';
 import {register, startOnce, TAG} from './shared';
 
 function isHttpUrl(url: string): boolean {
@@ -28,7 +29,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     return noopHandle();
   }
   const testMode = isTestModeBuild();
-  const {serviceName, serviceVersion, resourceAttributes, exportConfig, spanProcessors = []} = config;
+  const {serviceName, serviceVersion, resourceAttributes, exportConfig, spanProcessors = [], session} = config;
   const resource = resourceFromAttributes({
     ...resourceAttributes,
     'service.name': serviceName,
@@ -36,11 +37,14 @@ function start(config: SdkConfig | undefined): SdkHandle {
     ...(testMode ? {} : {'telemetry.distro.name': 'react-native-open-telemetry', 'telemetry.distro.version': pkg.version}),
   });
   const exporter = new OTLPTraceExporter({url: exportConfig.url, headers: exportConfig.headers});
+  const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
+  const ids = new RandomIdGenerator();
+  const current = webSession(backgroundInactivityTimeout, maxLifetime, testMode ? sequentialSessionId : () => ids.generateTraceId());
   return register(
     new TracerProvider({
       resource,
       ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
-      spanProcessors: [globalAttributesProcessor, ...spanProcessors, new BatchSpanProcessor({exporter})],
+      spanProcessors: [globalAttributesProcessor, sessionProcessor(current), ...spanProcessors, new BatchSpanProcessor({exporter})],
     }),
   );
 }

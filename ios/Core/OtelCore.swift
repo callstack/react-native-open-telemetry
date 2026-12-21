@@ -37,6 +37,7 @@ private final class LazyExporter: SpanExporter, @unchecked Sendable {
 package final class OtelCore {
   package let resource: Resource
   let tracerProvider: TracerProviderSdk
+  package let sessions: SessionTracker
   private let bsp: BatchSpanProcessor
   private let exporter: LazyExporter
 
@@ -56,8 +57,11 @@ package final class OtelCore {
       }
     }
     bsp = BatchSpanProcessor(spanExporter: exporter, scheduleDelay: testMode ? 120 : 5)
+    sessions = testMode
+      ? SessionTracker(backgroundInactivityTimeout: 2, maxLifetime: 30, testMode: true)
+      : SessionTracker(backgroundInactivityTimeout: config.backgroundInactivityTimeout, maxLifetime: config.maxLifetime, testMode: false)
     let b = TracerProviderBuilder().with(resource: resource)
-      .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: bsp)
+      .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions).add(spanProcessor: bsp)
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds()) : b).build()
   }
 

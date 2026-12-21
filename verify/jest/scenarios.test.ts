@@ -4,7 +4,8 @@ import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
 import {startCollector, type Collector} from '../harness/collector';
 import {compareToExpected, pendingScenarios} from '../harness/compare';
 import {at} from '../harness/scenario';
-import {sequentialIds} from '../../src/internal/testMode';
+import {sequentialIds, sequentialSessionId} from '../../src/internal/testMode';
+import {sessionProcessor} from '../../src/sdk/session';
 import {allScenarios} from '../scenarios';
 
 let collector: Collector;
@@ -23,6 +24,7 @@ for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
       idGenerator: sequentialIds('0a'),
       resource: resourceFromAttributes({'service.name': 'verify'}),
       spanProcessors: [
+        sessionProcessor(() => ({id: sequentialSessionId()})),
         new SimpleSpanProcessor({exporter: new OTLPTraceExporter({url: collector.url + '/v1/traces'})}),
       ],
     });

@@ -11,6 +11,8 @@
 namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
 // Forward declaration of `SeamAttribute` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
+// Forward declaration of `SeamSession` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamSession; }
 // Forward declaration of `SeamConfig` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamConfig; }
 // Forward declaration of `SeamSpan` to properly resolve imports.
@@ -38,6 +40,8 @@ namespace margelo::nitro::callstack::otel { struct SeamScope; }
 #include "JSeamAttribute.hpp"
 #include <variant>
 #include "JAttrValue.hpp"
+#include "SeamSession.hpp"
+#include "JSeamSession.hpp"
 #include "SeamConfig.hpp"
 #include "JSeamConfig.hpp"
 #include "SeamSpan.hpp"
@@ -150,6 +154,11 @@ namespace margelo::nitro::callstack::otel {
       }
       return __vector;
     }(__result);
+  }
+  SeamSession JHybridOtelSpec::getSession() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JSeamSession>()>("getSession");
+    auto __result = method(_javaPart);
+    return __result->toCpp();
   }
 
 } // namespace margelo::nitro::callstack::otel

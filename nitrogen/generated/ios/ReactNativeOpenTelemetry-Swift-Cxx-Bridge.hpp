@@ -22,6 +22,8 @@ namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
 namespace margelo::nitro::callstack::otel { struct SeamLink; }
 // Forward declaration of `SeamScope` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamScope; }
+// Forward declaration of `SeamSession` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamSession; }
 // Forward declaration of `SeamSpanContext` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSpanContext; }
 // Forward declaration of `SeamSpan` to properly resolve imports.
@@ -41,6 +43,7 @@ namespace ReactNativeOpenTelemetry { class HybridOtelSpec_cxx; }
 #include "SeamInitResult.hpp"
 #include "SeamLink.hpp"
 #include "SeamScope.hpp"
+#include "SeamSession.hpp"
 #include "SeamSpan.hpp"
 #include "SeamSpanContext.hpp"
 #include "SeamStatus.hpp"
@@ -171,6 +174,21 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
     std::vector<SeamAttribute> vector;
     vector.reserve(size);
     return vector;
+  }
+  
+  // pragma MARK: std::optional<double>
+  /**
+   * Specialized version of `std::optional<double>`.
+   */
+  using std__optional_double_ = std::optional<double>;
+  inline std::optional<double> create_std__optional_double_(const double& value) noexcept {
+    return std::optional<double>(value);
+  }
+  inline bool has_value_std__optional_double_(const std::optional<double>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline double get_std__optional_double_(const std::optional<double>& optional) noexcept {
+    return optional.value();
   }
   
   // pragma MARK: std::optional<SeamConfig>
@@ -323,6 +341,15 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
   }
   inline Result_std__vector_SeamAttribute__ create_Result_std__vector_SeamAttribute__(const std::exception_ptr& error) noexcept {
     return Result<std::vector<SeamAttribute>>::withError(error);
+  }
+  
+  // pragma MARK: Result<SeamSession>
+  using Result_SeamSession_ = Result<SeamSession>;
+  inline Result_SeamSession_ create_Result_SeamSession_(const SeamSession& value) noexcept {
+    return Result<SeamSession>::withValue(value);
+  }
+  inline Result_SeamSession_ create_Result_SeamSession_(const std::exception_ptr& error) noexcept {
+    return Result<SeamSession>::withError(error);
   }
 
 } // namespace margelo::nitro::callstack::otel::bridge::swift

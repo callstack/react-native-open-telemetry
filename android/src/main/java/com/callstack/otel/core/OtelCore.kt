@@ -1,7 +1,10 @@
 package com.callstack.otel.core
 
+import android.os.SystemClock
 import com.margelo.nitro.callstack.otel.SeamSpan
+import io.opentelemetry.api.trace.TraceId
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter
+import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SpanExporter
@@ -11,12 +14,19 @@ import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.random.Random
+import kotlin.time.Duration.Companion.seconds
 
 private class SequentialIds : IdGenerator {
   private val t = AtomicLong()
   private val s = AtomicLong()
   override fun generateTraceId() = "0b" + t.incrementAndGet().toString().padStart(30, '0')
   override fun generateSpanId() = "0b" + s.incrementAndGet().toString().padStart(14, '0')
+}
+
+private object DeviceClock : Clock {
+  override fun now() = Clock.getDefault().now()
+  override fun nanoTime() = SystemClock.elapsedRealtimeNanos()
 }
 
 const val DISTRO_NAME = "react-native-open-telemetry"
@@ -51,9 +61,19 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     },
   ).apply { if (testMode) setScheduleDelay(120, TimeUnit.SECONDS) }.build()
 
+  val sessions = if (testMode) {
+    val n = AtomicLong()
+    SessionManager(DeviceClock, 2.seconds, 30.seconds) { "0c" + n.incrementAndGet().toString().padStart(30, '0') }
+  } else {
+    SessionManager(DeviceClock, config.backgroundInactivityTimeout, config.maxLifetime) {
+      TraceId.fromLongs(Random.nextLong(), Random.nextLong())
+    }
+  }
+
   val tracerProvider: SdkTracerProvider = SdkTracerProvider.builder()
     .setResource(resource)
     .addSpanProcessor(GlobalAttributes)
+    .addSpanProcessor(sessions)
     .addSpanProcessor(bsp)
     .apply { if (testMode) setIdGenerator(SequentialIds()) }
     .build()

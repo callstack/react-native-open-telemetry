@@ -30,6 +30,12 @@
                   "value": {
                     "stringValue": "Cart"
                   }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
                 }
               ],
               "status": {},
@@ -55,6 +61,12 @@
                   "key": "app.screen.name",
                   "value": {
                     "stringValue": "Cart"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
                   }
                 }
               ],

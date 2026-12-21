@@ -38,6 +38,12 @@
                   }
                 },
                 {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
                   "key": "user.tier",
                   "value": {
                     "stringValue": "pro"
@@ -60,6 +66,12 @@
                   "value": {
                     "stringValue": "Pay"
                   }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
                 }
               ],
               "status": {},
@@ -73,7 +85,15 @@
               "startTimeUnixNano": "1767225600000400000",
               "endTimeUnixNano": "1767225600000500000",
               "status": {},
-              "flags": 257
+              "flags": 257,
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ]
             }
           ]
         }

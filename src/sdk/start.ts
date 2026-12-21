@@ -1,14 +1,16 @@
 import {emptyResource} from '@opentelemetry/resources';
+import {AppState} from 'react-native';
 import {TracerProvider} from '@opentelemetry/sdk-trace';
 import '../setup';
 import {NativeHandOffProcessor} from '../handoff/NativeHandOffProcessor';
 import {attrs} from '../handoff/toSeamSpan';
 import {sequentialIds} from '../internal/testMode';
-import type {SeamConfig} from '../native/Otel.nitro';
+import type {Otel, SeamConfig} from '../native/Otel.nitro';
 import {getOtel} from '../native/otel';
 import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
 import type {SdkConfig, SdkHandle} from './config';
 import {noopHandle} from './noop';
+import {sessionProcessor, type Session} from './session';
 import {register, startOnce, TAG} from './shared';
 
 function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
@@ -19,6 +21,18 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
     resourceAttributes: attrs(c.resourceAttributes),
     exportUrl: c.exportConfig.url,
     exportHeaders: attrs(c.exportConfig.headers),
+    ...c.session,
+  };
+}
+
+function nativeSession(native: Otel): () => Session {
+  let s = native.getSession();
+  AppState.addEventListener('change', state => {
+    if (state === 'active') s = native.getSession();
+  });
+  return () => {
+    if (Date.now() >= s.startTime + s.maxLifetime) s = native.getSession();
+    return s;
   };
 }
 
@@ -53,7 +67,12 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const provider = new TracerProvider({
     resource: emptyResource(),
     ...(result.testMode ? {idGenerator: sequentialIds('0a')} : {}),
-    spanProcessors: [globalAttributesProcessor, ...(config?.spanProcessors ?? []), new NativeHandOffProcessor(native)],
+    spanProcessors: [
+      globalAttributesProcessor,
+      sessionProcessor(nativeSession(native)),
+      ...(config?.spanProcessors ?? []),
+      new NativeHandOffProcessor(native),
+    ],
   });
   return register(provider);
 }

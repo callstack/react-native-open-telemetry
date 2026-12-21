@@ -18,6 +18,7 @@ namespace margelo::nitro::callstack::otel {
       prototype.registerHybridMethod("handOff", &HybridOtelSpec::handOff);
       prototype.registerHybridMethod("flush", &HybridOtelSpec::flush);
       prototype.registerHybridMethod("setGlobalAttributes", &HybridOtelSpec::setGlobalAttributes);
+      prototype.registerHybridMethod("getSession", &HybridOtelSpec::getSession);
     });
   }
 

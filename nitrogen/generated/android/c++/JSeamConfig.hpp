@@ -47,6 +47,10 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<jni::JString> exportUrl = this->getFieldValue(fieldExportUrl);
       static const auto fieldExportHeaders = clazz->getField<jni::JArrayClass<JSeamAttribute>>("exportHeaders");
       jni::local_ref<jni::JArrayClass<JSeamAttribute>> exportHeaders = this->getFieldValue(fieldExportHeaders);
+      static const auto fieldBackgroundInactivityTimeout = clazz->getField<jni::JDouble>("backgroundInactivityTimeout");
+      jni::local_ref<jni::JDouble> backgroundInactivityTimeout = this->getFieldValue(fieldBackgroundInactivityTimeout);
+      static const auto fieldMaxLifetime = clazz->getField<jni::JDouble>("maxLifetime");
+      jni::local_ref<jni::JDouble> maxLifetime = this->getFieldValue(fieldMaxLifetime);
       return SeamConfig(
         serviceName->toStdString(),
         serviceVersion != nullptr ? std::make_optional(serviceVersion->toStdString()) : std::nullopt,
@@ -70,7 +74,9 @@ namespace margelo::nitro::callstack::otel {
             __vector.push_back(__element->toCpp());
           }
           return __vector;
-        }(exportHeaders)
+        }(exportHeaders),
+        backgroundInactivityTimeout != nullptr ? std::make_optional(backgroundInactivityTimeout->value()) : std::nullopt,
+        maxLifetime != nullptr ? std::make_optional(maxLifetime->value()) : std::nullopt
       );
     }
 
@@ -80,7 +86,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamConfig::javaobject> fromCpp(const SeamConfig& value) {
-      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>);
+      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -107,7 +113,9 @@ namespace margelo::nitro::callstack::otel {
             __array->setElement(__i, *__elementJni);
           }
           return __array;
-        }(value.exportHeaders)
+        }(value.exportHeaders),
+        value.backgroundInactivityTimeout.has_value() ? jni::JDouble::valueOf(value.backgroundInactivityTimeout.value()) : nullptr,
+        value.maxLifetime.has_value() ? jni::JDouble::valueOf(value.maxLifetime.value()) : nullptr
       );
     }
   };

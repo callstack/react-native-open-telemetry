@@ -10,6 +10,7 @@ export type ScenarioCtx = {
   at(us: number): HrTime;
   native?: TestNative;
   setGlobalAttributes?: (update: Record<string, AttributeValue | null>) => void;
+  backgrounded?: () => Promise<void>;
 };
 export type Runner = 'jest' | 'e2e';
 export type Target = 'android' | 'ios' | 'web' | `${'android' | 'ios'}-${'bare' | 'expo'}`;

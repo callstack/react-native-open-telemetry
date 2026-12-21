@@ -8,7 +8,9 @@ class HybridOtel: HybridOtelSpec {
       CoreConfig(serviceName: $0.serviceName, serviceVersion: $0.serviceVersion,
                  resourceAttributes: attributes(of: $0.resourceAttributes), exportUrl: $0.exportUrl,
                  exportHeaders: Dictionary($0.exportHeaders.compactMap { h in h.value.asType(String.self).map { (h.key, $0) } },
-                                           uniquingKeysWith: { _, last in last }))
+                                           uniquingKeysWith: { _, last in last }),
+                 backgroundInactivityTimeout: $0.backgroundInactivityTimeout.map { $0 / 1000 },
+                 maxLifetime: $0.maxLifetime.map { $0 / 1000 })
     })
     return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, error: r.error)
   }
@@ -21,6 +23,13 @@ class HybridOtel: HybridOtelSpec {
   func setGlobalAttributes(set: [SeamAttribute], remove: [String]) throws -> [SeamAttribute] {
     GlobalAttributes.shared.update(set: attributes(of: set), remove: remove)
       .compactMap { key, value in seamValue(value).map { SeamAttribute(key: key, value: $0) } }
+  }
+
+  func getSession() throws -> SeamSession {
+    guard let sessions = OtelCore.instance?.sessions else { throw RuntimeError.error(withMessage: "not initialized") }
+    let s = sessions.current()
+    return SeamSession(id: s.id, previousId: s.previousId, startTime: s.startTime.timeIntervalSince1970 * 1000,
+                       maxLifetime: sessions.maxLifetime * 1000)
   }
 
   func flush(timeoutMs: Double) throws -> Promise<Void> {

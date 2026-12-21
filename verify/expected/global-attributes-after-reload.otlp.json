@@ -27,6 +27,12 @@
               "endTimeUnixNano": "1767225600000200000",
               "attributes": [
                 {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
                   "key": "user.tier",
                   "value": {
                     "stringValue": "pro"
@@ -51,6 +57,12 @@
               "startTimeUnixNano": "1767225600000000000",
               "endTimeUnixNano": "1767225600000300000",
               "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
                 {
                   "key": "user.tier",
                   "value": {

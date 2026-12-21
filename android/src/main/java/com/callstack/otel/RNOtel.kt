@@ -43,7 +43,12 @@ object RNOtel {
     if (OtelCore.instance != null && observing.compareAndSet(false, true)) {
       Handler(Looper.getMainLooper()).post {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+          override fun onStart(owner: LifecycleOwner) {
+            OtelCore.instance?.sessions?.onForeground()
+          }
+
           override fun onStop(owner: LifecycleOwner) {
+            OtelCore.instance?.sessions?.onBackground()
             OtelCore.instance?.tracerProvider?.forceFlush()
           }
         })

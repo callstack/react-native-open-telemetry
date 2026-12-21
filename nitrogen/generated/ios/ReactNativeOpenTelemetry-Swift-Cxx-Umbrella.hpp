@@ -22,6 +22,8 @@ namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
 namespace margelo::nitro::callstack::otel { struct SeamLink; }
 // Forward declaration of `SeamScope` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamScope; }
+// Forward declaration of `SeamSession` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamSession; }
 // Forward declaration of `SeamSpanContext` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSpanContext; }
 // Forward declaration of `SeamSpan` to properly resolve imports.
@@ -37,6 +39,7 @@ namespace margelo::nitro::callstack::otel { struct SeamStatus; }
 #include "SeamInitResult.hpp"
 #include "SeamLink.hpp"
 #include "SeamScope.hpp"
+#include "SeamSession.hpp"
 #include "SeamSpan.hpp"
 #include "SeamSpanContext.hpp"
 #include "SeamStatus.hpp"

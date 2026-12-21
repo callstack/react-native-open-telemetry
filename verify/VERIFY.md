@@ -146,6 +146,21 @@ HybridObjects: no native `testMode` line, scenarios get no `native`).
   (the native reload; a page reload drops the JS context, a different guarantee), `background-flush` (app
   background; the browser `pagehide` flush is not covered), `fast-refresh-idempotent`, `native test mode reaches initialize`.
 
+## Sessions
+
+Every span in every expected file carries `session.id`: test mode gives sequential session ids (`0c…01`, `0c…02`, on
+every platform and in the jest runner), a 2 s `backgroundInactivityTimeout` and a 30 s `maxLifetime`
+(`TEST_SESSION_TIMEOUTS`; the Kotlin and Swift cores repeat them). Each test cold-starts the app, so a scenario's spans
+are in session 1 unless it rotates on purpose. `session-max-lifetime` waits 31 s; the done timeout is 60 s.
+
+- `session-rotation`: the scenario shows `waiting-background` and waits for AppState `background` then `active`; the test
+  goes home (web: hides the page) for 4 s and comes back. **Web:** headless Chromium never hides a background tab
+  (checked: after `browser.newTab()` the app tab still reported `visible` and fired no `visibilitychange`), so the
+  test overrides `document.visibilityState` in the page and dispatches `visibilitychange`; the SDK and react-native-web's
+  `AppState` read it as they would a real hide.
+- `session-attribute` and `session-max-lifetime` need TestNative, so web has its own `session-max-lifetime-web`; on web
+  `session.id` is checked by every other scenario's file.
+
 ## Failure scenarios
 
 Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `collector-down`,
@@ -263,6 +278,10 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `global-attributes` | a span carries the global attributes set when it started, overwriting its own start values; `null` removes a key | #48 | e2e | passing |
 | `global-attributes-native` | global attributes set in JS reach native spans | #48 | e2e (android, ios) | passing |
 | `global-attributes-after-reload` | native keeps global attributes across a JS reload and JS reads them back | #48 | e2e (android, ios) | passing |
+| `session-attribute` | JS and native spans share one `session.id` | #44 | e2e (android, ios) | passing |
+| `session-rotation` | background (web: tab hidden) past the timeout gives a new `session.id` with `session.previous_id` | #44 | e2e | passing |
+| `session-max-lifetime` | JS and native spans after the max lifetime carry the new `session.id` | #44 | e2e (android, ios) | passing |
+| `session-max-lifetime-web` | JS spans after the max lifetime carry the new `session.id` | #44 | e2e (web) | passing |
 
 ### Adding a scenario
 

@@ -1,0 +1,6 @@
+react-native-open-telemetry
+
+android/src/main/java/com/callstack/otel/core/SessionManager.kt is trimmed from opentelemetry-android v1.9.0
+(commit 9ff70d1c64f5a5670014eb7d5691c7f57359853e: SessionManager.kt and SessionIdTimeoutHandler.kt),
+Copyright The OpenTelemetry Authors, licensed under the Apache License, Version 2.0:
+https://github.com/open-telemetry/opentelemetry-android/blob/9ff70d1c64f5a5670014eb7d5691c7f57359853e/LICENSE
