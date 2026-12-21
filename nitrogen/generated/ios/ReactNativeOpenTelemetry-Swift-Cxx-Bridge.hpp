@@ -315,5 +315,14 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
   inline Result_std__shared_ptr_Promise_void___ create_Result_std__shared_ptr_Promise_void___(const std::exception_ptr& error) noexcept {
     return Result<std::shared_ptr<Promise<void>>>::withError(error);
   }
+  
+  // pragma MARK: Result<std::vector<SeamAttribute>>
+  using Result_std__vector_SeamAttribute__ = Result<std::vector<SeamAttribute>>;
+  inline Result_std__vector_SeamAttribute__ create_Result_std__vector_SeamAttribute__(const std::vector<SeamAttribute>& value) noexcept {
+    return Result<std::vector<SeamAttribute>>::withValue(value);
+  }
+  inline Result_std__vector_SeamAttribute__ create_Result_std__vector_SeamAttribute__(const std::exception_ptr& error) noexcept {
+    return Result<std::vector<SeamAttribute>>::withError(error);
+  }
 
 } // namespace margelo::nitro::callstack::otel::bridge::swift

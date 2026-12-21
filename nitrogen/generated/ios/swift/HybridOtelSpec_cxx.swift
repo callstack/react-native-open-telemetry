@@ -165,4 +165,22 @@ open class HybridOtelSpec_cxx {
       return bridge.create_Result_std__shared_ptr_Promise_void___(__exceptionPtr)
     }
   }
+  
+  @inline(__always)
+  public final func setGlobalAttributes(set: bridge.std__vector_SeamAttribute_, remove: bridge.std__vector_std__string_) -> bridge.Result_std__vector_SeamAttribute__ {
+    do {
+      let __result = try self.__implementation.setGlobalAttributes(set: set.map({ __item in __item }), remove: remove.map({ __item in String(__item) }))
+      let __resultCpp = { () -> bridge.std__vector_SeamAttribute_ in
+        var __vector = bridge.create_std__vector_SeamAttribute_(__result.count)
+        for __item in __result {
+          __vector.push_back(__item)
+        }
+        return __vector
+      }()
+      return bridge.create_Result_std__vector_SeamAttribute__(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__vector_SeamAttribute__(__exceptionPtr)
+    }
+  }
 }

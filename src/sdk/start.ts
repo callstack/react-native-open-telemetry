@@ -6,6 +6,7 @@ import {attrs} from '../handoff/toSeamSpan';
 import {sequentialIds} from '../internal/testMode';
 import type {SeamConfig} from '../native/Otel.nitro';
 import {getOtel} from '../native/otel';
+import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
 import type {SdkConfig, SdkHandle} from './config';
 import {noopHandle} from './noop';
 import {register, startOnce, TAG} from './shared';
@@ -48,10 +49,11 @@ function start(config: SdkConfig | undefined): SdkHandle {
     console.warn(`${TAG} native was initialized first; the JS exportConfig is ignored.`);
   }
 
+  attachGlobalAttributes(native);
   const provider = new TracerProvider({
     resource: emptyResource(),
     ...(result.testMode ? {idGenerator: sequentialIds('0a')} : {}),
-    spanProcessors: [...(config?.spanProcessors ?? []), new NativeHandOffProcessor(native)],
+    spanProcessors: [globalAttributesProcessor, ...(config?.spanProcessors ?? []), new NativeHandOffProcessor(native)],
   });
   return register(provider);
 }

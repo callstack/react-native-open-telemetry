@@ -56,7 +56,8 @@ package final class OtelCore {
       }
     }
     bsp = BatchSpanProcessor(spanExporter: exporter, scheduleDelay: testMode ? 120 : 5)
-    let b = TracerProviderBuilder().with(resource: resource).add(spanProcessor: bsp)
+    let b = TracerProviderBuilder().with(resource: resource)
+      .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: bsp)
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds()) : b).build()
   }
 

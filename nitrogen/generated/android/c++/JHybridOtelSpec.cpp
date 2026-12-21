@@ -9,10 +9,10 @@
 
 // Forward declaration of `SeamInitResult` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
-// Forward declaration of `SeamConfig` to properly resolve imports.
-namespace margelo::nitro::callstack::otel { struct SeamConfig; }
 // Forward declaration of `SeamAttribute` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
+// Forward declaration of `SeamConfig` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamConfig; }
 // Forward declaration of `SeamSpan` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSpan; }
 // Forward declaration of `SeamSpanContext` to properly resolve imports.
@@ -33,13 +33,13 @@ namespace margelo::nitro::callstack::otel { struct SeamScope; }
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/JPromise.hpp>
 #include <NitroModules/JUnit.hpp>
-#include "SeamConfig.hpp"
-#include "JSeamConfig.hpp"
 #include "SeamAttribute.hpp"
 #include <vector>
 #include "JSeamAttribute.hpp"
 #include <variant>
 #include "JAttrValue.hpp"
+#include "SeamConfig.hpp"
+#include "JSeamConfig.hpp"
 #include "SeamSpan.hpp"
 #include "JSeamSpan.hpp"
 #include "SeamSpanContext.hpp"
@@ -118,6 +118,38 @@ namespace margelo::nitro::callstack::otel {
       });
       return __promise;
     }();
+  }
+  std::vector<SeamAttribute> JHybridOtelSpec::setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JArrayClass<JSeamAttribute>>(jni::alias_ref<jni::JArrayClass<JSeamAttribute>> /* set */, jni::alias_ref<jni::JArrayClass<jni::JString>> /* remove */)>("setGlobalAttributes");
+    auto __result = method(_javaPart, [&](auto&& __input) {
+      size_t __size = __input.size();
+      jni::local_ref<jni::JArrayClass<JSeamAttribute>> __array = jni::JArrayClass<JSeamAttribute>::newArray(__size);
+      for (size_t __i = 0; __i < __size; __i++) {
+        const auto& __element = __input[__i];
+        auto __elementJni = JSeamAttribute::fromCpp(__element);
+        __array->setElement(__i, *__elementJni);
+      }
+      return __array;
+    }(set), [&](auto&& __input) {
+      size_t __size = __input.size();
+      jni::local_ref<jni::JArrayClass<jni::JString>> __array = jni::JArrayClass<jni::JString>::newArray(__size);
+      for (size_t __i = 0; __i < __size; __i++) {
+        const auto& __element = __input[__i];
+        auto __elementJni = jni::make_jstring(__element);
+        __array->setElement(__i, *__elementJni);
+      }
+      return __array;
+    }(remove));
+    return [&](auto&& __input) {
+      size_t __size = __input->size();
+      std::vector<SeamAttribute> __vector;
+      __vector.reserve(__size);
+      for (size_t __i = 0; __i < __size; __i++) {
+        auto __element = __input->getElement(__i);
+        __vector.push_back(__element->toCpp());
+      }
+      return __vector;
+    }(__result);
   }
 
 } // namespace margelo::nitro::callstack::otel

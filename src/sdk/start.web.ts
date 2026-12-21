@@ -5,6 +5,7 @@ import {BatchSpanProcessor, TracerProvider} from '@opentelemetry/sdk-trace';
 import {isTestModeBuild, sequentialIds} from '../internal/testMode';
 import pkg from 'react-native-open-telemetry/package.json';
 import type {SdkConfig, SdkHandle} from './config';
+import {globalAttributesProcessor} from './globalAttributes';
 import {noopHandle} from './noop';
 import {register, startOnce, TAG} from './shared';
 
@@ -39,7 +40,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     new TracerProvider({
       resource,
       ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
-      spanProcessors: [...spanProcessors, new BatchSpanProcessor({exporter})],
+      spanProcessors: [globalAttributesProcessor, ...spanProcessors, new BatchSpanProcessor({exporter})],
     }),
   );
 }

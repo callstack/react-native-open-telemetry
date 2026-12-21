@@ -7,6 +7,7 @@ const OWN_FILE = new Set([
   'background-flush',
   'fast-refresh-idempotent',
   'export-headers',
+  'global-attributes-after-reload',
 ]);
 
 for (const s of allScenarios().filter(s => s.runners.includes('e2e') && !s.pending && !OWN_FILE.has(s.name))) {

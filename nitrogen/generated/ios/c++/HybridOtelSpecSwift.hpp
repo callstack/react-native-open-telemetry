@@ -118,6 +118,14 @@ namespace margelo::nitro::callstack::otel {
       auto __value = std::move(__result.value());
       return __value;
     }
+    inline std::vector<SeamAttribute> setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) override {
+      auto __result = _swiftPart.setGlobalAttributes(set, remove);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
 
   private:
     ReactNativeOpenTelemetry::HybridOtelSpec_cxx _swiftPart;

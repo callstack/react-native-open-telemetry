@@ -41,6 +41,10 @@ abstract class HybridOtelSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun flush(timeoutMs: Double): Promise<Unit>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun setGlobalAttributes(set: Array<SeamAttribute>, remove: Array<String>): Array<SeamAttribute>
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

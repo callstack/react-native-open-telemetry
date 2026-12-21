@@ -10,10 +10,12 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.callstack.otel.core.CoreConfig
+import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.InitResult
 import com.callstack.otel.core.OtelCore
 import com.margelo.nitro.callstack.otel.BuildConfig
 import io.opentelemetry.api.OpenTelemetry
+import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.Tracer
 import io.opentelemetry.context.Context as OtelContext
@@ -55,6 +57,16 @@ object RNOtel {
   fun tracer(name: String, version: String? = null): Tracer {
     val provider = OtelCore.instance?.tracerProvider ?: OpenTelemetry.noop().tracerProvider
     return provider.tracerBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
+  }
+
+  @JvmStatic
+  fun setGlobalAttributes(attributes: Attributes) {
+    GlobalAttributes.update(attributes, emptyList())
+  }
+
+  @JvmStatic
+  fun removeGlobalAttributes(vararg keys: String) {
+    GlobalAttributes.update(Attributes.empty(), keys.toList())
   }
 
   @JvmStatic

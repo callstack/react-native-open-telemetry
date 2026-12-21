@@ -1,0 +1,83 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "name": "started_on_cart",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225600000100000",
+              "attributes": [
+                {
+                  "key": "app.screen.name",
+                  "value": {
+                    "stringValue": "Cart"
+                  }
+                },
+                {
+                  "key": "own",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "user.tier",
+                  "value": {
+                    "stringValue": "pro"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0a000000000000000000000000000002",
+              "spanId": "0a00000000000002",
+              "name": "started_on_pay",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000200000",
+              "endTimeUnixNano": "1767225600000300000",
+              "attributes": [
+                {
+                  "key": "app.screen.name",
+                  "value": {
+                    "stringValue": "Pay"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0a000000000000000000000000000003",
+              "spanId": "0a00000000000003",
+              "name": "started_after_clear",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000400000",
+              "endTimeUnixNano": "1767225600000500000",
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

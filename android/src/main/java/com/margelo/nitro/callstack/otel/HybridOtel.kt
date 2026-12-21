@@ -3,8 +3,10 @@ package com.margelo.nitro.callstack.otel
 import androidx.annotation.Keep
 import com.callstack.otel.RNOtel
 import com.callstack.otel.core.CoreConfig
+import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.OtelCore
 import com.callstack.otel.core.attributesOf
+import com.callstack.otel.core.seamAttributesOf
 import com.facebook.proguard.annotations.DoNotStrip
 import com.margelo.nitro.core.Promise
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +36,9 @@ class HybridOtel : HybridOtelSpec() {
     OtelCore.instance?.flush(timeoutMs.toLong())
     Unit
   }
+
+  override fun setGlobalAttributes(set: Array<SeamAttribute>, remove: Array<String>): Array<SeamAttribute> =
+    seamAttributesOf(GlobalAttributes.update(attributesOf(set), remove.toList()))
 
   private val io = CoroutineScope(Dispatchers.IO)
 }

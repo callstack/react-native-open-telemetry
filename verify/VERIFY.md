@@ -174,6 +174,8 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
   that OTA updaters use, so this runs on the release builds, per PR, with no extra build.
 - `background-flush`: `device.home()` right after `scenario-done`; something must arrive within 15 s. Android: no
   `am_anr` for the app in the events log. Checked: without `home()` nothing arrives within 15 s on either platform.
+- `global-attributes-after-reload`: test-mode control `set-global` (`setGlobalAttributes({'user.tier': 'pro'})`, shows
+  `global-set`), then `reload`; once `global-set` is gone the scenario's JS and native spans must both carry `user.tier`.
 - `fast-refresh-idempotent` (dev builds + Metro: local only): each of two
   edits of `lib/module/setup.js` appends `globalThis.__otelRefreshes += 1`; Metro hot-updates it, it re-runs
   `installContextPatch`, and `patch-identity` must read `same refreshes=<n>` (`then`/`setTimeout` are still the
@@ -258,6 +260,9 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `flush-after-reload` | `forceFlush()` resolves across a JS reload; spans arrive once | 27 | e2e (android, ios) | passing |
 | `background-flush` | spans are exported on background without `forceFlush()` | 27 | e2e (android, ios) | passing |
 | `fast-refresh-idempotent` | fast refresh does not stack the patch: `then`/`setTimeout` keep their identity across refreshes | 27 | e2e (android-dev, ios-dev; local only) | passing (local) |
+| `global-attributes` | a span carries the global attributes set when it started, overwriting its own start values; `null` removes a key | #48 | e2e | passing |
+| `global-attributes-native` | global attributes set in JS reach native spans | #48 | e2e (android, ios) | passing |
+| `global-attributes-after-reload` | native keeps global attributes across a JS reload and JS reads them back | #48 | e2e (android, ios) | passing |
 
 ### Adding a scenario
 

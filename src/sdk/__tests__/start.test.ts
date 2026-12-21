@@ -1,16 +1,22 @@
 import {trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
-import type {Otel, SeamConfig, SeamSpan} from '../../native/Otel.nitro';
+import type {Otel, SeamAttribute, SeamConfig, SeamSpan} from '../../native/Otel.nitro';
 import {MARKER} from '../../context/patch';
 import {DEGRADED_ATTR, markDegraded} from '../../context/scope';
 import {getOtel} from '../../native/otel';
+import {setGlobalAttributes} from '../globalAttributes';
 import {startReactNativeSdk} from '../start';
 
 jest.mock('../../native/otel', () => ({getOtel: jest.fn()}));
 
 const CONFIG = {serviceName: 'shop', exportConfig: {url: 'https://collector.example.com:4318/v1/traces'}};
 
-function fakeOtel({initialized = false, testMode = false, error}: {initialized?: boolean; testMode?: boolean; error?: string} = {}) {
+function fakeOtel({
+  initialized = false,
+  testMode = false,
+  error,
+  globals = {},
+}: {initialized?: boolean; testMode?: boolean; error?: string; globals?: Record<string, SeamAttribute['value']>} = {}) {
   const calls: (SeamConfig | undefined)[] = [];
   const spans: SeamSpan[] = [];
   const otel = {
@@ -24,9 +30,14 @@ function fakeOtel({initialized = false, testMode = false, error}: {initialized?:
     },
     handOff: (s: SeamSpan[]) => spans.push(...s),
     flush: async () => {},
+    setGlobalAttributes(set: SeamAttribute[], remove: string[]) {
+      for (const key of remove) delete globals[key];
+      for (const a of set) globals[a.key] = a.value;
+      return Object.entries(globals).map(([key, value]) => ({key, value}));
+    },
   } as unknown as Otel;
   jest.mocked(getOtel).mockReturnValue(otel);
-  return {calls, spans};
+  return {calls, spans, globals, otel};
 }
 
 let err: jest.SpyInstance;
@@ -161,4 +172,29 @@ test('global provider is the returned provider, its tracers carry the degraded f
   markDegraded();
   expect(scope.attributes).toEqual({[DEGRADED_ATTR]: true});
   expect((trace.getTracer('later') as any).instrumentationScope.attributes).toEqual({[DEGRADED_ATTR]: true});
+});
+
+const spanAttrs = (s: SeamSpan) => Object.fromEntries(s.attributes.map(a => [a.key, a.value]));
+
+test('global attributes set before start reach native; values native kept across a JS reload come back', () => {
+  const {spans, globals, otel} = fakeOtel({initialized: true, globals: {'user.tier': 'pro', 'removed.early': 1}});
+  jest.isolateModules(() => {
+    jest.mocked(require('../../native/otel').getOtel).mockReturnValue(otel);
+    require('../globalAttributes').setGlobalAttributes({'app.screen.name': 'Cart', 'removed.early': null});
+    require('../start').startReactNativeSdk().tracerProvider.getTracer('t').startSpan('s').end();
+  });
+  expect(globals).toEqual({'user.tier': 'pro', 'app.screen.name': 'Cart'});
+  expect(spanAttrs(spans[0]!)).toEqual({'user.tier': 'pro', 'app.screen.name': 'Cart'});
+});
+
+test('a span keeps the global value from its start, which overwrites its own start attributes; null removes', () => {
+  const {spans} = fakeOtel({initialized: true});
+  const tracer = startReactNativeSdk().tracerProvider.getTracer('t');
+  setGlobalAttributes({'app.screen.name': 'Cart'});
+  const onCart = tracer.startSpan('on_cart', {attributes: {'app.screen.name': 'Modal', own: 1}});
+  setGlobalAttributes({'app.screen.name': 'Pay'});
+  onCart.end();
+  setGlobalAttributes({'app.screen.name': null});
+  tracer.startSpan('after_clear').end();
+  expect(spans.map(spanAttrs)).toEqual([{'app.screen.name': 'Cart', own: 1}, {}]);
 });
