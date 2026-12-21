@@ -53,6 +53,7 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
 
   val tracerProvider: SdkTracerProvider = SdkTracerProvider.builder()
     .setResource(resource)
+    .addSpanProcessor(GlobalAttributes)
     .addSpanProcessor(bsp)
     .apply { if (testMode) setIdGenerator(SequentialIds()) }
     .build()

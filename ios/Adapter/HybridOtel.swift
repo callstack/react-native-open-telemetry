@@ -18,6 +18,11 @@ class HybridOtel: HybridOtelSpec {
     core.handOff(spans.map { JsReadableSpan($0, resource: core.resource) })
   }
 
+  func setGlobalAttributes(set: [SeamAttribute], remove: [String]) throws -> [SeamAttribute] {
+    GlobalAttributes.shared.update(set: attributes(of: set), remove: remove)
+      .compactMap { key, value in seamValue(value).map { SeamAttribute(key: key, value: $0) } }
+  }
+
   func flush(timeoutMs: Double) throws -> Promise<Void> {
     Promise.parallel { _ = OtelCore.instance?.flush(timeoutMs: timeoutMs) }
   }

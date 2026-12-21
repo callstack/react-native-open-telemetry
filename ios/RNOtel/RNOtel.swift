@@ -43,6 +43,14 @@ public enum RNOtel {
     return p.get(instrumentationName: name, instrumentationVersion: version)
   }
 
+  public static func setGlobalAttributes(_ attributes: [String: AttributeValue]) {
+    GlobalAttributes.shared.update(set: attributes, remove: [])
+  }
+
+  public static func removeGlobalAttributes(_ keys: String...) {
+    GlobalAttributes.shared.update(set: [:], remove: keys)
+  }
+
   public static func contextFrom(traceparent: String) -> SpanContext? { ReactNativeOpenTelemetryCore.contextFrom(traceparent: traceparent) }
 
   public static func traceparentOf(_ span: any Span) -> String { traceparent(of: span.context) }

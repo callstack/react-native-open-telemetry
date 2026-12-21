@@ -1,4 +1,4 @@
-import type {HrTime, Tracer, TracerOptions} from '@opentelemetry/api';
+import type {AttributeValue, HrTime, Span, Tracer, TracerOptions} from '@opentelemetry/api';
 
 export interface TestNative {
   doWork(traceparent: string, start: HrTime, end: HrTime): string;
@@ -9,6 +9,7 @@ export type ScenarioCtx = {
   getTracer(name: string, version?: string, options?: TracerOptions): Tracer;
   at(us: number): HrTime;
   native?: TestNative;
+  setGlobalAttributes?: (update: Record<string, AttributeValue | null>) => void;
 };
 export type Runner = 'jest' | 'e2e';
 export type Target = 'android' | 'ios' | 'web' | `${'android' | 'ios'}-${'bare' | 'expo'}`;
@@ -21,6 +22,11 @@ export type Scenario = {
 };
 
 const BASE_S = 1767225600;
+
+export const traceparentOf = (span: Span): string => {
+  const {traceId, spanId, traceFlags} = span.spanContext();
+  return `00-${traceId}-${spanId}-${traceFlags.toString(16).padStart(2, '0')}`;
+};
 
 export const at = (us: number): HrTime => [BASE_S + Math.floor(us / 1e6), (us % 1e6) * 1000];
 

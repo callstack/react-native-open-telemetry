@@ -22,6 +22,20 @@ func attributes(of list: [SeamAttribute]) -> [String: AttributeValue] {
   return out
 }
 
+func seamValue(_ v: AttributeValue) -> AttrValue? {
+  switch v {
+  case let .string(x): return .fifth(x)
+  case let .bool(x): return .first(x)
+  case let .int(x): return .sixth(Double(x))
+  case let .double(x): return .sixth(x)
+  case let .stringArray(x): return .third(x)
+  case let .boolArray(x): return .second(x)
+  case let .intArray(x): return .fourth(x.map(Double.init))
+  case let .doubleArray(x): return .fourth(x)
+  default: return nil
+  }
+}
+
 private func date(_ t: [Double]) -> Date {
   Date(timeIntervalSince1970: (t.count > 0 ? t[0] : 0) + (t.count > 1 ? t[1] : 0) / 1e9)
 }

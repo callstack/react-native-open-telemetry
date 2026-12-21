@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
-import {startReactNativeSdk} from 'react-native-open-telemetry';
+import {setGlobalAttributes, startReactNativeSdk} from 'react-native-open-telemetry';
 import {getOtel} from '../../src/native/otel';
 import {at} from '../../verify/harness/scenario';
 import {allScenarios} from '../../verify/scenarios';
@@ -23,6 +23,7 @@ async function runScenario(name: string) {
     getTracer: (n, v, o) => sdk.tracerProvider.getTracer(n, v, o),
     at,
     native: NitroModules.createHybridObject<TestNative>('TestNative'),
+    setGlobalAttributes,
   });
   if (!NO_FLUSH.has(name)) await sdk.forceFlush();
 }
@@ -44,6 +45,13 @@ export function ScenariosScreen() {
       e => setStatus(`error ${String(e)}`),
     ).finally(() => setRunning(null));
   }, [running]);
+
+  const [globalSet, setGlobalSet] = useState(false);
+  const setGlobal = () => {
+    startReactNativeSdk();
+    setGlobalAttributes({'user.tier': 'pro'});
+    setGlobalSet(true);
+  };
 
   const [flushes, setFlushes] = useState(0);
   const flush = () => startReactNativeSdk().forceFlush().then(() => setFlushes(n => n + 1));
@@ -67,6 +75,10 @@ export function ScenariosScreen() {
           <Pressable testID="reload" onPress={() => NitroModules.createHybridObject<TestNative>('TestNative').reload()} style={styles.button}>
             <Text style={styles.chipText}>reload</Text>
           </Pressable>
+          <Pressable testID="set-global" onPress={setGlobal} style={styles.button}>
+            <Text style={styles.chipText}>set-global</Text>
+          </Pressable>
+          {globalSet && <Text testID="global-set">global set</Text>}
           {flushes > 0 && <Text testID={`flush-done-${flushes}`}>flushed {flushes}</Text>}
           <Text testID="patch-identity">{patchIdentity()}</Text>
         </View>
