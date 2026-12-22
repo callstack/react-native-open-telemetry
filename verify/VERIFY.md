@@ -4,11 +4,11 @@
 of the example apps in test mode, so build and test together:
 
 ```sh
-bun run e2e android-bare ios-bare   # any of web, android-bare, android-expo, ios-bare, ios-expo
+bun run e2e:android-bare   # or e2e:web, e2e:android-expo, e2e:ios-bare, e2e:ios-expo
 ```
 
-It rebuilds `lib/` and the app of each target, then runs `bun verify --e2e e2e` with `E2E_TARGET`. That command on its own
-tests the last build. On macOS the stage waits for e2e runs in other worktrees, because port 4318 is shared.
+It rebuilds `lib/` and the app (`build:e2e:*` in the app's `package.json`, which CI runs too), then runs
+`bun verify --e2e e2e` with `E2E_TARGET`. That command on its own tests the last build. On macOS the stage waits for e2e runs in other worktrees, because port 4318 is shared.
 
 Web needs a Playwright Chromium once (`bunx e2e-web install chromium`); the runner exports and serves the Expo app itself
 (below). The Expo app (`example-expo/`) is CNG: `android/` and `ios/` are generated, not committed.
@@ -129,9 +129,8 @@ app. Built locally with Xcode 27.1.
   `pod 'ReactNativeOpenTelemetryCore', :path => '../..'` to the Podfile, as in any Expo app. Expo resolves it by
   package name: `example-expo`'s `postinstall` links `node_modules/react-native-open-telemetry` to the repo root (bun
   cannot install the root as a `file:` dependency: it looks for the root's `patches/` relative to the app). Then the
-  example-only `example-expo/plugins/withOtelExample.js` sets `usesCleartextTraffic` (the collector is plain HTTP), adds
-  the bundle task inputs, and with `OTEL_TEST_MODE=1` at prebuild writes `otelTestMode=true` to `gradle.properties`.
-  iOS takes test mode at `OTEL_TEST_MODE=1 pod install`.
+  example-only `example-expo/plugins/withOtelExample.js` sets `usesCleartextTraffic` (the collector is plain HTTP) and
+  adds the bundle task inputs. `build:e2e:*` turns test mode on.
 - **R8:** Expo release builds minify (`android.enableMinifyInReleaseBuilds=true`). The library now ships
   `android/consumer-rules.pro`: `-dontwarn` for otel-java's optional compile-only classes, and a keep rule for
   `io.opentelemetry.sdk.resources.**`, which otel-java's `ResourceMarshaler` reaches by reflection

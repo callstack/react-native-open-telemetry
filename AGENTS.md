@@ -2,7 +2,6 @@
 
 OpenTelemetry SDK for React Native: one JS API, with a Kotlin and a Swift core behind a Nitro seam. Web is JS only.
 
-- `v0` is the active branch: branch from `origin/v0` and open PRs into it. `main` is an older, unrelated codebase.
 - Design: [the spec](docs/superpowers/specs/2026-11-10-rn-otel-design.md). Its decisions are settled. Read §4 before touching
   the seam or the config.
 - Scenarios, expected files, CI: [verify/VERIFY.md](verify/VERIFY.md).
@@ -41,9 +40,9 @@ Every proposal and PR has this table, with one row per platform:
 Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun install --frozen-lockfile`.
 
 1. **After every edit:** `bun verify`.
-2. **Before saying that something works:** `bun run e2e <target…>` with every target in the table. It rebuilds the package and
-   the app, waits for other e2e runs on this machine, then tests. `bun verify --e2e` alone tests the last build, so it passes
-   on broken code.
+2. **Before saying that something works:** `bun run e2e:<target>` for every target in the table. It rebuilds the package
+   and the app, waits for other e2e runs on this machine, then tests. `bun verify --e2e` alone tests the last build, so it
+   passes on broken code.
 3. **For every new test:** break the change, run the same command and see that test fail. Restore the change and run it again.
 4. **On the PR:** every CI job is green.
 
@@ -65,7 +64,7 @@ sessions own the ones already booted.
 | `infrastructure failure`, or only `xcrun` and action timeouts | the device or the port: read the first error, fix it, run again. It says nothing about the code |
 | `git diff --exit-code nitrogen/` | generated code changed: commit `nitrogen/` |
 | `npm pack is missing` | `lib/` is stale: `bun run prepare` |
-| a red CI job | find the first red commit on `v0`. If `v0` is red too, fix `v0` first |
+| a red CI job | check the base branch. If it is red too, find its first red commit and fix that first |
 
 Never get to green with a skip, a retry, a longer timeout, a removed target or an edited expected file.
 
