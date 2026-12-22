@@ -44,7 +44,7 @@ export async function withLaunchOptions(
   }
 }
 
-export const COLLECTOR_PORT = 4318;
+export const COLLECTOR_PORT = 4352;
 
 export const bundleIdOf = (targetName: string) => (targetName.endsWith('-expo') ? 'opentelemetry.example.expo' : 'opentelemetry.example');
 

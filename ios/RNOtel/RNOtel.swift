@@ -20,7 +20,9 @@ public enum RNOtel {
   private static let lock = NSLock()
 
   package static func initialize(_ config: CoreConfig?) -> InitResult {
-    let r = OtelCore.initialize(config, testMode: testMode, distroVersion: packageVersion)
+    let args = ProcessInfo.processInfo.arguments
+    let dir = args.contains("--otel-buffer=off") ? nil : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("opentelemetry")
+    let r = OtelCore.initialize(config, testMode: testMode && !args.contains("--otel-prod=1"), distroVersion: packageVersion, bufferDir: dir)
     if let core = OtelCore.instance { lock.withLock { if observer == nil { observer = flushOnBackground(core) } } }
     return r
   }

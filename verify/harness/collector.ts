@@ -89,7 +89,7 @@ export async function startCollector(
     });
   });
 
-  await new Promise<void>(r => server.listen(opts.port ?? 4318, r));
+  await new Promise<void>(r => server.listen(opts.port ?? 4352, r));
   const port = (server.address() as {port: number}).port;
 
   const c: Collector = {

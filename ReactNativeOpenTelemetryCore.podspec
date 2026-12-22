@@ -26,5 +26,5 @@ Pod::Spec.new do |s|
   spm_dependency(s,
     url: 'https://github.com/open-telemetry/opentelemetry-swift',
     requirement: { kind: 'exactVersion', version: '3.0.0' },
-    products: ['OpenTelemetryProtocolExporterHTTP', 'OpenTelemetrySdk', 'Sessions', 'URLSessionInstrumentation'])
+    products: ['OpenTelemetryProtocolExporterHTTP', 'OpenTelemetrySdk', 'PersistenceExporter', 'Sessions', 'URLSessionInstrumentation'])
 end

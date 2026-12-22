@@ -11,11 +11,11 @@ const NO_FLUSH = new Set(['collector-down', 'flush-after-reload', 'background-fl
 const TEST_MODE = process.env.OTEL_TEST_MODE === '1';
 
 const ECHO_URL = Platform.select({
-  android: 'http://10.0.2.2:4318/echo',
-  ios: 'http://localhost:4318/echo',
+  android: 'http://10.0.2.2:4352/echo',
+  ios: 'http://localhost:4352/echo',
   web: '/echo',
 });
-const CROSS_ORIGIN_ECHO_URL = Platform.OS === 'web' ? 'http://localhost:4318/echo' : ECHO_URL;
+const CROSS_ORIGIN_ECHO_URL = Platform.OS === 'web' ? 'http://localhost:4352/echo' : ECHO_URL;
 
 const g = globalThis as any;
 g.__otelFirstPatch ??= {then: Promise.prototype.then, setTimeout: g.setTimeout};

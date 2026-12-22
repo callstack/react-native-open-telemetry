@@ -3,7 +3,7 @@ import {startReactNativeSdk} from 'react-native-open-telemetry';
 
 const webOption = name => (Platform.OS === 'web' ? new URLSearchParams(location.search).get(name) : null);
 
-const collector = Platform.OS === 'android' ? 'http://10.0.2.2:4318' : 'http://localhost:4318';
+const collector = Platform.OS === 'android' ? 'http://10.0.2.2:4352' : 'http://localhost:4352';
 
 startReactNativeSdk({
   serviceName: 'verify',
@@ -15,7 +15,7 @@ startReactNativeSdk({
   session: {sampleRatio: Number(webOption('session-sample-ratio') ?? 1)},
   traceRatio: Number(webOption('trace-ratio') ?? 1),
   ignoreUrls: ['*/echo?ignored'],
-  propagateTraceHeaderCorsUrls: ['*:4318/echo'],
+  propagateTraceHeaderCorsUrls: ['*:4352/echo'],
 });
 
 require('expo-router/entry');

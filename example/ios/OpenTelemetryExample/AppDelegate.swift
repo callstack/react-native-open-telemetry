@@ -15,13 +15,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 func startOtel() {
   RNOtel.start { c in
     c.serviceName = "verify"
+    c.serviceVersion = testOption("version")
     c.traceRatio = testOption("trace-ratio").flatMap(Double.init) ?? 1
-    c.ignoreUrls = ["*/echo?ignored"]
+    c.ignoreUrls = ["*/echo?ignored", "*ignored=*"]
     if let url = testOption("propagate-urls") { c.propagateTraceHeaderCorsUrls = [url] }
     c.session = .init(sampleRatio: testOption("session-sample-ratio").flatMap(Double.init) ?? 1)
     c.export = .init(headers: ["x-api-key": "test"],
-                     traces: .init(url: testOption("export-url") ?? "http://localhost:4318/v1/traces"),
-                     logs: .init(url: "http://localhost:4318/v1/logs"))
+                     traces: .init(url: testOption("export-url") ?? "http://localhost:4352/v1/traces"),
+                     logs: .init(url: "http://localhost:4352/v1/logs"))
   }
   _ = RNOtel.tracer("opentelemetry.example")
 }

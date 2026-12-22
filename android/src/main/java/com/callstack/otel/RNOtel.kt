@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 object RNOtel {
   private const val TAG = "RNOtel"
+  private var spikeContext: Context? = null
   private val observing = AtomicBoolean()
 
   @JvmStatic
@@ -34,6 +35,7 @@ object RNOtel {
     try {
       val app = context.applicationContext
       if (processName() != app.packageName) return
+      spikeContext = app
       val r = initialize(RNOtelConfig().apply(block).toCore())
       if (r.error != null && !r.alreadyInitialized) Log.e(TAG, "init failed; telemetry is off: ${r.error}")
     } catch (e: Exception) {
@@ -42,7 +44,11 @@ object RNOtel {
   }
 
   internal fun initialize(config: CoreConfig?): InitResult {
-    val r = OtelCore.initialize(config, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
+    val app = com.margelo.nitro.NitroModules.applicationContext ?: spikeContext
+    val spike = { name: String -> File(app!!.getExternalFilesDir(null), "otel-$name").takeIf { it.exists() }?.readText()?.trim() }
+    val dir = if (spike("buffer") == "off") null else File(app!!.cacheDir, "opentelemetry")
+    val r = OtelCore.initialize(config, BuildConfig.OTEL_TEST_MODE && spike("prod") == null, BuildConfig.OTEL_DISTRO_VERSION, dir)
+    if (spike("crash") != null) spikeCrash()
     if (OtelCore.instance != null && observing.compareAndSet(false, true)) {
       Handler(Looper.getMainLooper()).post {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -58,6 +64,20 @@ object RNOtel {
       }
     }
     return r
+  }
+
+  private fun spikeCrash() {
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+      val t = System.nanoTime()
+      OtelCore.instance!!.loggerProvider!!.get("spike").logRecordBuilder().setEventName("app.crash")
+        .setAttribute(io.opentelemetry.api.common.AttributeKey.stringKey("exception.message"), error.message!!)
+        .setAttribute(io.opentelemetry.api.common.AttributeKey.stringKey("session.id"), OtelCore.instance!!.sessions.getSessionId()).emit()
+      OtelCore.instance!!.forceFlush().join(2, java.util.concurrent.TimeUnit.SECONDS)
+      Log.i(TAG, "crash stored in ${(System.nanoTime() - t) / 1000} us")
+      previous?.uncaughtException(thread, error)
+    }
+    Thread { Thread.sleep(2_000); throw IllegalStateException("jvm-crash") }.start()
   }
 
   @JvmStatic

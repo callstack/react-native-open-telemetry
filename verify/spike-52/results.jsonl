@@ -1,0 +1,50 @@
+{"target":"android-bare","buffer":"off","title":"online, kill, relaunch","beforeRelaunch":102,"emitted":104,"spans":95,"duplicateSpans":0,"logs":"7/10","versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"off","title":"server hangs, kill, relaunch","beforeRelaunch":0,"emitted":103,"spans":0,"duplicateSpans":0,"logs":"0/10","versions":[],"sessions":0}
+{"target":"android-bare","buffer":"off","title":"killed after the server stored it, before the reply","beforeRelaunch":33,"emitted":69,"spans":32,"duplicateSpans":0,"logs":"1/6","versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"off","title":"one batch answered 400","beforeRelaunch":96,"emitted":120,"spans":86,"duplicateSpans":0,"logs":"10/12","versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"off","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":0,"span":0,"versions":[],"sessions":0}
+{"target":"android-bare","buffer":"off","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":false,"fatal":0,"span":0,"versions":[],"sessions":0}
+{"target":"android-bare","buffer":"on","title":"offline, kill, relaunch online","beforeRelaunch":0,"emitted":103,"spans":75,"duplicateSpans":0,"logs":"8/10","versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"online, kill, relaunch","beforeRelaunch":84,"emitted":103,"spans":76,"duplicateSpans":0,"logs":"8/10","versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"server hangs, kill, relaunch","beforeRelaunch":0,"emitted":106,"spans":75,"duplicateSpans":0,"logs":"8/10","versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"killed after the server stored it, before the reply","beforeRelaunch":30,"emitted":69,"spans":29,"duplicateSpans":29,"logs":"4/6","versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"one batch answered 400","beforeRelaunch":95,"emitted":120,"spans":85,"duplicateSpans":0,"logs":"10/12","versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":false,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"off","title":"offline, kill, relaunch online","beforeRelaunch":0,"emitted":110,"spans":0,"duplicateSpans":0,"logs":"0/11","versions":[],"sessions":0}
+{"target":"ios-bare","buffer":"off","title":"online, kill, relaunch","beforeRelaunch":86,"emitted":110,"spans":80,"duplicateSpans":0,"logs":"6/11","versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"off","title":"server hangs, kill, relaunch","beforeRelaunch":0,"emitted":109,"spans":0,"duplicateSpans":0,"logs":"0/10","versions":[],"sessions":0}
+{"target":"ios-bare","buffer":"off","title":"killed after the server stored it, before the reply","beforeRelaunch":29,"emitted":72,"spans":24,"duplicateSpans":0,"logs":"5/7","versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"off","title":"one batch answered 400","beforeRelaunch":10,"emitted":124,"spans":0,"duplicateSpans":0,"logs":"10/12","versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"off","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":0,"span":0,"versions":[],"sessions":0}
+{"target":"ios-bare","buffer":"off","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":0,"span":0,"versions":[],"sessions":0}
+{"target":"ios-bare","buffer":"on","title":"offline, kill, relaunch online","beforeRelaunch":0,"emitted":111,"spans":78,"duplicateSpans":0,"logs":"6/11","versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"online, kill, relaunch","beforeRelaunch":84,"emitted":110,"spans":78,"duplicateSpans":0,"logs":"6/11","versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"server hangs, kill, relaunch","beforeRelaunch":0,"emitted":111,"spans":78,"duplicateSpans":0,"logs":"6/11","versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"killed after the server stored it, before the reply","beforeRelaunch":34,"emitted":72,"spans":33,"duplicateSpans":33,"logs":"1/7","versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"one batch answered 400","beforeRelaunch":95,"emitted":125,"spans":87,"duplicateSpans":0,"logs":"8/12","versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":0,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"off","title":"offline, kill, relaunch online","beforeRelaunch":0,"emitted":106,"spans":0,"duplicateSpans":0,"logs":"0/10","versions":[],"sessions":0}
+{"target":"android-bare","buffer":"off","title":"JVM crash offline","beforeRelaunch":0,"died":true,"fatal":0,"span":0,"versions":[],"sessions":0}
+{"target":"android-bare","buffer":"on","title":"JVM crash offline","beforeRelaunch":0,"died":true,"fatal":4,"span":0,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":false,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"android-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error offline","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}
+{"target":"ios-bare","buffer":"on","title":"fatal JS error, server hangs","beforeRelaunch":0,"died":true,"fatal":1,"span":1,"versions":["1"],"sessions":1}

@@ -42,10 +42,10 @@ package final class OtelCore {
   let tracerProvider: TracerProviderSdk
   private let network: URLSessionInstrumentation
   package let sessions: SessionTracker
-  private var spans: (processor: BatchSpanProcessor, exporter: LazyExporter)?
-  private var logs: (processor: BatchLogRecordProcessor, exporter: OtlpHttpLogExporter)?
+  private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
+  private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter)?
 
-  init(config: CoreConfig, testMode: Bool = false, distroVersion: String = "unknown") {
+  init(config: CoreConfig, testMode: Bool = false, distroVersion: String = "unknown", bufferDir: URL? = nil) {
     var attrs = config.resourceAttributes
     attrs["service.name"] = .string(config.serviceName)
     if let v = config.serviceVersion { attrs["service.version"] = .string(v) }
@@ -57,13 +57,15 @@ package final class OtelCore {
 
     let scheduleDelay: TimeInterval = testMode ? 120 : 5
     if let traces = config.traces {
-      let exporter = LazyExporter {
-        URL(string: traces.url).map { OtlpHttpTraceExporter(endpoint: $0, envVarHeaders: traces.headers.map { ($0.key, $0.value) }) }
+      let http = LazyExporter {
+        URL(string: traces.url).map { OtlpHttpTraceExporter(endpoint: $0, httpClient: bufferDir == nil ? BaseHTTPClient() : OtlpClient(), envVarHeaders: traces.headers.map { ($0.key, $0.value) }, requeueOnFailure: bufferDir == nil) }
       }
+      let exporter: SpanExporter = bufferDir.map { BufferedSpanExporter(dir: $0, http: http) } ?? http
       spans = (BatchSpanProcessor(spanExporter: exporter, scheduleDelay: scheduleDelay), exporter)
     }
     if let config = config.logs, let url = URL(string: config.url) {
-      let exporter = OtlpHttpLogExporter(endpoint: url, envVarHeaders: config.headers.map { ($0.key, $0.value) })
+      let http = OtlpHttpLogExporter(endpoint: url, httpClient: bufferDir == nil ? BaseHTTPClient() : OtlpClient(), envVarHeaders: config.headers.map { ($0.key, $0.value) }, requeueOnFailure: bufferDir == nil)
+      let exporter: LogRecordExporter = bufferDir.map { BufferedLogExporter(dir: $0, http: http) } ?? http
       logs = (BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay), exporter)
     }
     sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
@@ -75,6 +77,12 @@ package final class OtelCore {
     if let spans { b = b.add(spanProcessor: spans.processor) }
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
     network = traceNetwork(tracerProvider.get(instrumentationName: "NSURLSession", instrumentationVersion: "1.0.0"), config: config)
+    if bufferDir != nil {
+      DispatchQueue.global(qos: .utility).async { [logs, spans] in
+        _ = logs?.exporter.forceFlush(explicitTimeout: nil)
+        _ = spans?.exporter.flush(explicitTimeout: nil)
+      }
+    }
   }
 
   package func handOff(_ ended: [ReadableSpan]) {
@@ -89,8 +97,8 @@ package final class OtelCore {
     let deadline = Date().addingTimeInterval(timeoutMs / 1000)
     func remaining() -> TimeInterval { max(deadline.timeIntervalSinceNow, 0.001) }
     logs?.processor.forceFlush(timeout: remaining())
-    let logsFlushed = logs?.exporter.flush(explicitTimeout: remaining()) ?? .success
     spans?.processor.forceFlush(timeout: remaining())
+    let logsFlushed = logs?.exporter.forceFlush(explicitTimeout: remaining()) ?? .success
     let spansFlushed = spans?.exporter.flush(explicitTimeout: remaining()) ?? .success
     return logsFlushed == .success && spansFlushed == .success
   }
@@ -100,7 +108,7 @@ package final class OtelCore {
   package private(set) static var instance: OtelCore?
 
   @discardableResult
-  package static func initialize(_ config: CoreConfig?, testMode: Bool = false, distroVersion: String = "unknown") -> InitResult {
+  package static func initialize(_ config: CoreConfig?, testMode: Bool = false, distroVersion: String = "unknown", bufferDir: URL? = nil) -> InitResult {
     lock.withLock {
       if var s = state { s.alreadyInitialized = true; return s }
       guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
@@ -108,7 +116,7 @@ package final class OtelCore {
       let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
                               ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls,
                               logs: config.logs != nil)
-      if err == nil { instance = OtelCore(config: config, testMode: testMode, distroVersion: distroVersion) }
+      if err == nil { instance = OtelCore(config: config, testMode: testMode, distroVersion: distroVersion, bufferDir: bufferDir) }
       state = result
       return result
     }
