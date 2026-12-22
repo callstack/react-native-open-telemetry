@@ -89,7 +89,7 @@ The fake collector listens on port 4318; the app reaches it at `10.0.2.2` (Andro
 
 ## CI
 
-- **iOS builds on `macos-26` (Xcode 26.6) and runs on `macos-15` (iOS 26.2).** Xcode 26.3, the newest on `macos-15`,
+- **iOS builds on `xcode-27` (Xcode 27.1) and runs on `macos-15` (iOS 26.2).** Xcode 26.3, the newest on `macos-15`,
   cannot compile the apps, and a booted simulator overloads the 3-core `macos-26` and `xcode-27` runners
   ([actions/runner-images#15553](https://github.com/actions/runner-images/issues/15553)).
 - **Infrastructure or test failure:** `FAILED e2e: infrastructure failure…` or a red simulator step is the runner or

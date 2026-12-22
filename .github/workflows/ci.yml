@@ -138,13 +138,13 @@ jobs:
           include-hidden-files: true
 
   build-ios-bare:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26.6'
+          xcode-version: '27.1'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.2.19
@@ -160,8 +160,8 @@ jobs:
             example/ios/Pods
             example/ios/build/SourcePackages
             example/ios/build/CompilationCache.noindex
-          key: ios-bare-xcode-26.6-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example/ios/Podfile', 'example/ios/Podfile.lock', 'example/ios/OpenTelemetryExample/**', 'example/ios/OpenTelemetryExample.xcodeproj/**', 'example/modules/**', 'bun.lock', 'example/bun.lock') }}
-          restore-keys: ios-bare-xcode-26.6-
+          key: ios-bare-xcode-27.1-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example/ios/Podfile', 'example/ios/Podfile.lock', 'example/ios/OpenTelemetryExample/**', 'example/ios/OpenTelemetryExample.xcodeproj/**', 'example/modules/**', 'bun.lock', 'example/bun.lock') }}
+          restore-keys: ios-bare-xcode-27.1-
       - name: pod install (test mode)
         working-directory: example/ios
         env:
@@ -285,13 +285,13 @@ jobs:
           include-hidden-files: true
 
   build-ios-expo:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26.6'
+          xcode-version: '27.1'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.2.19
@@ -310,8 +310,8 @@ jobs:
             example-expo/ios/Pods
             example-expo/ios/build/SourcePackages
             example-expo/ios/build/CompilationCache.noindex
-          key: ios-expo-xcode-26.6-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example-expo/app.json', 'example-expo/plugins/**', 'example/modules/**', 'bun.lock', 'example-expo/bun.lock') }}
-          restore-keys: ios-expo-xcode-26.6-
+          key: ios-expo-xcode-27.1-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example-expo/app.json', 'example-expo/plugins/**', 'example/modules/**', 'bun.lock', 'example-expo/bun.lock') }}
+          restore-keys: ios-expo-xcode-27.1-
       - name: pod install (test mode)
         working-directory: example-expo/ios
         env:
