@@ -14,6 +14,10 @@ jest.mock('@opentelemetry/exporter-trace-otlp-proto', () =>
   jest.requireActual(require.resolve('@opentelemetry/exporter-trace-otlp-proto').replace(/index\.cjs$/, 'platform/browser/index.cjs')),
 );
 
+jest.mock('@opentelemetry/exporter-logs-otlp-proto', () =>
+  jest.requireActual(require.resolve('@opentelemetry/exporter-logs-otlp-proto').replace(/index\.cjs$/, 'platform/browser/index.cjs')),
+);
+
 let err: jest.SpyInstance;
 let warn: jest.SpyInstance;
 let fetchMock: jest.Mock;
@@ -49,6 +53,19 @@ test('exports to the url as given, with the headers', async () => {
   expect(sent).toBe(CONFIG.exportConfig.traces.url);
   expect(init.headers).toMatchObject({'x-api-key': 'k', 'Content-Type': 'application/x-protobuf'});
   await h.shutdown();
+});
+
+test('with only a logs url, errors are exported and spans are not', async () => {
+  const listeners: Record<string, (event: unknown) => void> = {};
+  Object.assign(globalThis, {window: {addEventListener: (type: string, listener: (event: unknown) => void) => (listeners[type] = listener)}});
+  const url = 'https://c.example.com:4318/v1/logs';
+  const h = startReactNativeSdk({serviceName: 'shop', exportConfig: {logs: {url, headers: {'x-api-key': 'k'}}}, traceRatio: 0});
+  h.tracerProvider.getTracer('t').startSpan('s').end();
+  listeners.error!({error: new TypeError('boom')});
+  await h.forceFlush();
+  delete (globalThis as any).window;
+  expect(fetchMock.mock.calls.map(([sent]) => sent)).toEqual([url]);
+  expect(fetchMock.mock.calls[0][1].headers).toMatchObject({'x-api-key': 'k'});
 });
 
 test('missing exportConfig returns a no-op handle', () => {

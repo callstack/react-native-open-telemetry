@@ -156,6 +156,12 @@ function App() {
 
 Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. `traces` and `logs` also take their own `headers`, which win over the shared ones.
 
+### Errors
+
+With a `logs` url set, uncaught JS errors, uncaught render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
+
+On Android and iOS an uncaught error closes the app, so it is sent first, for up to 2 seconds. Without a connection in that time it is lost. Hermes has a single rejection tracker: a library that calls `HermesInternal.enablePromiseRejectionTracker` later takes unhandled rejections over.
+
 ### Sessions
 
 Every span carries `session.id`, and `session.previous_id` once a session has rotated. Native owns the session; JS reads it. A new session starts on cold launch (web: kept in `localStorage` across reloads), after the app was in the background (web: tab hidden) for `backgroundInactivityTimeout` (default 15 min), and when it is older than `maxLifetime` (default 4 h).

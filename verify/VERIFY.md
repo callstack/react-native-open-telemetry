@@ -99,9 +99,9 @@ The fake collector listens on port 4318; the app reaches it at `10.0.2.2` (Andro
 
 ## Network
 
-`src/sdk/network.ts` uses `@opentelemetry/browser-instrumentation`, which reads `document` and `location` without a
-guard and so throws on Hermes. `patches/` adds the guards, and `bun run bundle:network` (part of `prepare`) inlines the
-patched package into `lib/module/sdk/network.js`. It is a dev dependency for that reason: a consumer's package manager
+`src/sdk/network.ts` (and `errors.web.ts`) uses `@opentelemetry/browser-instrumentation`, which reads `document` and `location` without a
+guard and so throws on Hermes. `patches/` adds the guards, and `bun run bundle:browser-instrumentation` (part of `prepare`) inlines the
+patched package into `lib/module/sdk/network.js` and `errors.web.js`. It is a dev dependency for that reason: a consumer's package manager
 would install the unpatched one. Drop the patch and the bundling, and make it a dependency, once upstream has the guards.
 
 - **HTTP client spans** have real times and a host that depends on the platform, so `harness/normalize.ts` pins their
@@ -111,6 +111,20 @@ would install the unpatched one. Drop the patch and the bundling, and make it a 
 - **URL lists:** every app ignores `*/echo?ignored`. `network-propagation-target` launches the bare apps with one native
   target, so the other scenarios run on the native default (every URL); the Expo app sets the same target in JS. Both
   scenarios cover JS requests only: native requests are not traced until #65 and #66.
+
+## Errors
+
+Log records are compared like spans. `harness/normalize.ts` pins their times and stack traces, and `iosView` accepts the
+`severityText` that opentelemetry-swift always writes.
+
+- **Fatal errors close the release app**, so `errors.e2e.ts` waits for the record instead of `scenario-done`. Test mode has
+  no timed export: only the blocking `flushSync` before the crash can deliver it. Checked in release builds: with no
+  flush 0 of 5 arrive on both platforms, and with a flush nobody waits for, 0 of 5 on iOS.
+- **Render errors skip `ErrorUtils`** in React Native 0.88 (`onUncaughtError` calls `ExceptionsManager` directly), so
+  `src/sdk/errors.ts` wraps both.
+- **Web has its own files** (`*-web`): upstream's instrumentation has another scope, reports everything as ERROR, and the
+  browser's rejection event carries no trace context.
+- `js-error-uncaught` also runs with each sampling ratio at 0, against the same file.
 
 ## Expo app
 
@@ -337,6 +351,9 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `navigation-stack` | React Navigation: each screen change is one span, under the active span or a root without one; spans on the new screen, from its first effect on, carry its `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
 | `navigation-expo-router` | the same with Expo Router, except that the active span is lost in its queue, so every span is a root | #39 | e2e (android-expo, ios-expo, web) | passing |
 | `navigation-native-span` | a native span after navigating carries `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
+| `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled | #67 | e2e (android, ios; web) | passing |
+| `js-error-render` | an uncaught render error is reported exactly once | #67 | e2e (android, ios) | passing |
+| `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in | #67 | e2e (android, ios; web) | passing |
 
 ### Adding a scenario
 

@@ -11,6 +11,7 @@ export type ScenarioNavigation = {
 };
 
 export type ScenarioCtx = {
+  renderCrash?: () => void;
   tracer: Tracer;
   getTracer(name: string, version?: string, options?: TracerOptions): Tracer;
   at(us: number): HrTime;
@@ -43,6 +44,10 @@ export const spanContextOf = (traceparent: string): SpanContext => {
   const [, traceId = '', spanId = '', flags = ''] = traceparent.split('-');
   return {traceId, spanId, traceFlags: parseInt(flags, 16), isRemote: false};
 };
+
+const REJECTION_REPORT_DELAY_MS = 100;
+
+export const reported = () => new Promise<void>(resolve => setTimeout(resolve, 5 * REJECTION_REPORT_DELAY_MS));
 
 export const at = (us: number): HrTime => [BASE_S + Math.floor(us / 1e6), (us % 1e6) * 1000];
 

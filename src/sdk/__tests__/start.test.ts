@@ -1,7 +1,9 @@
-import {ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
-import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamSession, SeamSpan} from '../../native/Otel.nitro';
+import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamSession, SeamSpan} from '../../native/Otel.nitro';
+import ExceptionsManager from 'react-native/Libraries/Core/ExceptionsManager';
+import reactNativeRejectionTracking from 'react-native/Libraries/promiseRejectionTrackingOptions';
 import {MARKER} from '../../context/patch';
 import {DEGRADED_ATTR, markDegraded} from '../../context/scope';
 import {getOtel} from '../../native/otel';
@@ -10,6 +12,11 @@ import {startReactNativeSdk} from '../start';
 
 jest.mock('../../native/otel', () => ({getOtel: jest.fn()}));
 jest.mock('react-native', () => ({AppState: {addEventListener: jest.fn()}}));
+jest.mock('react-native/Libraries/Core/ExceptionsManager', () => ({__esModule: true, default: {}}));
+jest.mock('react-native/Libraries/promiseRejectionTrackingOptions', () => ({
+  __esModule: true,
+  default: {onUnhandled: jest.fn(), onHandled: jest.fn()},
+}));
 
 const CONFIG = {serviceName: 'shop', exportConfig: {traces: {url: 'https://collector.example.com:4318/v1/traces'}}};
 
@@ -21,10 +28,12 @@ function fakeOtel({
   traceRatio = 1,
   ignoreUrls = [],
   propagateTraceHeaderCorsUrls = ['*'],
+  logs = true,
 }: Partial<SeamInitResult> & {initialized?: boolean; globals?: Record<string, SeamAttribute['value']>} = {}) {
-  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs: false};
+  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs};
   const calls: (SeamConfig | undefined)[] = [];
   const spans: SeamSpan[] = [];
+  const records: SeamLog[] = [];
   const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
   const otel = {
     getSession: jest.fn(() => ({...session})),
@@ -37,7 +46,9 @@ function fakeOtel({
       return {alreadyInitialized: false, ...resolved};
     },
     handOff: (s: SeamSpan[]) => spans.push(...s),
+    handOffLogs: (l: SeamLog[]) => records.push(...l),
     flush: async () => {},
+    flushSync: jest.fn(),
     setGlobalAttributes(set: SeamAttribute[], remove: string[]) {
       for (const key of remove) delete globals[key];
       for (const a of set) globals[a.key] = a.value;
@@ -45,12 +56,25 @@ function fakeOtel({
     },
   } as unknown as Otel;
   jest.mocked(getOtel).mockReturnValue(otel);
-  return {calls, spans, globals, otel, session};
+  return {calls, spans, records, globals, otel, session};
 }
 
 let err: jest.SpyInstance;
 let warn: jest.SpyInstance;
+let appHandler: jest.Mock;
+let reactNativeHandler: jest.Mock;
+let rejectionTracking: RejectionTracking;
 beforeEach(() => {
+  rejectionTracking = undefined as unknown as RejectionTracking;
+  reactNativeHandler = jest.fn();
+  appHandler = jest.fn((error, isFatal) => ExceptionsManager.handleException(error, isFatal));
+  ExceptionsManager.handleException = reactNativeHandler;
+  let globalHandler = appHandler as (error: unknown, isFatal?: boolean) => void;
+  Object.assign(globalThis, {
+    __DEV__: true,
+    ErrorUtils: {getGlobalHandler: () => globalHandler, setGlobalHandler: (h: typeof globalHandler) => (globalHandler = h)},
+    HermesInternal: {enablePromiseRejectionTracker: (options: RejectionTracking) => (rejectionTracking = options)},
+  });
   const marker = (globalThis as any)[MARKER];
   delete marker.handle;
   delete marker.warned;
@@ -358,4 +382,90 @@ test('the trace ratio native returns decides JS roots', () => {
   const {spans} = fakeOtel({initialized: true, traceRatio: 0});
   startReactNativeSdk().tracerProvider.getTracer('t').startSpan('s').end();
   expect(spans).toEqual([]);
+});
+
+describe('errors', () => {
+  const logAttrs = (log: SeamLog | undefined) => Object.fromEntries(log!.attributes.map(a => [a.key, a.value]));
+  const throwUncaught = (error: unknown) => ErrorUtils.getGlobalHandler()(error, true);
+
+  test('an uncaught error is one FATAL record, flushed before the app handler runs', () => {
+    Object.assign(globalThis, {__DEV__: false});
+    const {records, otel} = fakeOtel({initialized: true, globals: {tier: 'pro'}});
+    startReactNativeSdk();
+    const error = Object.assign(new TypeError('boom'), {code: 'E_CODE'});
+    throwUncaught(error);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({eventName: 'exception', severity: 21});
+    expect(logAttrs(records[0])).toEqual({
+      'exception.type': 'TypeError',
+      'exception.message': 'boom',
+      'exception.stacktrace': error.stack,
+      'session.id': 's1',
+      tier: 'pro',
+    });
+    expect(appHandler.mock.calls).toEqual([[error, true]]);
+    expect(jest.mocked(otel.flushSync).mock.invocationCallOrder[0]).toBeLessThan(appHandler.mock.invocationCallOrder[0]!);
+  });
+
+  test('an uncaught render error is reported once, a caught one is not', () => {
+    const {records} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    const error = Object.assign(new Error('render'), {isComponentError: true});
+    ExceptionsManager.handleException(error, false);
+    expect(records).toHaveLength(0);
+    ExceptionsManager.handleException(error, true);
+    expect(records).toHaveLength(1);
+    expect(records[0]!.severity).toBe(21);
+    expect(reactNativeHandler).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([[true, 1], [false, 0]])('an unhandled rejection keeps the trace it failed in; React Native warns in dev only (%s)', (dev, warnings) => {
+    jest.mocked(reactNativeRejectionTracking.onUnhandled).mockClear();
+    Object.assign(globalThis, {__DEV__: dev});
+    const {records, otel} = fakeOtel({initialized: true});
+    const span = startReactNativeSdk().tracerProvider.getTracer('t').startSpan('job');
+    span.end();
+    context.with(trace.setSpan(ROOT_CONTEXT, span), () => rejectionTracking.onUnhandled(1, new RangeError('late')));
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({severity: 17, context: {traceId: span.spanContext().traceId, spanId: span.spanContext().spanId}});
+    expect(otel.flushSync).not.toHaveBeenCalled();
+    expect(reactNativeRejectionTracking.onUnhandled).toHaveBeenCalledTimes(warnings);
+  });
+
+  test.each([
+    ['text', 'text'],
+    [undefined, 'undefined'],
+    [{status: 500}, '[object Object]'],
+  ])('%p is reported by its text', (thrown, message) => {
+    const {records} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    throwUncaught(thrown);
+    expect(logAttrs(records[0])).toMatchObject({'exception.message': message});
+  });
+
+  test('sampling never drops an error', () => {
+    const {records, session} = fakeOtel({initialized: true, traceRatio: 0});
+    session.sampled = false;
+    startReactNativeSdk().tracerProvider.getTracer('t').startActiveSpan('dropped', () => throwUncaught(new Error('boom')));
+    expect(records).toHaveLength(1);
+  });
+
+  test('the app handler runs even when reporting fails', () => {
+    Object.assign(globalThis, {__DEV__: false});
+    const {otel} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    jest.mocked(otel.flushSync).mockImplementation(() => {
+      throw new Error('nitro');
+    });
+    throwUncaught(new Error('boom'));
+    expect(appHandler).toHaveBeenCalledTimes(1);
+  });
+
+  test('without a logs url nothing is hooked', () => {
+    fakeOtel({initialized: true, logs: false});
+    startReactNativeSdk();
+    expect(ErrorUtils.getGlobalHandler()).toBe(appHandler);
+    expect(ExceptionsManager.handleException).toBe(reactNativeHandler);
+    expect(rejectionTracking).toBeUndefined();
+  });
 });

@@ -18,6 +18,11 @@ import globalAttributesNative from './global-attributes-native';
 import globalAttributes from './global-attributes';
 import handoffBasic from './handoff-basic';
 import intervalNewRoot from './interval-new-root';
+import jsErrorRender from './js-error-render';
+import jsErrorUncaughtWeb from './js-error-uncaught-web';
+import jsErrorUncaught from './js-error-uncaught';
+import jsRejectionUnhandledWeb from './js-rejection-unhandled-web';
+import jsRejectionUnhandled from './js-rejection-unhandled';
 import nativeInitFailure from './native-init-failure';
 import navigationExpoRouter from './navigation-expo-router';
 import navigationNativeSpan from './navigation-native-span';
@@ -43,4 +48,4 @@ import sessionMaxLifetimeWeb from './session-max-lifetime-web';
 import sessionMaxLifetime from './session-max-lifetime';
 import sessionRotation from './session-rotation';
 
-export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, navigationExpoRouter, navigationNativeSpan, navigationStack, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, networkExportNotTraced, networkFetchJs, networkIgnoredUrl, networkNoDoubleSpan, networkPropagationTarget, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, samplingOff, samplingParentCross, samplingRatio, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];
+export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, jsErrorRender, jsErrorUncaughtWeb, jsErrorUncaught, jsRejectionUnhandledWeb, jsRejectionUnhandled, nativeInitFailure, navigationExpoRouter, navigationNativeSpan, navigationStack, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, networkExportNotTraced, networkFetchJs, networkIgnoredUrl, networkNoDoubleSpan, networkPropagationTarget, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, samplingOff, samplingParentCross, samplingRatio, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];
