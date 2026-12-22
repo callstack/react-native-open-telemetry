@@ -11,6 +11,16 @@ data class CoreConfig(
   val exportHeaders: Map<String, String> = emptyMap(),
   val backgroundInactivityTimeout: Duration? = null,
   val maxLifetime: Duration? = null,
+  val sampleRatio: Double = 1.0,
+  val traceRatio: Double = 1.0,
 )
 
-data class InitResult(val alreadyInitialized: Boolean, val testMode: Boolean, val error: String? = null)
+data class InitResult(
+  val alreadyInitialized: Boolean,
+  val testMode: Boolean,
+  val error: String? = null,
+  val traceRatio: Double = 1.0,
+)
+
+fun validateTraceRatio(ratio: Double): String? =
+  if (ratio in 0.0..1.0) null else "invalid traceRatio $ratio: expected 0 to 1"

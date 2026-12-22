@@ -24,7 +24,7 @@ for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
       idGenerator: sequentialIds('0a'),
       resource: resourceFromAttributes({'service.name': 'verify'}),
       spanProcessors: [
-        sessionProcessor(() => ({id: sequentialSessionId()})),
+        sessionProcessor(() => ({id: sequentialSessionId(), sampled: true})),
         new SimpleSpanProcessor({exporter: new OTLPTraceExporter({url: collector.url + '/v1/traces'})}),
       ],
     });

@@ -18,7 +18,7 @@ public extension SeamConfig {
   /**
    * Create a new instance of `SeamConfig`.
    */
-  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], exportUrl: String, exportHeaders: [SeamAttribute], backgroundInactivityTimeout: Double?, maxLifetime: Double?) {
+  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], exportUrl: String, exportHeaders: [SeamAttribute], backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?) {
     self.init(std.string(serviceName), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = serviceVersion {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -45,6 +45,18 @@ public extension SeamConfig {
       }
     }(), { () -> bridge.std__optional_double_ in
       if let __unwrappedValue = maxLifetime {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = sampleRatio {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = traceRatio {
         return bridge.create_std__optional_double_(__unwrappedValue)
       } else {
         return .init()
@@ -101,6 +113,30 @@ public extension SeamConfig {
     return { () -> Double? in
       if bridge.has_value_std__optional_double_(self.__maxLifetime) {
         let __unwrapped = bridge.get_std__optional_double_(self.__maxLifetime)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var sampleRatio: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__sampleRatio) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__sampleRatio)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var traceRatio: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__traceRatio) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__traceRatio)
         return __unwrapped
       } else {
         return nil

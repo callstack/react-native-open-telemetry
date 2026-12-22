@@ -26,6 +26,9 @@ data class SeamInitResult(
   val testMode: Boolean,
   @DoNotStrip
   @Keep
+  val traceRatio: Double,
+  @DoNotStrip
+  @Keep
   val error: String?
 ) {
   /* primary constructor */
@@ -35,6 +38,7 @@ data class SeamInitResult(
     if (other !is SeamInitResult) return false
     return Objects.deepEquals(this.alreadyInitialized, other.alreadyInitialized)
       && Objects.deepEquals(this.testMode, other.testMode)
+      && Objects.deepEquals(this.traceRatio, other.traceRatio)
       && Objects.deepEquals(this.error, other.error)
   }
 
@@ -42,6 +46,7 @@ data class SeamInitResult(
     return arrayOf<Any?>(
       alreadyInitialized,
       testMode,
+      traceRatio,
       error
     ).contentDeepHashCode()
   }
@@ -54,8 +59,8 @@ data class SeamInitResult(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(alreadyInitialized: Boolean, testMode: Boolean, error: String?): SeamInitResult {
-      return SeamInitResult(alreadyInitialized, testMode, error)
+    private fun fromCpp(alreadyInitialized: Boolean, testMode: Boolean, traceRatio: Double, error: String?): SeamInitResult {
+      return SeamInitResult(alreadyInitialized, testMode, traceRatio, error)
     }
   }
 }

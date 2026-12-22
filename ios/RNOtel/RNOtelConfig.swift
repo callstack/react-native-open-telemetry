@@ -4,6 +4,7 @@ public final class RNOtelConfig {
   public var serviceName = ""
   public var serviceVersion: String?
   public var resourceAttributes: [String: String] = [:]
+  public var traceRatio = 1.0
   public var export = Export(url: "")
   public var session = Session()
 
@@ -16,8 +17,10 @@ public final class RNOtelConfig {
   public struct Session {
     public var backgroundInactivityTimeout: TimeInterval?
     public var maxLifetime: TimeInterval?
-    public init(backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil) {
+    public var sampleRatio: Double
+    public init(backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil, sampleRatio: Double = 1) {
       self.backgroundInactivityTimeout = backgroundInactivityTimeout; self.maxLifetime = maxLifetime
+      self.sampleRatio = sampleRatio
     }
   }
 
@@ -27,6 +30,7 @@ public final class RNOtelConfig {
     CoreConfig(serviceName: serviceName, serviceVersion: serviceVersion,
                resourceAttributes: resourceAttributes.mapValues { .string($0) },
                exportUrl: export.url, exportHeaders: export.headers,
-               backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime)
+               backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime,
+               sampleRatio: session.sampleRatio, traceRatio: traceRatio)
   }
 }

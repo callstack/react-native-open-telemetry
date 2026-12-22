@@ -8,6 +8,7 @@ class RNOtelConfig {
   var serviceName: String = ""
   var serviceVersion: String? = null
   var resourceAttributes: Map<String, String> = emptyMap()
+  var traceRatio: Double = 1.0
   private var export = Export()
   private var session = Session()
 
@@ -19,6 +20,7 @@ class RNOtelConfig {
   class Session {
     var backgroundInactivityTimeout: Duration? = null
     var maxLifetime: Duration? = null
+    var sampleRatio: Double = 1.0
   }
 
   fun export(block: Export.() -> Unit) {
@@ -37,5 +39,7 @@ class RNOtelConfig {
     exportHeaders = export.headers,
     backgroundInactivityTimeout = session.backgroundInactivityTimeout,
     maxLifetime = session.maxLifetime,
+    sampleRatio = session.sampleRatio,
+    traceRatio = traceRatio,
   )
 }

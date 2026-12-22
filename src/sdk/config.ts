@@ -6,7 +6,8 @@ export interface SdkConfig {
   serviceVersion?: string;
   resourceAttributes?: Attributes;
   exportConfig?: {url: string; headers?: Record<string, string>};
-  session?: {backgroundInactivityTimeout?: number; maxLifetime?: number};
+  session?: {backgroundInactivityTimeout?: number; maxLifetime?: number; sampleRatio?: number};
+  traceRatio?: number;
   spanProcessors?: SpanProcessor[];
 }
 

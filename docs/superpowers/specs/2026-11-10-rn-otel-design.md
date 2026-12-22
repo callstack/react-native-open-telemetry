@@ -285,9 +285,13 @@ OTel data model.
   });
   context.with(childCtx, () => tracer.startSpan('js.after_native').end()); // child of B
   ```
-- **Sampling (v0 default):** `ParentBased(AlwaysOn)` on both sides; both
+- **Sampling:** the stock parent-based sampler on both sides, sampling everything by default; both
   honor the `traceFlags` passed across, so a non-sampled parent never yields shipped
-  children on the other side. Configurable sampling is v1.
+  children on the other side. A root span is kept when its session is (`session.sampleRatio`,
+  drawn once per session) and the stock trace ratio sampler keeps it (`traceRatio`). Native
+  decides both: `getSession()` returns `sampled`, `initialize` returns `traceRatio`.
+  The stock ratio samplers in JS, Java and Swift disagree on about half of trace IDs at 0.5,
+  so only parent-based sampling keeps a cross-boundary trace whole.
 - **Resource identity:** one resource, owned by native. JS spans exported by
   native carry it; JS does not add its own `telemetry.sdk.*` values. Our SDK identifies
   itself with the semantic-convention distro attributes `telemetry.distro.name` /
@@ -1100,7 +1104,7 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
   (opentelemetry-android; ~50 lines on iOS), render (Profiler + links), long tasks.
 - React API: `trace()`, hooks, possibly a `'use trace'` directive.
 - Sessions (`session.id` read per span or on change — native rotates it), sampling
-  (declarative-config `sampler` names; parent-based, session-ratio), propagation targets,
+  (done: 4.3), propagation targets,
   ignored URLs (auto-exclude the OTLP endpoint), enable/consent switch, global attributes
   (incl. pushing `app.screen.name` to native), runtime export headers, diagnostics level,
   span limits, disk buffering.

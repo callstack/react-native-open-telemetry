@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
-import type {Span, SpanProcessor} from '@opentelemetry/sdk-trace';
+import {ParentBasedSampler, SamplingDecision, TraceIdRatioBasedSampler, type Sampler, type Span, type SpanProcessor} from '@opentelemetry/sdk-trace';
 
-export type Session = {id: string; previousId?: string};
+export type Session = {id: string; previousId?: string; sampled: boolean};
 type StoredSession = Session & {startTime: number; hiddenAt?: number};
 
 export const sessionProcessor = (current: () => Session): SpanProcessor => ({
@@ -14,6 +14,16 @@ export const sessionProcessor = (current: () => Session): SpanProcessor => ({
   forceFlush: () => Promise.resolve(),
   shutdown: () => Promise.resolve(),
 });
+
+export function sessionSampler(current: () => Session, traceRatio: number): Sampler {
+  const traces = new TraceIdRatioBasedSampler(traceRatio);
+  return new ParentBasedSampler({
+    root: {
+      shouldSample: (context, traceId) =>
+        current().sampled ? traces.shouldSample(context, traceId) : {decision: SamplingDecision.NOT_RECORD},
+    },
+  });
+}
 
 const KEY = 'otel.session';
 
@@ -30,6 +40,7 @@ const isHidden = () => typeof document !== 'undefined' && document.visibilitySta
 export function webSession(
   backgroundInactivityTimeout: number,
   maxLifetime: number,
+  sampleRatio: number,
   newId: (previousId?: string) => string,
 ): () => Session {
   let s = load();
@@ -41,7 +52,13 @@ export function webSession(
   const current = (): StoredSession => {
     const now = Date.now();
     if (!s || now - s.startTime >= maxLifetime || (s.hiddenAt !== undefined && now - s.hiddenAt >= backgroundInactivityTimeout)) {
-      s = {id: newId(s?.id), previousId: s?.id, startTime: now, hiddenAt: isHidden() ? now : undefined};
+      s = {
+        id: newId(s?.id),
+        previousId: s?.id,
+        sampled: Math.random() < sampleRatio,
+        startTime: now,
+        hiddenAt: isHidden() ? now : undefined,
+      };
       save();
     }
     return s;

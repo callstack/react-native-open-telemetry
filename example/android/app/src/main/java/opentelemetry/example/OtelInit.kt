@@ -7,14 +7,16 @@ import java.io.File
 internal fun Application.startOtel() {
   RNOtel.start(this) {
     serviceName = "verify"
+    traceRatio = testOption("trace-ratio")?.toDouble() ?: 1.0
+    session { sampleRatio = testOption("session-sample-ratio")?.toDouble() ?: 1.0 }
     export {
-      url = testExportUrl() ?: "http://10.0.2.2:4318/v1/traces"
+      url = testOption("export-url") ?: "http://10.0.2.2:4318/v1/traces"
       headers = mapOf("x-api-key" to "test")
     }
   }
   RNOtel.tracer("opentelemetry.example")
 }
 
-private fun Application.testExportUrl(): String? =
+private fun Application.testOption(name: String): String? =
   if (!BuildConfig.OTEL_TEST_MODE) null
-  else File(getExternalFilesDir(null), "otel-export-url").takeIf { it.exists() }?.readText()?.trim()
+  else File(getExternalFilesDir(null), "otel-$name").takeIf { it.exists() }?.readText()?.trim()

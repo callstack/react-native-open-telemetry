@@ -26,9 +26,11 @@ class HybridOtel : HybridOtelSpec() {
         exportHeaders = it.exportHeaders.mapNotNull { h -> h.value.asFifthOrNull()?.let { v -> h.key to v } }.toMap(),
         backgroundInactivityTimeout = it.backgroundInactivityTimeout?.milliseconds,
         maxLifetime = it.maxLifetime?.milliseconds,
+        sampleRatio = it.sampleRatio ?: 1.0,
+        traceRatio = it.traceRatio ?: 1.0,
       )
     })
-    return SeamInitResult(r.alreadyInitialized, r.testMode, r.error)
+    return SeamInitResult(r.alreadyInitialized, r.testMode, r.traceRatio, r.error)
   }
 
   override fun handOff(spans: Array<SeamSpan>) {
@@ -46,7 +48,7 @@ class HybridOtel : HybridOtelSpec() {
   override fun getSession(): SeamSession {
     val sessions = checkNotNull(OtelCore.instance) { "not initialized" }.sessions
     val s = sessions.current()
-    return SeamSession(s.id, s.previousId, s.startTimestamp / 1e6, sessions.maxLifetime.inWholeMilliseconds.toDouble())
+    return SeamSession(s.id, s.previousId, s.startTimestamp / 1e6, sessions.maxLifetime.inWholeMilliseconds.toDouble(), s.sampled)
   }
 
   private val io = CoroutineScope(Dispatchers.IO)

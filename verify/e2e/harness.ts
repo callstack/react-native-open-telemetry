@@ -17,7 +17,32 @@ const {compareToExpected} = await import('../harness/compare');
 export const {allScenarios} = await import('../scenarios');
 type Collector = Awaited<ReturnType<typeof startCollector>>;
 
-export const ANDROID_EXPORT_URL_FILE = '/sdcard/Android/data/opentelemetry.example/files/otel-export-url';
+const ANDROID_OPTION_FILES = '/sdcard/Android/data/opentelemetry.example/files/otel-';
+
+type LaunchOptions = Readonly<Record<string, string>>;
+type Device = Parameters<Parameters<typeof mobileBase>[2]>[0]['device'];
+
+export async function withLaunchOptions(
+  device: Device,
+  target: string,
+  options: LaunchOptions,
+  body: (launch: () => Promise<void>) => Promise<void>,
+) {
+  const {deviceId} = device.unstable_raw;
+  const shell = (cmd: string) => execFileSync('adb', ['-s', deviceId, 'shell', cmd]);
+  const android = platformOf(target) === 'android';
+  try {
+    await body(async () => {
+      if (android)
+        for (const [name, value] of Object.entries(options))
+          shell(`echo '${value}' > ${ANDROID_OPTION_FILES}${name} && chmod 644 ${ANDROID_OPTION_FILES}${name}`);
+      const launchArguments = android ? [] : Object.entries(options).map(([name, value]) => `--otel-${name}=${value}`);
+      await device.openApp('opentelemetry.example', {relaunch: true, launchArguments});
+    });
+  } finally {
+    if (android) shell(`rm -f ${ANDROID_OPTION_FILES}*`);
+  }
+}
 
 export const COLLECTOR_PORT = 4318;
 
@@ -50,7 +75,7 @@ export const test = mobileBase.extend<{target: string}, {collector: Collector; i
     async ({device}, use) => {
       const {app} = await device.installApp();
       if (device.unstable_raw.session.includes('android'))
-        execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `rm -f ${ANDROID_EXPORT_URL_FILE}`]);
+        execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `rm -f ${ANDROID_OPTION_FILES}*`]);
       await device.openApp(app);
       await device.closeApp();
       await use();
@@ -68,6 +93,18 @@ export function anyTarget(title: string, body: (f: Fixtures) => Promise<void>) {
   test(title, {platforms: MOBILE}, async ({app, screen, collector, target}) => body({app, screen, collector, target}));
   describe('web', {platforms: ['web']}, () =>
     webTest(title, async ({app, screen, collector, target}) => body({app, screen, collector, target})),
+  );
+}
+
+export function anyTargetWith(title: string, options: LaunchOptions, body: (f: Fixtures & {launch: () => Promise<void>}) => Promise<void>) {
+  test(title, {platforms: MOBILE}, ({app, screen, collector, target, device}) =>
+    withLaunchOptions(device, target, options, launch => body({app, screen, collector, target, launch})),
+  );
+  describe('web', {platforms: ['web']}, () =>
+    webTest(title, async ({app, screen, collector, target, browser}) => {
+      const launch = () => browser.goto(`/?${new URLSearchParams(options)}`);
+      await body({app, screen, collector, target, launch});
+    }),
   );
 }
 

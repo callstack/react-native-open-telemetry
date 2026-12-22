@@ -10,9 +10,10 @@ class HybridOtel: HybridOtelSpec {
                  exportHeaders: Dictionary($0.exportHeaders.compactMap { h in h.value.asType(String.self).map { (h.key, $0) } },
                                            uniquingKeysWith: { _, last in last }),
                  backgroundInactivityTimeout: $0.backgroundInactivityTimeout.map { $0 / 1000 },
-                 maxLifetime: $0.maxLifetime.map { $0 / 1000 })
+                 maxLifetime: $0.maxLifetime.map { $0 / 1000 },
+                 sampleRatio: $0.sampleRatio ?? 1, traceRatio: $0.traceRatio ?? 1)
     })
-    return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, error: r.error)
+    return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: r.traceRatio, error: r.error)
   }
 
   func handOff(spans: [SeamSpan]) throws {
@@ -29,7 +30,7 @@ class HybridOtel: HybridOtelSpec {
     guard let sessions = OtelCore.instance?.sessions else { throw RuntimeError.error(withMessage: "not initialized") }
     let s = sessions.current()
     return SeamSession(id: s.id, previousId: s.previousId, startTime: s.startTime.timeIntervalSince1970 * 1000,
-                       maxLifetime: sessions.maxLifetime * 1000)
+                       maxLifetime: sessions.maxLifetime * 1000, sampled: s.sampled)
   }
 
   func flush(timeoutMs: Double) throws -> Promise<Void> {

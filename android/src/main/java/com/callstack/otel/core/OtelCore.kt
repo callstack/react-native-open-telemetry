@@ -11,6 +11,7 @@ import io.opentelemetry.sdk.resources.Resource
 import io.opentelemetry.sdk.trace.IdGenerator
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor
+import io.opentelemetry.sdk.trace.samplers.Sampler
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -66,11 +67,13 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     clock = DeviceClock,
     backgroundInactivityTimeout = if (testMode) 2.seconds else config.backgroundInactivityTimeout ?: 15.minutes,
     maxLifetime = if (testMode) 30.seconds else config.maxLifetime ?: 4.hours,
+    sampleRatio = config.sampleRatio,
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
 
   val tracerProvider: SdkTracerProvider = SdkTracerProvider.builder()
     .setResource(resource)
+    .setSampler(Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio))))
     .addSpanProcessor(GlobalAttributes)
     .addSpanProcessor(sessions)
     .addSpanProcessor(bsp)
@@ -91,8 +94,8 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     @Synchronized fun initialize(config: CoreConfig?, testMode: Boolean = false, distroVersion: String = "unknown"): InitResult {
       state?.let { return it.copy(alreadyInitialized = true) }
       if (config == null) return InitResult(false, testMode, "not initialized: no config")
-      val err = validateExportUrl(config.exportUrl)
-      val result = InitResult(false, testMode, err)
+      val err = validateExportUrl(config.exportUrl) ?: validateTraceRatio(config.traceRatio)
+      val result = InitResult(false, testMode, err, config.traceRatio)
       if (err == null) {
         try { instance = OtelCore(config, testMode, distroVersion) } catch (e: Exception) {
           return InitResult(false, testMode, "init failed: ${e.message}").also { state = it }

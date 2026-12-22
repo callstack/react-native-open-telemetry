@@ -15,14 +15,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 func startOtel() {
   RNOtel.start { c in
     c.serviceName = "verify"
-    c.export = .init(url: testExportUrl() ?? "http://localhost:4318/v1/traces", headers: ["x-api-key": "test"])
+    c.traceRatio = testOption("trace-ratio").flatMap(Double.init) ?? 1
+    c.session = .init(sampleRatio: testOption("session-sample-ratio").flatMap(Double.init) ?? 1)
+    c.export = .init(url: testOption("export-url") ?? "http://localhost:4318/v1/traces", headers: ["x-api-key": "test"])
   }
   _ = RNOtel.tracer("opentelemetry.example")
 }
 
-private func testExportUrl() -> String? {
+private func testOption(_ name: String) -> String? {
   #if OTEL_TEST_MODE
-    let prefix = "--otel-export-url="
+    let prefix = "--otel-\(name)="
     return ProcessInfo.processInfo.arguments.first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
   #else
     return nil

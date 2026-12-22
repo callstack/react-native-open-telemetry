@@ -9,6 +9,8 @@ const OWN_FILE = new Set([
   'export-headers',
   'global-attributes-after-reload',
   'session-rotation',
+  'sampling-off',
+  'sampling-ratio',
 ]);
 
 for (const s of allScenarios().filter(s => s.runners.includes('e2e') && !s.pending && !OWN_FILE.has(s.name))) {

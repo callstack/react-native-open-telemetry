@@ -7,7 +7,7 @@ import pkg from 'react-native-open-telemetry/package.json';
 import type {SdkConfig, SdkHandle} from './config';
 import {globalAttributesProcessor} from './globalAttributes';
 import {noopHandle} from './noop';
-import {sessionProcessor, webSession} from './session';
+import {sessionProcessor, sessionSampler, webSession} from './session';
 import {register, startOnce, TAG} from './shared';
 
 const traceIds = new RandomIdGenerator();
@@ -32,6 +32,11 @@ function start(config: SdkConfig | undefined): SdkHandle {
     console.error(`${TAG} invalid exportConfig.url "${config.exportConfig.url}": expected http(s)://host[:port]; telemetry is off.`);
     return noopHandle();
   }
+  const {traceRatio = 1} = config;
+  if (!(traceRatio >= 0 && traceRatio <= 1)) {
+    console.error(`${TAG} invalid traceRatio ${traceRatio}: expected 0 to 1; telemetry is off.`);
+    return noopHandle();
+  }
   const testMode = isTestModeBuild();
   const {serviceName, serviceVersion, resourceAttributes, exportConfig, spanProcessors = [], session} = config;
   const resource = resourceFromAttributes({
@@ -42,10 +47,11 @@ function start(config: SdkConfig | undefined): SdkHandle {
   });
   const exporter = new OTLPTraceExporter({url: exportConfig.url, headers: exportConfig.headers});
   const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
-  const current = webSession(backgroundInactivityTimeout, maxLifetime, testMode ? sequentialSessionId : newSessionId);
+  const current = webSession(backgroundInactivityTimeout, maxLifetime, session?.sampleRatio ?? 1, testMode ? sequentialSessionId : newSessionId);
   return register(
     new TracerProvider({
       resource,
+      sampler: sessionSampler(current, traceRatio),
       ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
       spanProcessors: [globalAttributesProcessor, sessionProcessor(current), ...spanProcessors, new BatchSpanProcessor({exporter})],
     }),

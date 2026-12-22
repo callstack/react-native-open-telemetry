@@ -136,9 +136,9 @@ describe('web session', () => {
 
   test('a reload keeps the stored session until its max lifetime, then links the next one', () => {
     fakeBrowser();
-    expect(webSession(100, 1_000, newId)()).toMatchObject({id: 's1'});
+    expect(webSession(100, 1_000, 1, newId)()).toMatchObject({id: 's1'});
     now.mockReturnValue(999);
-    const afterReload = webSession(100, 1_000, newId);
+    const afterReload = webSession(100, 1_000, 1, newId);
     expect(afterReload()).toMatchObject({id: 's1'});
     now.mockReturnValue(1_000);
     expect(afterReload()).toMatchObject({id: 's2', previousId: 's1'});
@@ -146,7 +146,7 @@ describe('web session', () => {
 
   test('hidden for the background inactivity timeout rotates; a shorter hide does not', () => {
     const page = fakeBrowser();
-    const current = webSession(100, 10_000, newId);
+    const current = webSession(100, 10_000, 1, newId);
     page.setVisibility('hidden');
     now.mockReturnValue(99);
     page.setVisibility('visible');
@@ -160,15 +160,26 @@ describe('web session', () => {
 
   test('a stored session left hidden past the timeout is not resumed on the next load', () => {
     const page = fakeBrowser();
-    webSession(100, 10_000, newId)();
+    webSession(100, 10_000, 1, newId)();
     page.setVisibility('hidden');
     now.mockReturnValue(100);
     page.visibilityState = 'visible';
-    expect(webSession(100, 10_000, newId)()).toMatchObject({id: 's2', previousId: 's1'});
+    expect(webSession(100, 10_000, 1, newId)()).toMatchObject({id: 's2', previousId: 's1'});
+  });
+
+  test('the sampling decision is drawn once per session and survives a reload', () => {
+    fakeBrowser();
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.4);
+    expect(webSession(100, 1_000, 0.5, newId)()).toMatchObject({id: 's1', sampled: true});
+    random.mockReturnValue(0.6);
+    const afterReload = webSession(100, 1_000, 0.5, newId);
+    expect(afterReload()).toMatchObject({id: 's1', sampled: true});
+    now.mockReturnValue(1_000);
+    expect(afterReload()).toMatchObject({id: 's2', sampled: false});
   });
 
   test('works without localStorage or document', () => {
-    const current = webSession(100, 1_000, newId);
+    const current = webSession(100, 1_000, 1, newId);
     expect(current()).toMatchObject({id: 's1'});
     now.mockReturnValue(1_000);
     expect(current()).toMatchObject({id: 's2', previousId: 's1'});
@@ -189,4 +200,18 @@ test('fetch: one client span per request, none for our own exports', async () =>
   await h.forceFlush();
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://api.example.com/orders', CONFIG.exportConfig.url]);
   expect(exporter.getFinishedSpans().map(s => s.attributes['url.full'])).toEqual(['https://api.example.com/orders']);
+});
+
+test.each([{session: {sampleRatio: 0}}, {traceRatio: 0}])('%j exports nothing', sampling => {
+  const exporter = new InMemorySpanExporter();
+  const h = startReactNativeSdk({...CONFIG, ...sampling, spanProcessors: [new SimpleSpanProcessor({exporter})]});
+  h.tracerProvider.getTracer('t').startSpan('s').end();
+  expect(exporter.getFinishedSpans()).toEqual([]);
+  expect(err).not.toHaveBeenCalled();
+});
+
+test.each([NaN, -0.1, 1.5])('invalid traceRatio %s: one error and a no-op handle', traceRatio => {
+  expect(isNoop(startReactNativeSdk({...CONFIG, traceRatio}))).toBe(true);
+  expect(err).toHaveBeenCalledTimes(1);
+  expect(String(err.mock.calls[0])).toMatch(/invalid traceRatio/);
 });
