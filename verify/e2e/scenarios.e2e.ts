@@ -11,6 +11,7 @@ const OWN_FILE = new Set([
   'session-rotation',
   'sampling-off',
   'sampling-ratio',
+  'network-propagation-target',
 ]);
 
 for (const s of allScenarios().filter(s => s.runners.includes('e2e') && !s.pending && !OWN_FILE.has(s.name))) {

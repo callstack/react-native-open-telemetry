@@ -44,7 +44,13 @@ data class SeamConfig(
   val sampleRatio: Double?,
   @DoNotStrip
   @Keep
-  val traceRatio: Double?
+  val traceRatio: Double?,
+  @DoNotStrip
+  @Keep
+  val ignoreUrls: Array<String>?,
+  @DoNotStrip
+  @Keep
+  val propagateTraceHeaderCorsUrls: Array<String>?
 ) {
   /* primary constructor */
 
@@ -60,6 +66,8 @@ data class SeamConfig(
       && Objects.deepEquals(this.maxLifetime, other.maxLifetime)
       && Objects.deepEquals(this.sampleRatio, other.sampleRatio)
       && Objects.deepEquals(this.traceRatio, other.traceRatio)
+      && Objects.deepEquals(this.ignoreUrls, other.ignoreUrls)
+      && Objects.deepEquals(this.propagateTraceHeaderCorsUrls, other.propagateTraceHeaderCorsUrls)
   }
 
   override fun hashCode(): Int {
@@ -72,7 +80,9 @@ data class SeamConfig(
       backgroundInactivityTimeout,
       maxLifetime,
       sampleRatio,
-      traceRatio
+      traceRatio,
+      ignoreUrls,
+      propagateTraceHeaderCorsUrls
     ).contentDeepHashCode()
   }
 
@@ -84,8 +94,8 @@ data class SeamConfig(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, exportUrl: String, exportHeaders: Array<SeamAttribute>, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?): SeamConfig {
-      return SeamConfig(serviceName, serviceVersion, resourceAttributes, exportUrl, exportHeaders, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio)
+    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, exportUrl: String, exportHeaders: Array<SeamAttribute>, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: Array<String>?, propagateTraceHeaderCorsUrls: Array<String>?): SeamConfig {
+      return SeamConfig(serviceName, serviceVersion, resourceAttributes, exportUrl, exportHeaders, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls)
     }
   }
 }

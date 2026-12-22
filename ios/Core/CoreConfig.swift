@@ -1,6 +1,8 @@
 import Foundation
 import OpenTelemetryApi
 
+package let everyUrl = ["*"]
+
 package struct CoreConfig {
   var serviceName: String
   var serviceVersion: String? = nil
@@ -11,14 +13,18 @@ package struct CoreConfig {
   var maxLifetime: TimeInterval? = nil
   var sampleRatio = 1.0
   var traceRatio = 1.0
+  var ignoreUrls: [String] = []
+  var propagateTraceHeaderCorsUrls = everyUrl
   package init(serviceName: String, serviceVersion: String? = nil, resourceAttributes: [String: AttributeValue] = [:],
                exportUrl: String, exportHeaders: [String: String] = [:],
                backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil,
-               sampleRatio: Double = 1, traceRatio: Double = 1) {
+               sampleRatio: Double = 1, traceRatio: Double = 1,
+               ignoreUrls: [String] = [], propagateTraceHeaderCorsUrls: [String] = everyUrl) {
     self.serviceName = serviceName; self.serviceVersion = serviceVersion; self.resourceAttributes = resourceAttributes
     self.exportUrl = exportUrl; self.exportHeaders = exportHeaders
     self.backgroundInactivityTimeout = backgroundInactivityTimeout; self.maxLifetime = maxLifetime
     self.sampleRatio = sampleRatio; self.traceRatio = traceRatio
+    self.ignoreUrls = ignoreUrls; self.propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls
   }
 }
 
@@ -27,6 +33,8 @@ package struct InitResult: Equatable {
   package var testMode: Bool
   package var error: String? = nil
   package var traceRatio = 1.0
+  package var ignoreUrls: [String] = []
+  package var propagateTraceHeaderCorsUrls = everyUrl
 }
 
 func validateTraceRatio(_ ratio: Double) -> String? {

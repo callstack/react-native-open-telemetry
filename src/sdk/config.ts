@@ -8,6 +8,8 @@ export interface SdkConfig {
   exportConfig?: {url: string; headers?: Record<string, string>};
   session?: {backgroundInactivityTimeout?: number; maxLifetime?: number; sampleRatio?: number};
   traceRatio?: number;
+  ignoreUrls?: string[];
+  propagateTraceHeaderCorsUrls?: string[];
   spanProcessors?: SpanProcessor[];
 }
 

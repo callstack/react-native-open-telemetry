@@ -4,18 +4,18 @@ import {MARKER, type PatchMarker} from '../context/patch';
 import {probeAsyncContext} from '../context/probe';
 import {stampScope} from '../context/scope';
 import type {SdkConfig, SdkHandle} from './config';
-import {instrumentNetwork} from './network';
+import {instrumentNetwork, type NetworkConfig} from './network';
 import {noopHandle} from './noop';
 
 export const TAG = '[react-native-open-telemetry]';
 
-export function register(provider: TracerProvider, propagateTraceHeaderCorsUrls?: RegExp[]): SdkHandle {
+export function register(provider: TracerProvider, network: NetworkConfig): SdkHandle {
   const getTracer = provider.getTracer.bind(provider);
   provider.getTracer = (name, version, options) => stampScope(getTracer(name, version, options));
   if (!trace.setGlobalTracerProvider(provider)) {
     console.error(`${TAG} another tracer provider is already registered; trace.getTracer() will not reach this SDK.`);
   }
-  instrumentNetwork(provider, propagateTraceHeaderCorsUrls);
+  instrumentNetwork(provider, network);
   probeAsyncContext().catch(() => {});
   return {
     tracerProvider: provider,

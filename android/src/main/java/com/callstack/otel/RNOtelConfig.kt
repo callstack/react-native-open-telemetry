@@ -1,6 +1,7 @@
 package com.callstack.otel
 
 import com.callstack.otel.core.CoreConfig
+import com.callstack.otel.core.EVERY_URL
 import io.opentelemetry.api.common.Attributes
 import kotlin.time.Duration
 
@@ -9,6 +10,8 @@ class RNOtelConfig {
   var serviceVersion: String? = null
   var resourceAttributes: Map<String, String> = emptyMap()
   var traceRatio: Double = 1.0
+  var ignoreUrls: List<String> = emptyList()
+  var propagateTraceHeaderCorsUrls: List<String> = EVERY_URL
   private var export = Export()
   private var session = Session()
 
@@ -41,5 +44,7 @@ class RNOtelConfig {
     maxLifetime = session.maxLifetime,
     sampleRatio = session.sampleRatio,
     traceRatio = traceRatio,
+    ignoreUrls = ignoreUrls,
+    propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls,
   )
 }

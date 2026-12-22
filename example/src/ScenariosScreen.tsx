@@ -15,6 +15,7 @@ const ECHO_URL = Platform.select({
   ios: 'http://localhost:4318/echo',
   web: '/echo',
 });
+const CROSS_ORIGIN_ECHO_URL = Platform.OS === 'web' ? 'http://localhost:4318/echo' : ECHO_URL;
 
 const g = globalThis as any;
 g.__otelFirstPatch ??= {then: Promise.prototype.then, setTimeout: g.setTimeout};
@@ -43,6 +44,7 @@ async function runScenario(name: string, onWait: (waiting: boolean) => void) {
     at,
     native: NitroModules.createHybridObject<TestNative>('TestNative'),
     echoUrl: ECHO_URL,
+    crossOriginEchoUrl: CROSS_ORIGIN_ECHO_URL,
     forceFlush: sdk.forceFlush,
     setGlobalAttributes,
     backgrounded: backgrounded(onWait),

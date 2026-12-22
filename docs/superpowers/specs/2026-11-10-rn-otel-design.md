@@ -351,6 +351,9 @@ OTel data model.
   (`serviceName`, `serviceVersion`, `resourceAttributes`,
   `exportConfig: { headers, traces: { url, headers }, metrics: { url, headers } }`,
   `instrumentations`, …).
+- **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
+  match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
+  `initialize` returns them to JS. Unset, `traceparent` goes to every URL on mobile and to the own origin on web.
 - Option names mirror upstream (`startBrowserSdk`, declarative config schema) wherever
   upstream has a name. Rejected: OTel declarative config YAML (not supported by
   opentelemetry-swift or opentelemetry-android); a build-time baked config file (sugar).
@@ -1104,8 +1107,8 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
   (opentelemetry-android; ~50 lines on iOS), render (Profiler + links), long tasks.
 - React API: `trace()`, hooks, possibly a `'use trace'` directive.
 - Sessions (`session.id` read per span or on change — native rotates it), sampling
-  (done: 4.3), propagation targets,
-  ignored URLs (auto-exclude the OTLP endpoint), enable/consent switch, global attributes
+  (done: 4.3), propagation targets and
+  ignored URLs (done for JS requests: 4.4), enable/consent switch, global attributes
   (incl. pushing `app.screen.name` to native), runtime export headers, diagnostics level,
   span limits, disk buffering.
 - Cross-platform data-shaping specs modelled on Collector processors: `attributes`,

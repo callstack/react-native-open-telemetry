@@ -55,6 +55,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
       ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
       spanProcessors: [globalAttributesProcessor, sessionProcessor(current), ...spanProcessors, new BatchSpanProcessor({exporter})],
     }),
+    config,
   );
 }
 

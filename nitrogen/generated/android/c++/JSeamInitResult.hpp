@@ -12,6 +12,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace margelo::nitro::callstack::otel {
 
@@ -38,12 +39,36 @@ namespace margelo::nitro::callstack::otel {
       jboolean testMode = this->getFieldValue(fieldTestMode);
       static const auto fieldTraceRatio = clazz->getField<double>("traceRatio");
       double traceRatio = this->getFieldValue(fieldTraceRatio);
+      static const auto fieldIgnoreUrls = clazz->getField<jni::JArrayClass<jni::JString>>("ignoreUrls");
+      jni::local_ref<jni::JArrayClass<jni::JString>> ignoreUrls = this->getFieldValue(fieldIgnoreUrls);
+      static const auto fieldPropagateTraceHeaderCorsUrls = clazz->getField<jni::JArrayClass<jni::JString>>("propagateTraceHeaderCorsUrls");
+      jni::local_ref<jni::JArrayClass<jni::JString>> propagateTraceHeaderCorsUrls = this->getFieldValue(fieldPropagateTraceHeaderCorsUrls);
       static const auto fieldError = clazz->getField<jni::JString>("error");
       jni::local_ref<jni::JString> error = this->getFieldValue(fieldError);
       return SeamInitResult(
         static_cast<bool>(alreadyInitialized),
         static_cast<bool>(testMode),
         traceRatio,
+        [&](auto&& __input) {
+          size_t __size = __input->size();
+          std::vector<std::string> __vector;
+          __vector.reserve(__size);
+          for (size_t __i = 0; __i < __size; __i++) {
+            auto __element = __input->getElement(__i);
+            __vector.push_back(__element->toStdString());
+          }
+          return __vector;
+        }(ignoreUrls),
+        [&](auto&& __input) {
+          size_t __size = __input->size();
+          std::vector<std::string> __vector;
+          __vector.reserve(__size);
+          for (size_t __i = 0; __i < __size; __i++) {
+            auto __element = __input->getElement(__i);
+            __vector.push_back(__element->toStdString());
+          }
+          return __vector;
+        }(propagateTraceHeaderCorsUrls),
         error != nullptr ? std::make_optional(error->toStdString()) : std::nullopt
       );
     }
@@ -54,7 +79,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamInitResult::javaobject> fromCpp(const SeamInitResult& value) {
-      using JSignature = JSeamInitResult(jboolean, jboolean, double, jni::alias_ref<jni::JString>);
+      using JSignature = JSeamInitResult(jboolean, jboolean, double, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JString>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -62,6 +87,26 @@ namespace margelo::nitro::callstack::otel {
         value.alreadyInitialized,
         value.testMode,
         value.traceRatio,
+        [&](auto&& __input) {
+          size_t __size = __input.size();
+          jni::local_ref<jni::JArrayClass<jni::JString>> __array = jni::JArrayClass<jni::JString>::newArray(__size);
+          for (size_t __i = 0; __i < __size; __i++) {
+            const auto& __element = __input[__i];
+            auto __elementJni = jni::make_jstring(__element);
+            __array->setElement(__i, *__elementJni);
+          }
+          return __array;
+        }(value.ignoreUrls),
+        [&](auto&& __input) {
+          size_t __size = __input.size();
+          jni::local_ref<jni::JArrayClass<jni::JString>> __array = jni::JArrayClass<jni::JString>::newArray(__size);
+          for (size_t __i = 0; __i < __size; __i++) {
+            const auto& __element = __input[__i];
+            auto __elementJni = jni::make_jstring(__element);
+            __array->setElement(__i, *__elementJni);
+          }
+          return __array;
+        }(value.propagateTraceHeaderCorsUrls),
         value.error.has_value() ? jni::make_jstring(value.error.value()) : nullptr
       );
     }
