@@ -9,14 +9,8 @@ private func isOwnedByReactNative(_ request: URLRequest) -> Bool {
 }
 
 private func matcher(_ patterns: [String]) -> (URLRequest) -> Bool {
-  let regexes = patterns.map { pattern in
-    let escaped = pattern.components(separatedBy: "*").map(NSRegularExpression.escapedPattern).joined(separator: ".*")
-    return try! NSRegularExpression(pattern: "^\(escaped)$")
-  }
-  return { request in
-    guard let url = request.url?.absoluteString else { return false }
-    return regexes.contains { $0.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil }
-  }
+  let wildcards = patterns.map { NSPredicate(format: "SELF LIKE %@", $0.replacingOccurrences(of: "?", with: "\\?")) }
+  return { request in wildcards.contains { $0.evaluate(with: request.url?.absoluteString) } }
 }
 
 func traceNetwork(_ tracer: any Tracer, config: CoreConfig) -> URLSessionInstrumentation {

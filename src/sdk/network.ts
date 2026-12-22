@@ -10,16 +10,7 @@ export type NetworkConfig = Pick<SdkConfig, 'ignoreUrls' | 'propagateTraceHeader
 const wildcardToRegExp = (pattern: string) =>
   new RegExp(`^${pattern.replace(/[\\^$.+?()[\]{}|]/g, '\\$&').replace(/\*/g, '.*')}$`);
 
-type ReactNativeXhr = XMLHttpRequest & {setTrackingName?(name: string): void};
-
-function labelRequestsForNative(xhr?: ReactNativeXhr): void {
-  if (!xhr?.setTrackingName) return;
-  const {open, setTrackingName} = xhr;
-  xhr.open = function (this: ReactNativeXhr, ...args: Parameters<typeof open>) {
-    setTrackingName.call(this, String(args[1]));
-    open.apply(this, args);
-  };
-}
+type ReactNativeXhr = {setTrackingName?(name: string): void};
 
 export function instrumentNetwork(tracerProvider: TracerProvider, {ignoreUrls = [], propagateTraceHeaderCorsUrls = []}: NetworkConfig): void {
   const config = {
@@ -27,7 +18,7 @@ export function instrumentNetwork(tracerProvider: TracerProvider, {ignoreUrls = 
     propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls.map(wildcardToRegExp),
   };
   propagation.setGlobalPropagator(new W3CTraceContextPropagator());
-  labelRequestsForNative(globalThis.XMLHttpRequest?.prototype);
+  (globalThis.XMLHttpRequest?.prototype as ReactNativeXhr | undefined)?.setTrackingName?.('XMLHttpRequest');
   new XhrInstrumentation(config).enable({tracerProvider});
   const fetchRunsOnXhr = 'polyfill' in fetch;
   if (!fetchRunsOnXhr) new FetchInstrumentation(config).enable({tracerProvider});

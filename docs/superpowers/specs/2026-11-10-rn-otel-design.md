@@ -361,7 +361,7 @@ OTel data model.
   match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
   `initialize` returns them to JS. Unset, `traceparent` goes to every URL on mobile and to the own origin on web.
 - **Native requests on iOS are traced automatically** by upstream's `URLSessionInstrumentation`, which swizzles `URLSession`.
-  Requests React Native and Expo make are skipped by a `URLProtocol` property, which is never sent: JS labels each
+  Requests React Native and Expo make are skipped by a `URLProtocol` property, which is never sent: JS labels every
   `XMLHttpRequest` with `setTrackingName`, and `expo/fetch` sets its own. `<Image>` loads are skipped too, as on Android.
 - **Native requests on Android are opt-in per client** (`RNOtel.callFactory(client)` over upstream's `createCallFactory`).
   The clients React Native and Expo own are never traced, so a JS request cannot get a second span: natively an

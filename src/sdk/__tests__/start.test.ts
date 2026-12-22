@@ -343,17 +343,11 @@ describe('network', () => {
     expect(sent.map(({traceparent}) => traceparent !== null)).toEqual([false, false, true, false]);
   });
 
-  test('every React Native XMLHttpRequest is labelled, ignored ones too, so native can tell it from its own', () => {
-    const labels: string[] = [];
-    Object.assign(XMLHttpRequest.prototype, {setTrackingName: (name: string) => labels.push(name)});
-    fakeOtel({initialized: true, ignoreUrls: ['*/health']});
+  test('every React Native XMLHttpRequest is labelled, so native can tell it from its own', () => {
+    Object.assign(XMLHttpRequest.prototype, {setTrackingName(name: string) { Object.assign(this, {label: name}); }});
+    fakeOtel({initialized: true});
     startReactNativeSdk();
-    for (const url of [API, 'https://api.example.com/health']) {
-      const xhr = new XMLHttpRequest();
-      xhr.open('GET', url);
-      xhr.send();
-    }
-    expect(labels).toEqual([API, 'https://api.example.com/health']);
+    expect(new XMLHttpRequest()).toHaveProperty('label', 'XMLHttpRequest');
   });
 });
 
