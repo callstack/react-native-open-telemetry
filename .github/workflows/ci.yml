@@ -137,9 +137,9 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
 
-  e2e-ios-bare:
+  build-ios-bare:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -184,52 +184,12 @@ jobs:
             example/ios/build/SourcePackages
             example/ios/build/CompilationCache.noindex
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
-      - name: Cache the agent-device XCUITest runner
-        uses: actions/cache@v4
-        with:
-          path: ~/.agent-device/apple-runner/derived
-          key: agent-device-runner-xcode-26.6-${{ hashFiles('bun.lock') }}
-          restore-keys: agent-device-runner-xcode-26.6-
-      - name: Boot the simulator without its push daemon (apsd floods the log and holds a CPU core)
-        run: |
-          xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5
-          xcrun simctl bootstatus e2e -b
-          xcrun simctl spawn e2e launchctl bootout user/foreground/com.apple.apsd
-      - name: Wait until the simulator launches apps quickly (its first minutes saturate the runner)
-        timeout-minutes: 10
-        run: |
-          for launch in 1 2 3; do
-            until perl -e 'alarm 3; exec @ARGV' xcrun simctl launch --terminate-running-process e2e com.apple.Preferences; do sleep 5; done
-          done
-      - name: e2e (ios-bare)
-        timeout-minutes: 30
-        env:
-          E2E_TARGET: ios-bare
-          AGENT_DEVICE_DAEMON_STARTUP_TIMEOUT_MS: '600000'
-        run: bun verify --e2e e2e
-      - name: Diagnose the simulator log
-        if: failure()
-        timeout-minutes: 4
-        run: |
-          echo "--- RNOtel lines"; xcrun simctl spawn booted log show --last 10m --info --style compact --predicate 'eventMessage CONTAINS "RNOtel"' | tail -20
-          echo "--- app process lines"; xcrun simctl spawn booted log show --last 10m --info --style compact --predicate 'process == "OpenTelemetryExample"' | tail -20
-          date; echo "$TZ"
+      - run: tar -C example/ios/build/Build/Products/Release-iphonesimulator -cf ios-bare.tar OpenTelemetryExample.app
       - uses: actions/upload-artifact@v4
-        if: failure()
         with:
-          name: agent-device-state-e2e-ios-bare
-          path: ~/.agent-device/
-          if-no-files-found: ignore
-          include-hidden-files: true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: verify-artifacts-e2e-ios-bare
-          path: |
-            verify/artifacts/
-            verify/e2e/.e2e/
-          if-no-files-found: ignore
-          include-hidden-files: true
+          name: app-ios-bare
+          path: ios-bare.tar
+          retention-days: 1
 
   e2e-android-expo:
     runs-on: ubuntu-latest
@@ -324,9 +284,9 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
 
-  e2e-ios-expo:
+  build-ios-expo:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -374,15 +334,38 @@ jobs:
             example-expo/ios/build/SourcePackages
             example-expo/ios/build/CompilationCache.noindex
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
-      - name: Cache the agent-device XCUITest runner
-        uses: actions/cache@v4
+      - run: tar -C example-expo/ios/build/Build/Products/Release-iphonesimulator -cf ios-expo.tar OpenTelemetryExpo.app
+      - uses: actions/upload-artifact@v4
         with:
-          path: ~/.agent-device/apple-runner/derived
-          key: agent-device-runner-xcode-26.6-${{ hashFiles('bun.lock') }}
-          restore-keys: agent-device-runner-xcode-26.6-
+          name: app-ios-expo
+          path: ios-expo.tar
+          retention-days: 1
+
+  e2e-ios:
+    needs: [build-ios-bare, build-ios-expo]
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [ios-bare, ios-expo]
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.3'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.19
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-${{ matrix.target }}
+      - run: tar -xf ${{ matrix.target }}.tar
       - name: Boot the simulator without its push daemon (apsd floods the log and holds a CPU core)
+        timeout-minutes: 10
         run: |
-          xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5
+          xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-2
           xcrun simctl bootstatus e2e -b
           xcrun simctl spawn e2e launchctl bootout user/foreground/com.apple.apsd
       - name: Wait until the simulator launches apps quickly (its first minutes saturate the runner)
@@ -391,24 +374,24 @@ jobs:
           for launch in 1 2 3; do
             until perl -e 'alarm 3; exec @ARGV' xcrun simctl launch --terminate-running-process e2e com.apple.Preferences; do sleep 5; done
           done
-      - name: e2e (ios-expo)
-        timeout-minutes: 30
+      - name: e2e (${{ matrix.target }})
+        timeout-minutes: 15
         env:
-          E2E_TARGET: ios-expo
+          E2E_TARGET: ${{ matrix.target }}
+          E2E_IOS_APP: ${{ github.workspace }}/OpenTelemetryExample.app
+          E2E_IOS_EXPO_APP: ${{ github.workspace }}/OpenTelemetryExpo.app
           AGENT_DEVICE_DAEMON_STARTUP_TIMEOUT_MS: '600000'
         run: bun verify --e2e e2e
+      - name: Diagnose the simulator log
+        if: failure()
+        timeout-minutes: 4
+        run: xcrun simctl spawn booted log show --last 10m --info --style compact --predicate 'eventMessage CONTAINS "RNOtel" OR process BEGINSWITH "OpenTelemetryEx"' | tail -40
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: agent-device-state-e2e-ios-expo
-          path: ~/.agent-device/
-          if-no-files-found: ignore
-          include-hidden-files: true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: verify-artifacts-e2e-ios-expo
+          name: verify-artifacts-e2e-${{ matrix.target }}
           path: |
+            ~/.agent-device/
             verify/artifacts/
             verify/e2e/.e2e/
           if-no-files-found: ignore
