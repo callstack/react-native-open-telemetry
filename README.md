@@ -214,7 +214,16 @@ RNOtel.start { c in c.ignoreUrls = ["*/health"]; c.propagateTraceHeaderCorsUrls 
 startReactNativeSdk({ ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: ['https://api.my-app.com/*'] });
 ```
 
-An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URL is never traced. For now the lists apply to requests made from JS.
+An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URL is never traced.
+
+**Requests made by native code** (Android only for now) are traced once you wrap the client. `RNOtel.callFactory` returns an OkHttp `Call.Factory`, which Retrofit accepts too:
+
+```kt
+val http = RNOtel.callFactory(OkHttpClient())
+http.newCall(request).enqueue(callback)
+```
+
+The request is a child of the span that is current where `newCall` runs. For work started from JS, make its context current with `RNOtel.contextFrom(traceparent).makeCurrent().use { … }`. React Native's and Expo's own clients are left alone: their JS requests are already traced, and their images and WebSockets are not.
 
 ### Navigation (optional)
 

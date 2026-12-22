@@ -2,6 +2,7 @@ import type {AttributeValue, HrTime, Span, SpanContext, Tracer, TracerOptions} f
 
 export interface TestNative {
   doWork(traceparent: string, start: HrTime, end: HrTime): string;
+  request(url: string, traceparent: string): Promise<string>;
 }
 
 export type ScenarioNavigation = {

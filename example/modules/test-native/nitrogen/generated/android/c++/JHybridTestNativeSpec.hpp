@@ -55,6 +55,7 @@ namespace margelo::nitro::callstack::testnative {
   public:
     // Methods
     std::string doWork(const std::string& traceparent, const std::vector<double>& start, const std::vector<double>& end) override;
+    std::shared_ptr<Promise<std::string>> request(const std::string& url, const std::string& traceparent) override;
     void reload() override;
 
   private:

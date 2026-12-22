@@ -11,6 +11,7 @@ import androidx.annotation.Keep
 import com.facebook.jni.HybridData
 import com.facebook.proguard.annotations.DoNotStrip
 import dalvik.annotation.optimization.FastNative
+import com.margelo.nitro.core.Promise
 import com.margelo.nitro.core.HybridObject
 
 /**
@@ -32,6 +33,10 @@ abstract class HybridTestNativeSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun doWork(traceparent: String, start: DoubleArray, end: DoubleArray): String
+  
+  @DoNotStrip
+  @Keep
+  abstract fun request(url: String, traceparent: String): Promise<String>
   
   @DoNotStrip
   @Keep

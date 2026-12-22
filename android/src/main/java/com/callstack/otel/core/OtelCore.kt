@@ -109,6 +109,8 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     .apply { if (testMode) setIdGenerator(SequentialIds("0b")) }
     .build()
 
+  val network by lazy { NetworkTracing(tracerProvider, config.ignoreUrls, config.propagateTraceHeaderCorsUrls) }
+
   fun handOff(spans: Array<SeamSpan>) {
     bsp?.let { for (s in spans) it.onEnd(JsSpanData(s, resource)) }
   }
