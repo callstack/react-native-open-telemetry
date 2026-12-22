@@ -2,6 +2,7 @@ import {spawnSync} from 'node:child_process';
 import type {Stage} from '../run';
 
 const INFRASTRUCTURE_FAILURE = 3;
+const ONE_RUN_PER_MACHINE = process.platform === 'darwin' ? ['lockf', '-k', '/tmp/rn-otel-e2e.lock'] : [];
 
 const stage: Stage = {
   name: 'e2e',
@@ -12,7 +13,7 @@ const stage: Stage = {
     const update = process.env.VERIFY_UPDATE;
     delete process.env.VERIFY_UPDATE;
     try {
-      const cmd = ['bunx', 'e2e', 'run', '--config', 'verify/e2e/e2e.config.ts', ...target];
+      const cmd = [...ONE_RUN_PER_MACHINE, 'bunx', 'e2e', 'run', '--config', 'verify/e2e/e2e.config.ts', ...target];
       const p = spawnSync(cmd[0]!, cmd.slice(1), {stdio: 'inherit'});
       if (p.status === INFRASTRUCTURE_FAILURE) throw new Error('infrastructure failure (engine or device), not a scenario mismatch');
       if (p.status !== 0) throw new Error(`${cmd.join(' ')} exited ${p.status ?? p.signal}`);

@@ -1,32 +1,17 @@
 # verify
 
-`bun verify [stage…] [--e2e] [--update]` runs the stages in `verify/stages/`. `--e2e` adds the device stage
-(`e2e`), which needs release builds of `example/` in test mode:
-
-The example bundles the package through `exports` → `lib/`, so build `lib/` first: the release builds embed
-the JS bundle, and the e2e stage cannot rebuild it.
+`bun verify [stage…] [--e2e] [--update]` runs the stages in `verify/stages/`. The device stage (`e2e`) tests release builds
+of the example apps in test mode, so build and test together:
 
 ```sh
-bun run prepare   # lib/
-# Android (emulator booted)
-cd example/android && OTEL_TEST_MODE=1 ./gradlew :app:assembleRelease -PotelTestMode=true
-# iOS
-cd example/ios && OTEL_TEST_MODE=1 pod install && OTEL_TEST_MODE=1 xcodebuild -workspace OpenTelemetryExample.xcworkspace \
-  -scheme OpenTelemetryExample -configuration Release -sdk iphonesimulator -derivedDataPath build build
-E2E_TARGET=android-bare bun verify --e2e e2e   # or ios-bare, android-expo, ios-expo, web; omit E2E_TARGET for all five
+bun run e2e:android-bare   # or e2e:web, e2e:android-expo, e2e:ios-bare, e2e:ios-expo
 ```
 
-Web (`web` target) needs `lib/`, `bun install` in `example-expo/` and a Playwright Chromium
-(`bunx e2e-web install chromium`); the runner exports and serves the Expo app for web itself (below).
+It rebuilds `lib/` and the app (`build:e2e:*` in the app's `package.json`, which CI runs too), then runs
+`bun verify --e2e e2e` with `E2E_TARGET`. That command on its own tests the last build. On macOS the stage waits for e2e runs in other worktrees, because port 4318 is shared.
 
-The Expo app (`example-expo/`, `android-expo` / `ios-expo`) is CNG: `android/` and `ios/` are generated, not committed.
-
-```sh
-cd example-expo && bun install && OTEL_TEST_MODE=1 bunx expo prebuild --clean --no-install
-cd android && OTEL_TEST_MODE=1 ./gradlew :app:assembleRelease     # otelTestMode=true comes from the prebuild
-cd ../ios && OTEL_TEST_MODE=1 pod install && OTEL_TEST_MODE=1 xcodebuild -workspace OpenTelemetryExpo.xcworkspace \
-  -scheme OpenTelemetryExpo -configuration Release -sdk iphonesimulator -derivedDataPath build build
-```
+Web needs a Playwright Chromium once (`bunx e2e-web install chromium`); the runner exports and serves the Expo app itself
+(below). The Expo app (`example-expo/`) is CNG: `android/` and `ios/` are generated, not committed.
 
 The Kotlin and Swift cores have no host-side test runs: the `e2e` stage runs every scenario on Android and iOS
 through the real seam and native core and compares against the scenario's one `<name>.otlp.json`.
@@ -92,9 +77,7 @@ The fake collector listens on port 4318; the app reaches it at `10.0.2.2` (Andro
 - **iOS builds on `xcode-27` (Xcode 27.1) and runs on `macos-15` (iOS 26.2).** Xcode 26.3, the newest on `macos-15`,
   cannot compile the apps, and a booted simulator overloads the 3-core `macos-26` and `xcode-27` runners
   ([actions/runner-images#15553](https://github.com/actions/runner-images/issues/15553)).
-- **Infrastructure or test failure:** `FAILED e2e: infrastructure failure…` or a red simulator step is the runner or
-  device. `FAILED e2e: … exited 1` is a failed test: with an expected/actual span diff above it the SDK is wrong, with
-  only an `xcrun` or action timeout the device was too slow.
+- **Infrastructure or test failure:** see the result table in [AGENTS.md](../AGENTS.md#checks).
 - **Caches** are written on `v0` only and read by every pull request.
 
 ## Network
@@ -146,9 +129,8 @@ app. Built locally with Xcode 27.1.
   `pod 'ReactNativeOpenTelemetryCore', :path => '../..'` to the Podfile, as in any Expo app. Expo resolves it by
   package name: `example-expo`'s `postinstall` links `node_modules/react-native-open-telemetry` to the repo root (bun
   cannot install the root as a `file:` dependency: it looks for the root's `patches/` relative to the app). Then the
-  example-only `example-expo/plugins/withOtelExample.js` sets `usesCleartextTraffic` (the collector is plain HTTP), adds
-  the bundle task inputs, and with `OTEL_TEST_MODE=1` at prebuild writes `otelTestMode=true` to `gradle.properties`.
-  iOS takes test mode at `OTEL_TEST_MODE=1 pod install`.
+  example-only `example-expo/plugins/withOtelExample.js` sets `usesCleartextTraffic` (the collector is plain HTTP) and
+  adds the bundle task inputs. `build:e2e:*` turns test mode on.
 - **R8:** Expo release builds minify (`android.enableMinifyInReleaseBuilds=true`). The library now ships
   `android/consumer-rules.pro`: `-dontwarn` for otel-java's optional compile-only classes, and a keep rule for
   `io.opentelemetry.sdk.resources.**`, which otel-java's `ResourceMarshaler` reaches by reflection
@@ -364,5 +346,5 @@ e2e targets are android, ios and web unless the Runners column names them.
    Explicit `at(µs)` start/end times on every span; parents through `context.active()` (`startActiveSpan`), not
    explicit parent contexts. `opts.runners` defaults to `['jest', 'e2e']`, `opts.targets` to
    `['android', 'ios', 'web']` (platforms or target names like `android-bare`; the e2e harness skips other targets); `pending: true` until it passes.
-2. `bun verify` regenerates `verify/scenarios/index.ts`. Un-pend, draft `<guarantee-id>.otlp.json` with
+2. Un-pend, draft `<guarantee-id>.otlp.json` with
    `VERIFY_UPDATE=1 bun verify`, have the author review it, then `bun verify` must be green.

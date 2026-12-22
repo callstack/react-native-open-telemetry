@@ -5,6 +5,8 @@
   "main": "index.js",
   "scripts": {
     "postinstall": "test -e node_modules/react-native-open-telemetry || ln -sfn ../.. node_modules/react-native-open-telemetry",
+    "build:e2e:android": "cd android && OTEL_TEST_MODE=1 ./gradlew :app:assembleRelease -PotelTestMode=true -PreactNativeArchitectures=arm64-v8a",
+    "build:e2e:ios": "cd ios && export OTEL_TEST_MODE=1 && pod install && xcodebuild -quiet -workspace OpenTelemetryExpo.xcworkspace -scheme OpenTelemetryExpo -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 COMPILATION_CACHE_ENABLE_CACHING=YES build",
     "prebuild": "expo prebuild --clean --no-install",
     "web:e2e": "expo export -p web --clear && expo serve --port 4173"
   },
