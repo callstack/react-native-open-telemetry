@@ -74,9 +74,10 @@
     "lint": "oxlint",
     "static": "bun verify/run.ts static",
     "verify": "bun verify/run.ts",
+    "e2e": "sh verify/e2e.sh",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "bundle:browser-instrumentation": "bun build lib/module/sdk/network.js lib/module/sdk/errors.web.js --outdir lib/module/sdk --external @opentelemetry/api --external @opentelemetry/core --external @opentelemetry/semantic-conventions && cp node_modules/@opentelemetry/browser-instrumentation/LICENSE lib/module/sdk/browser-instrumentation.LICENSE",
-    "prepare": "bunx bob build && bun run bundle:browser-instrumentation && (git config core.hooksPath .githooks || true)",
+    "prepare": "bun verify/scenarioIndex.ts && bunx bob build && bun run bundle:browser-instrumentation && (git config core.hooksPath .githooks || true)",
     "version": "bunx changeset version",
     "publish": "bunx changeset publish"
   },
