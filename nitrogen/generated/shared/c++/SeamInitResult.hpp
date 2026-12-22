@@ -42,11 +42,12 @@ namespace margelo::nitro::callstack::otel {
   public:
     bool alreadyInitialized     SWIFT_PRIVATE;
     bool testMode     SWIFT_PRIVATE;
+    double traceRatio     SWIFT_PRIVATE;
     std::optional<std::string> error     SWIFT_PRIVATE;
 
   public:
     SeamInitResult() = default;
-    explicit SeamInitResult(bool alreadyInitialized, bool testMode, std::optional<std::string> error): alreadyInitialized(alreadyInitialized), testMode(testMode), error(error) {}
+    explicit SeamInitResult(bool alreadyInitialized, bool testMode, double traceRatio, std::optional<std::string> error): alreadyInitialized(alreadyInitialized), testMode(testMode), traceRatio(traceRatio), error(error) {}
 
   public:
     friend bool operator==(const SeamInitResult& lhs, const SeamInitResult& rhs) = default;
@@ -64,6 +65,7 @@ namespace margelo::nitro {
       return margelo::nitro::callstack::otel::SeamInitResult(
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "alreadyInitialized"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "testMode"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "traceRatio"))),
         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "error")))
       );
     }
@@ -71,6 +73,7 @@ namespace margelo::nitro {
       jsi::Object obj(runtime);
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "alreadyInitialized"), JSIConverter<bool>::toJSI(runtime, arg.alreadyInitialized));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "testMode"), JSIConverter<bool>::toJSI(runtime, arg.testMode));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "traceRatio"), JSIConverter<double>::toJSI(runtime, arg.traceRatio));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "error"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.error));
       return obj;
     }
@@ -84,6 +87,7 @@ namespace margelo::nitro {
       }
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "alreadyInitialized")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "testMode")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "traceRatio")))) return false;
       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "error")))) return false;
       return true;
     }

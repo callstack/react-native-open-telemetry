@@ -173,6 +173,14 @@ are in session 1 unless it rotates on purpose. `session-max-lifetime` waits 31 s
 - `session-attribute` and `session-max-lifetime` need TestNative, so web has its own `session-max-lifetime-web`; on web
   `session.id` is checked by every other scenario's file.
 
+## Sampling
+
+The ratios are fixed at init, so `sampling.e2e.ts` launches the app with them: the bare apps read launch options
+(`otel-<name>` files on Android, `--otel-<name>=` arguments on iOS, as for the bad URL of `native-init-failure`), web
+reads the query string. `sampling-off` runs twice, by session and by trace. `sampling-ratio` picks a ratio between the
+second and third sequential JS trace IDs, so exactly two of four traces arrive. A session ratio between 0 and 1 is
+random by design; the unit tests cover the draw.
+
 ## Failure scenarios
 
 Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `collector-down`,
@@ -297,6 +305,9 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `network-fetch-js` | a JS `fetch` is one client span under the active span, and the server receives its `traceparent` | #64 | e2e | passing |
 | `network-no-double-span` | one `fetch` and one `XMLHttpRequest` are exactly one client span each | #64 | e2e | passing |
 | `network-export-not-traced` | OTLP exports create no spans | #64 | e2e | passing |
+| `sampling-off` | a ratio of 0, by session or by trace, exports no JS or native span | #45 | e2e (android-bare, ios-bare, web) | passing |
+| `sampling-ratio` | a trace ratio keeps exactly the expected traces | #45 | e2e (android-bare, ios-bare, web) | passing |
+| `sampling-parent-cross` | a not-sampled parent gives no exported child, JS to native and native to JS | #45 | e2e (android, ios) | passing |
 
 ### Adding a scenario
 

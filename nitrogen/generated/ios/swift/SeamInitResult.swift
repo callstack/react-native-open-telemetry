@@ -18,8 +18,8 @@ public extension SeamInitResult {
   /**
    * Create a new instance of `SeamInitResult`.
    */
-  init(alreadyInitialized: Bool, testMode: Bool, error: String?) {
-    self.init(alreadyInitialized, testMode, { () -> bridge.std__optional_std__string_ in
+  init(alreadyInitialized: Bool, testMode: Bool, traceRatio: Double, error: String?) {
+    self.init(alreadyInitialized, testMode, traceRatio, { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = error {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
       } else {
@@ -36,6 +36,11 @@ public extension SeamInitResult {
   @inline(__always)
   var testMode: Bool {
     return self.__testMode
+  }
+  
+  @inline(__always)
+  var traceRatio: Double {
+    return self.__traceRatio
   }
   
   @inline(__always)

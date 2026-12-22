@@ -36,11 +36,14 @@ namespace margelo::nitro::callstack::otel {
       jboolean alreadyInitialized = this->getFieldValue(fieldAlreadyInitialized);
       static const auto fieldTestMode = clazz->getField<jboolean>("testMode");
       jboolean testMode = this->getFieldValue(fieldTestMode);
+      static const auto fieldTraceRatio = clazz->getField<double>("traceRatio");
+      double traceRatio = this->getFieldValue(fieldTraceRatio);
       static const auto fieldError = clazz->getField<jni::JString>("error");
       jni::local_ref<jni::JString> error = this->getFieldValue(fieldError);
       return SeamInitResult(
         static_cast<bool>(alreadyInitialized),
         static_cast<bool>(testMode),
+        traceRatio,
         error != nullptr ? std::make_optional(error->toStdString()) : std::nullopt
       );
     }
@@ -51,13 +54,14 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamInitResult::javaobject> fromCpp(const SeamInitResult& value) {
-      using JSignature = JSeamInitResult(jboolean, jboolean, jni::alias_ref<jni::JString>);
+      using JSignature = JSeamInitResult(jboolean, jboolean, double, jni::alias_ref<jni::JString>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
         clazz,
         value.alreadyInitialized,
         value.testMode,
+        value.traceRatio,
         value.error.has_value() ? jni::make_jstring(value.error.value()) : nullptr
       );
     }

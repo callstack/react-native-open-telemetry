@@ -40,11 +40,14 @@ namespace margelo::nitro::callstack::otel {
       double startTime = this->getFieldValue(fieldStartTime);
       static const auto fieldMaxLifetime = clazz->getField<double>("maxLifetime");
       double maxLifetime = this->getFieldValue(fieldMaxLifetime);
+      static const auto fieldSampled = clazz->getField<jboolean>("sampled");
+      jboolean sampled = this->getFieldValue(fieldSampled);
       return SeamSession(
         id->toStdString(),
         previousId != nullptr ? std::make_optional(previousId->toStdString()) : std::nullopt,
         startTime,
-        maxLifetime
+        maxLifetime,
+        static_cast<bool>(sampled)
       );
     }
 
@@ -54,7 +57,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamSession::javaobject> fromCpp(const SeamSession& value) {
-      using JSignature = JSeamSession(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, double, double);
+      using JSignature = JSeamSession(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, double, double, jboolean);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -62,7 +65,8 @@ namespace margelo::nitro::callstack::otel {
         jni::make_jstring(value.id),
         value.previousId.has_value() ? jni::make_jstring(value.previousId.value()) : nullptr,
         value.startTime,
-        value.maxLifetime
+        value.maxLifetime,
+        value.sampled
       );
     }
   };

@@ -60,8 +60,10 @@ package final class OtelCore {
     }
     bsp = BatchSpanProcessor(spanExporter: exporter, scheduleDelay: testMode ? 120 : 5)
     sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
-                              maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60, testMode: testMode)
+                              maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60,
+                              sampleRatio: config.sampleRatio, testMode: testMode)
     let b = TracerProviderBuilder().with(resource: resource)
+      .with(sampler: Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio))))
       .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions).add(spanProcessor: bsp)
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
   }
@@ -85,8 +87,8 @@ package final class OtelCore {
     lock.withLock {
       if var s = state { s.alreadyInitialized = true; return s }
       guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
-      let err = validateExportUrl(config.exportUrl)
-      let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err)
+      let err = validateExportUrl(config.exportUrl) ?? validateTraceRatio(config.traceRatio)
+      let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio)
       if err == nil { instance = OtelCore(config: config, testMode: testMode, distroVersion: distroVersion) }
       state = result
       return result

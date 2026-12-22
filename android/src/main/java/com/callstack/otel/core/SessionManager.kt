@@ -13,14 +13,16 @@ import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.trace.ReadWriteSpan
 import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SpanProcessor
+import kotlin.random.Random
 import kotlin.time.Duration
 
-data class LinkedSession(override val id: String, override val startTimestamp: Long, val previousId: String?) : Session
+data class LinkedSession(override val id: String, override val startTimestamp: Long, val previousId: String?, val sampled: Boolean) : Session
 
 class SessionManager(
   private val clock: Clock,
   private val backgroundInactivityTimeout: Duration,
   val maxLifetime: Duration,
+  private val sampleRatio: Double,
   private val newId: () -> String,
 ) : SpanProcessor, SessionProvider {
   private var session: LinkedSession? = null
@@ -32,7 +34,7 @@ class SessionManager(
     session?.takeUnless(::hasExpired)?.let { return it }
     expiredOnForeground = false
     backgroundStartNanos = clock.nanoTime()
-    return LinkedSession(newId(), clock.now(), session?.id).also { session = it }
+    return LinkedSession(newId(), clock.now(), session?.id, Random.nextDouble() < sampleRatio).also { session = it }
   }
 
   override fun getSessionId() = current().id

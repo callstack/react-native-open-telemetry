@@ -30,9 +30,12 @@ import neverSettlingPromise from './never-settling-promise';
 import oddAttributes from './odd-attributes';
 import richSpan from './rich-span';
 import rootNoLeak from './root-no-leak';
+import samplingOff from './sampling-off';
+import samplingParentCross from './sampling-parent-cross';
+import samplingRatio from './sampling-ratio';
 import sessionAttribute from './session-attribute';
 import sessionMaxLifetimeWeb from './session-max-lifetime-web';
 import sessionMaxLifetime from './session-max-lifetime';
 import sessionRotation from './session-rotation';
 
-export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, networkExportNotTraced, networkFetchJs, networkNoDoubleSpan, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];
+export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, networkExportNotTraced, networkFetchJs, networkNoDoubleSpan, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, samplingOff, samplingParentCross, samplingRatio, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];

@@ -1,4 +1,4 @@
-import {trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
 import type {Otel, SeamAttribute, SeamConfig, SeamSession, SeamSpan} from '../../native/Otel.nitro';
@@ -18,19 +18,20 @@ function fakeOtel({
   testMode = false,
   error,
   globals = {},
-}: {initialized?: boolean; testMode?: boolean; error?: string; globals?: Record<string, SeamAttribute['value']>} = {}) {
+  traceRatio = 1,
+}: {initialized?: boolean; testMode?: boolean; error?: string; traceRatio?: number; globals?: Record<string, SeamAttribute['value']>} = {}) {
   const calls: (SeamConfig | undefined)[] = [];
   const spans: SeamSpan[] = [];
-  const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity};
+  const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
   const otel = {
     getSession: jest.fn(() => ({...session})),
     initialize(cfg?: SeamConfig) {
       calls.push(cfg);
-      if (error) return {alreadyInitialized: initialized, testMode, error};
-      if (initialized) return {alreadyInitialized: true, testMode};
-      if (!cfg) return {alreadyInitialized: false, testMode, error: 'no config'};
+      if (error) return {alreadyInitialized: initialized, testMode, traceRatio, error};
+      if (initialized) return {alreadyInitialized: true, testMode, traceRatio};
+      if (!cfg) return {alreadyInitialized: false, testMode, traceRatio, error: 'no config'};
       initialized = true;
-      return {alreadyInitialized: false, testMode};
+      return {alreadyInitialized: false, testMode, traceRatio};
     },
     handOff: (s: SeamSpan[]) => spans.push(...s),
     flush: async () => {},
@@ -217,7 +218,7 @@ test('JS spans carry the native session from their start; JS re-reads it on acti
   tracer.startSpan('still_first').end();
   onChange('active');
   tracer.startSpan('after_active').end();
-  Object.assign(session, {id: 's3', previousId: 's2'});
+  Object.assign(session, {id: 's3', previousId: 's2', startTime: 1_750});
   now.mockReturnValue(1_750);
   tracer.startSpan('after_max_lifetime').end();
   expect(spans.map(spanAttrs)).toEqual([
@@ -283,4 +284,40 @@ describe('network', () => {
     expect(spanAttrs(spans[0]!)).toMatchObject({'http.request.method': 'GET', 'url.full': API, 'http.response.status_code': 200});
     expect(sent).toEqual([{url: API, traceparent: `00-${spans[0]!.context.traceId}-${spans[0]!.context.spanId}-01`}]);
   });
+});
+
+test('the sampling ratios reach native', () => {
+  const {calls} = fakeOtel();
+  startReactNativeSdk({...CONFIG, session: {sampleRatio: 0.25}, traceRatio: 0});
+  expect(calls[0]).toMatchObject({sampleRatio: 0.25, traceRatio: 0});
+});
+
+test('sampling ratios given after a native-first init are ignored with a warning', () => {
+  fakeOtel({initialized: true});
+  startReactNativeSdk({traceRatio: 0});
+  expect(warn).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  [true, false, ['stale_root', 'child_of_open', 'open']],
+  [false, true, ['new_root']],
+])('a trace keeps the decision of the session it started in (%s, then %s)', (first, second, exported) => {
+  const {spans, session} = fakeOtel({initialized: true});
+  session.sampled = first;
+  const tracer = startReactNativeSdk().tracerProvider.getTracer('t');
+  const onChange = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
+  const open = tracer.startSpan('open');
+  Object.assign(session, {id: 's2', previousId: 's1', sampled: second});
+  tracer.startSpan('stale_root').end();
+  onChange('active');
+  tracer.startSpan('new_root').end();
+  tracer.startSpan('child_of_open', {}, trace.setSpan(ROOT_CONTEXT, open)).end();
+  open.end();
+  expect(spans.map(s => s.name)).toEqual(exported);
+});
+
+test('the trace ratio native returns decides JS roots', () => {
+  const {spans} = fakeOtel({initialized: true, traceRatio: 0});
+  startReactNativeSdk().tracerProvider.getTracer('t').startSpan('s').end();
+  expect(spans).toEqual([]);
 });

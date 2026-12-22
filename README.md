@@ -13,6 +13,7 @@ Best in class observability brought to React Native.
 * Context carried through `await`, promises and timers
 * **Sessions**: `session.id` and `session.previous_id` on every JS and native span
 * `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. `traceparent` goes to every URL on Android and iOS, and to the page's own origin on web
+* **Sampling** by session and by trace, with the same decision in JS and native
 * **Web**, **Android** and **iOS** support
 
 ## Platform support
@@ -164,6 +165,24 @@ startReactNativeSdk({ session: { backgroundInactivityTimeout: 5 * 60_000, maxLif
 ```
 
 `session.id` is an uppercase UUID on every platform. OpenTelemetry's own tools can read the same session: on Android pass `RNOtel.sessionProvider` (opentelemetry-android's `SessionProvider`); on iOS it is registered with opentelemetry-swift's `SessionManagerProvider`, which its `SessionSpanProcessor` and `SessionLogRecordProcessor` use by default.
+
+### Sampling
+
+`session.sampleRatio` keeps or drops whole sessions, and `traceRatio` keeps a share of the traces in the kept sessions. Both go from 0 to 1 and default to 1. Set them where you init the SDK; JS follows native.
+
+```kt
+RNOtel.start(this) { session { sampleRatio = 0.25 }; traceRatio = 0.1 }
+```
+
+```swift
+RNOtel.start { c in c.session = .init(sampleRatio: 0.25); c.traceRatio = 0.1 }
+```
+
+```js
+startReactNativeSdk({ session: { sampleRatio: 0.25 }, traceRatio: 0.1 });
+```
+
+Child spans always follow their parent, across JS and native, so a trace that is open when the session changes is kept or dropped as a whole. On iOS, `traceRatio` always keeps a new native trace that links to a sampled span (opentelemetry-swift's own rule).
 
 ### 3. Connect JS and Native spans (optional)
 

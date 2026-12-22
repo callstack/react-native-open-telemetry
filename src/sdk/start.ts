@@ -10,7 +10,7 @@ import {getOtel} from '../native/otel';
 import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
 import type {SdkConfig, SdkHandle} from './config';
 import {noopHandle} from './noop';
-import {sessionProcessor, type Session} from './session';
+import {sessionProcessor, sessionSampler, type Session} from './session';
 import {register, startOnce, TAG} from './shared';
 
 function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
@@ -22,6 +22,7 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
     exportUrl: c.exportConfig.url,
     exportHeaders: attrs(c.exportConfig.headers),
     ...c.session,
+    ...(c.traceRatio !== undefined ? {traceRatio: c.traceRatio} : {}),
   };
 }
 
@@ -59,17 +60,19 @@ function start(config: SdkConfig | undefined): SdkHandle {
     }
     return noopHandle();
   }
-  if (result.alreadyInitialized && config?.exportConfig) {
-    console.warn(`${TAG} native was initialized first; the JS exportConfig is ignored.`);
+  if (result.alreadyInitialized && (config?.exportConfig ?? config?.session ?? config?.traceRatio) !== undefined) {
+    console.warn(`${TAG} native was initialized first; the JS exportConfig, session and traceRatio are ignored.`);
   }
 
   attachGlobalAttributes(native);
+  const session = nativeSession(native);
   const provider = new TracerProvider({
     resource: emptyResource(),
+    sampler: sessionSampler(session, result.traceRatio),
     ...(result.testMode ? {idGenerator: sequentialIds('0a')} : {}),
     spanProcessors: [
       globalAttributesProcessor,
-      sessionProcessor(nativeSession(native)),
+      sessionProcessor(session),
       ...(config?.spanProcessors ?? []),
       new NativeHandOffProcessor(native),
     ],

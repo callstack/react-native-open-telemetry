@@ -8,6 +8,7 @@ package struct AppSession {
   package let id: String
   package let previousId: String?
   package let startTime: Date
+  package let sampled: Bool
 }
 
 package final class SessionTracker: SpanProcessor, @unchecked Sendable {
@@ -19,11 +20,14 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
   private var backgroundedAt: Date?
   private let backgroundInactivityTimeout: TimeInterval
   private let sequence = SequentialIds(prefix: "0c")
+  private let sampleRatio: Double
+  private var decisions: [String: Bool] = [:]
   private var testIds: [String: String]?
   private var observers: [NSObjectProtocol] = []
 
-  init(backgroundInactivityTimeout: TimeInterval, maxLifetime: TimeInterval, testMode: Bool) {
+  init(backgroundInactivityTimeout: TimeInterval, maxLifetime: TimeInterval, sampleRatio: Double, testMode: Bool) {
     self.maxLifetime = maxLifetime
+    self.sampleRatio = sampleRatio
     self.backgroundInactivityTimeout = backgroundInactivityTimeout
     manager = SessionManager(configuration: SessionConfig(sessionTimeout: TimeInterval(Int32.max), maxLifetime: maxLifetime,
                                                           restorePersistedSession: false))
@@ -55,7 +59,15 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
 
   package func current() -> AppSession {
     let s = manager.getSession()
-    return lock.withLock { AppSession(id: reported(s.id), previousId: s.previousId.map(reported), startTime: s.startTime) }
+    return lock.withLock {
+      AppSession(id: reported(s.id), previousId: s.previousId.map(reported), startTime: s.startTime, sampled: isSampled(s.id))
+    }
+  }
+
+  private func isSampled(_ id: String) -> Bool {
+    let sampled = decisions[id] ?? (Double.random(in: 0..<1) < sampleRatio)
+    decisions[id] = sampled
+    return sampled
   }
 
   private func reported(_ id: String) -> String {

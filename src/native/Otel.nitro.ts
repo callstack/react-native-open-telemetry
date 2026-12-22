@@ -17,9 +17,10 @@ export interface SeamConfig {
   serviceName: string; serviceVersion?: string; resourceAttributes: SeamAttribute[];
   exportUrl: string; exportHeaders: SeamAttribute[];
   backgroundInactivityTimeout?: number; maxLifetime?: number;
+  sampleRatio?: number; traceRatio?: number;
 }
-export interface SeamSession { id: string; previousId?: string; startTime: number; maxLifetime: number }
-export interface SeamInitResult { alreadyInitialized: boolean; testMode: boolean; error?: string }
+export interface SeamSession { id: string; previousId?: string; startTime: number; maxLifetime: number; sampled: boolean }
+export interface SeamInitResult { alreadyInitialized: boolean; testMode: boolean; traceRatio: number; error?: string }
 export interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   initialize(config?: SeamConfig): SeamInitResult;
   handOff(spans: SeamSpan[]): void;
