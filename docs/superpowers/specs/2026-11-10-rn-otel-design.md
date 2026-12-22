@@ -1114,8 +1114,9 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
 ## 10. v1 backlog
 - Spike: Nitro call cost on Android, Kotlin vs C++ HybridObject; context patch overhead on a
   low-end Android device (spike numbers are from an M-series Mac).
-- Instrumentations: press (JSX-runtime wrapping of `onPress`, trace root at native touch
-  time), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
+- Instrumentations: press (built, #37: `trackPress()` in the optional `/press`
+  subpath, wraps the handler inside React Native's `Pressability` and react-native-web's `PressResponder`; the JSX
+  runtime was tried and gives two spans when a component wraps `onPress`), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
   the JS→native carrier), navigation (built, #39: `trackNavigation(ref)` in the optional
   `/navigation` subpath, no navigation library imported; `@embrace-io/react-native-navigation`
   8.0.0 was tried and measures time on a screen, not a navigation), lifecycle

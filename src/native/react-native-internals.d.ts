@@ -14,4 +14,14 @@ declare module 'react-native/Libraries/promiseRejectionTrackingOptions' {
   export default options;
 }
 
+declare module 'react-native/Libraries/Pressability/Pressability' {
+  const Pressability: {prototype: import('../press/tracePresses').PressHandling};
+  export default Pressability;
+}
+
+declare module 'react-native-web/dist/modules/usePressEvents/PressResponder' {
+  const PressResponder: {prototype: import('../press/tracePresses').PressHandling};
+  export default PressResponder;
+}
+
 declare const HermesInternal: {enablePromiseRejectionTracker?(options: RejectionTracking): void} | undefined;

@@ -11,6 +11,8 @@ export type ScenarioNavigation = {
   back(): Promise<void>;
 };
 
+export type PressTargets = Record<string, {label?: string; onPress: () => Promise<void>}>;
+
 export type ScenarioCtx = {
   renderCrash?: () => void;
   tracer: Tracer;
@@ -23,6 +25,7 @@ export type ScenarioCtx = {
   setGlobalAttributes?: (update: Record<string, AttributeValue | null>) => void;
   backgrounded?: () => Promise<void>;
   navigation?: ScenarioNavigation;
+  pressed?: (targets: PressTargets) => Promise<void>;
 };
 export type Runner = 'jest' | 'e2e';
 export type Target = 'android' | 'ios' | 'web' | `${'android' | 'ios'}-${'bare' | 'expo'}`;
@@ -31,6 +34,7 @@ export type Scenario = {
   run: (ctx: ScenarioCtx) => Promise<void>;
   runners: Runner[];
   targets: Target[];
+  taps: string[];
   pending: boolean;
 };
 
@@ -55,11 +59,12 @@ export const at = (us: number): HrTime => [BASE_S + Math.floor(us / 1e6), (us % 
 export const scenario = (
   name: string,
   run: Scenario['run'],
-  opts: {runners?: Runner[]; targets?: Target[]; pending?: boolean} = {},
+  opts: {runners?: Runner[]; targets?: Target[]; taps?: string[]; pending?: boolean} = {},
 ): Scenario => ({
   name,
   run,
   runners: opts.runners ?? ['jest', 'e2e'],
   targets: opts.targets ?? ['android', 'ios', 'web'],
+  taps: opts.taps ?? [],
   pending: !!opts.pending,
 });

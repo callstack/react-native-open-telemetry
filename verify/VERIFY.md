@@ -205,6 +205,15 @@ The scenarios navigate from a task (`setTimeout`), as a press does. From inside 
 before the tracker's microtask runs, so with React Navigation `details.mounted` would carry the previous screen (README,
 known limitations; seen on android-bare).
 
+## Presses
+
+`ScenariosScreen` shows press targets while a `press-*` scenario runs, and the harness taps the ones in the scenario's `taps`. Only these scenarios call `trackPress`, so the
+tap that starts every other scenario is not a span. Each target blocks JS for 1 s between the native touch and `onPress`, and
+`harness/normalize.ts` pins the press span to a duration only when it lasted 500 ms: a span that starts in JS instead of at the native
+touch time fails.
+
+`Pressability` and `PressResponder` are internals of React Native and react-native-web; both scenarios fail when they change.
+
 ## Failure scenarios
 
 Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `collector-down`,
@@ -341,6 +350,8 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `navigation-stack` | React Navigation: each screen change is one span, under the active span or a root without one; spans on the new screen, from its first effect on, carry its `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
 | `navigation-expo-router` | the same with Expo Router, except that the active span is lost in its queue, so every span is a root | #39 | e2e (android-expo, ios-expo, web) | passing |
 | `navigation-native-span` | a native span after navigating carries `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
+| `press-root` | a press is a root span from the native touch time; spans in its handler, also after `await`, are its children | #37 | e2e | passing |
+| `press-no-leak` | two presses with overlapping async work are two traces that share nothing | #37 | e2e | passing |
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled | #67 | e2e (android, ios; web) | passing |
 | `js-error-render` | an uncaught render error is reported exactly once | #67 | e2e (android, ios) | passing |
 | `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in | #67 | e2e (android, ios; web) | passing |
@@ -349,7 +360,7 @@ e2e targets are android, ios and web unless the Runners column names them.
 
 1. `verify/scenarios/<guarantee-id>.ts`: `export default scenario('<guarantee-id>', async ({tracer, at}) => {…}, opts)`.
    Explicit `at(µs)` start/end times on every span; parents through `context.active()` (`startActiveSpan`), not
-   explicit parent contexts. `opts.runners` defaults to `['jest', 'e2e']`, `opts.targets` to
+   explicit parent contexts. `opts.taps` are test IDs to tap once the scenario runs. `opts.runners` defaults to `['jest', 'e2e']`, `opts.targets` to
    `['android', 'ios', 'web']` (platforms or target names like `android-bare`; the e2e harness skips other targets); `pending: true` until it passes.
 2. Un-pend, draft `<guarantee-id>.otlp.json` with
    `VERIFY_UPDATE=1 bun verify`, have the author review it, then `bun verify` must be green.

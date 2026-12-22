@@ -35,7 +35,11 @@
       "peerDependencies": {
         "react-native": ">=0.88",
         "react-native-nitro-modules": "~0.37.0",
+        "react-native-web": ">=0.21",
       },
+      "optionalPeers": [
+        "react-native-web",
+      ],
     },
   },
   "patchedDependencies": {

@@ -43,6 +43,11 @@
       "types": "./lib/typescript/src/navigation/trackNavigation.d.ts",
       "default": "./lib/module/navigation/trackNavigation.js"
     },
+    "./press": {
+      "types": "./lib/typescript/src/press/trackPress.d.ts",
+      "browser": "./lib/module/press/trackPress.web.js",
+      "default": "./lib/module/press/trackPress.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -116,7 +121,13 @@
   },
   "peerDependencies": {
     "react-native": ">=0.88",
-    "react-native-nitro-modules": "~0.37.0"
+    "react-native-nitro-modules": "~0.37.0",
+    "react-native-web": ">=0.21"
+  },
+  "peerDependenciesMeta": {
+    "react-native-web": {
+      "optional": true
+    }
   },
   "react-native-builder-bob": {
     "source": "src",

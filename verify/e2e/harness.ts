@@ -139,6 +139,7 @@ export async function expectScenario(
   let actual;
   try {
     await screen.getByTestId(`scenario-${name}`).tap();
+    for (const id of s.taps) await screen.getByTestId(id).tap();
     await steps.afterTap?.();
     if (steps.crashes) await until(() => collector.received() > 0, 15_000);
     else await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});

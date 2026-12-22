@@ -59,13 +59,17 @@ function pinHttpSpan(s: any) {
 const pinHttpScope = (scope: any) =>
   scope?.name ? {...scope, name: scope.name.replace(/(browser-instrumentation)\/(xhr|fetch)$/, '$1')} : scope;
 
-const LIVE_CLOCK_SCOPE = 'react-native-open-telemetry/navigation';
+const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {
+  'react-native-open-telemetry/navigation': 1n,
+  'react-native-open-telemetry/press': 500_000_000n,
+};
 
-const pinLiveClock = (s: any) => ({
-  ...s,
-  startTimeUnixNano: '0',
-  endTimeUnixNano: BigInt(s.endTimeUnixNano) > BigInt(s.startTimeUnixNano) ? '1000' : '0',
-});
+const pinLiveClock = (scope = '') => (s: any) => {
+  const minNanos = LIVE_CLOCK_MIN_NANOS[scope];
+  if (!minNanos) return s;
+  const lasted = BigInt(s.endTimeUnixNano) - BigInt(s.startTimeUnixNano) >= minNanos;
+  return {...s, startTimeUnixNano: '0', endTimeUnixNano: lasted ? '1000' : '0'};
+};
 
 const pinClock = (time: string | undefined) => (Number(time) > 0 ? 'now' : time);
 
@@ -83,7 +87,7 @@ const SPANS = {
   scopes: 'scopeSpans',
   items: 'spans',
   tidy: (spans: any[], scope?: string) =>
-    (scope === LIVE_CLOCK_SCOPE ? spans.map(pinLiveClock) : spans).map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId])),
+    spans.map(pinLiveClock(scope)).map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId])),
 } as const;
 const LOGS = {
   resources: 'resourceLogs',
