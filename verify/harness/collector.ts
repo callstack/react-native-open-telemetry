@@ -68,6 +68,7 @@ export async function startCollector(
           }
           return send(200, {});
         }
+        if (route === 'POST /echo') return send(200, {traceparent: req.headers.traceparent});
         const ctl = body.length ? JSON.parse(body.toString()) : {};
         if (route === 'POST /_verify/begin') {
           c.begin(ctl.scenario, ctl.platform);

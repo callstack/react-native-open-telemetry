@@ -15,6 +15,7 @@
         "@changesets/cli": "^2.28.1",
         "@e2e-dev/mobile": "0.12.8",
         "@e2e-dev/web": "0.16.1",
+        "@opentelemetry/browser-instrumentation": "0.15.0",
         "@react-native/babel-preset": "^0.88.1",
         "@types/jest": "^30.0.0",
         "@types/node": "^24.0.0",
@@ -37,6 +38,7 @@
   },
   "patchedDependencies": {
     "nitrogen@0.37.2": "patches/nitrogen@0.37.2.patch",
+    "@opentelemetry/browser-instrumentation@0.15.0": "patches/@opentelemetry%2Fbrowser-instrumentation@0.15.0.patch",
   },
   "packages": {
     "@ai-sdk/provider": ["@ai-sdk/provider@4.0.39", "", { "dependencies": { "json-schema": "^0.4.0" } }, "sha512-jRvAhvW23+TeMGVCME2WGejP/TjzyDg7TplUep3t8HcEYnC2/8zqhCy9RRrjjVs1ljcygABZ8pQ21MbCRdF01w=="],
@@ -466,6 +468,10 @@
     "@nodelib/fs.walk": ["@nodelib/fs.walk@1.2.8", "", { "dependencies": { "@nodelib/fs.scandir": "2.1.5", "fastq": "^1.6.0" } }, "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.10.0", "", {}, "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="],
+
+    "@opentelemetry/browser-api": ["@opentelemetry/browser-api@0.4.0", "", { "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-L6A07L9NtNteqFjGrwZ3bJrjagqZ9JyUJiZkXbESOybmhLsRsh6XFcg69uGdMMTAh5C1bsJ8rLwB7l4NTsHyzA=="],
+
+    "@opentelemetry/browser-instrumentation": ["@opentelemetry/browser-instrumentation@0.15.0", "", { "dependencies": { "@opentelemetry/browser-api": "^0.4.0", "@opentelemetry/semantic-conventions": "^1.45.0", "web-vitals": "^6.2.3" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-xyUYEt31RmhBNu00YUGfwtU3MF/ko1nsRHrJP7CgY4+A/yssvTfGCyZjtOMiJhk0Gk+P11DHmcYUrgXPPZ/2sQ=="],
 
     "@opentelemetry/core": ["@opentelemetry/core@3.1.1", "", { "dependencies": { "@opentelemetry/semantic-conventions": "^1.29.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.10.0 <1.11.0" } }, "sha512-6wc9r0zrTsAVOd/5UrZBsrHhXWNfwisolgWxd8o3Eu1HKIz8cAxQjOdGrrJB406ceFiGV+ckTcLdXzB+y/QVTA=="],
 
@@ -1750,6 +1756,8 @@
     "walker": ["walker@1.0.8", "", { "dependencies": { "makeerror": "1.0.12" } }, "sha512-ts/8E8l5b7kY0vlWLewOkDXMmPdLcVV4GmOQLyxuSswIJsweeFZtAsMF7k1Nszz+TYBQrlYRmzOnr398y1JemQ=="],
 
     "wcwidth": ["wcwidth@1.0.1", "", { "dependencies": { "defaults": "^1.0.3" } }, "sha512-XHPEwS0q6TaxcvG85+8EYkbiCux2XtWG2mkc47Ng2A77BQu9+DqIOJldST4HgPkuea7dvKSj5VgX3P1d4rW8Tg=="],
+
+    "web-vitals": ["web-vitals@6.2.3", "", {}, "sha512-Dmy+vdO1UPMqXiAtZSNayhl4f794Bxfd94W4HIj2HlYtczEQfEOon969memlcpcHrTuOKLa5baFjX7WbgmOq+A=="],
 
     "webidl-conversions": ["webidl-conversions@7.0.0", "", {}, "sha512-VwddBukDzu71offAQR975unBIGqfKZpM+8ZX6ySk8nYhVoo5CYaZyzt3YBvYtRtO+aoGlqxPg/B87NGVZ/fu6g=="],
 

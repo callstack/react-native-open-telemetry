@@ -12,6 +12,7 @@ Best in class observability brought to React Native.
 * **One trace across JS and Native**, exported together
 * Context carried through `await`, promises and timers
 * **Sessions**: `session.id` and `session.previous_id` on every JS and native span
+* `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. `traceparent` goes to every URL on Android and iOS, and to the page's own origin on web
 * **Web**, **Android** and **iOS** support
 
 ## Platform support

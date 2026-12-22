@@ -9,6 +9,8 @@ export type ScenarioCtx = {
   getTracer(name: string, version?: string, options?: TracerOptions): Tracer;
   at(us: number): HrTime;
   native?: TestNative;
+  echoUrl?: string;
+  forceFlush?: () => Promise<void>;
   setGlobalAttributes?: (update: Record<string, AttributeValue | null>) => void;
   backgrounded?: () => Promise<void>;
 };

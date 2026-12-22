@@ -40,6 +40,25 @@ function sortSpan(s: any) {
   return o;
 }
 
+const HTTP_PINS: Record<string, (v: any) => any> = {
+  'url.full': v => ({stringValue: v.stringValue.replace(/^https?:\/\/[^/]+/, 'http://server')}),
+  'server.address': () => ({stringValue: 'server'}),
+  'server.port': () => ({intValue: '80'}),
+};
+
+function pinHttpSpan(s: any) {
+  if (!s.attributes?.some((a: any) => a.key === 'url.full')) return s;
+  return {
+    ...s,
+    startTimeUnixNano: '0',
+    endTimeUnixNano: '0',
+    attributes: s.attributes.map((a: any) => ({...a, value: HTTP_PINS[a.key]?.(a.value) ?? a.value})),
+  };
+}
+
+const pinHttpScope = (scope: any) =>
+  scope?.name ? {...scope, name: scope.name.replace(/(browser-instrumentation)\/(xhr|fetch)$/, '$1')} : scope;
+
 export function normalize(requests: OtlpJson[]): OtlpJson {
   const resources: any[] = [];
   for (const req of requests)
@@ -48,7 +67,8 @@ export function normalize(requests: OtlpJson[]): OtlpJson {
         x => eq(x.resource, rs.resource) && x.schemaUrl === rs.schemaUrl,
       );
       if (!r) resources.push((r = {...rs, scopeSpans: []}));
-      for (const ss of rs.scopeSpans ?? []) {
+      for (const raw of rs.scopeSpans ?? []) {
+        const ss = {...raw, scope: pinHttpScope(raw.scope)};
         let s = r.scopeSpans.find(
           (x: any) => eq(x.scope, ss.scope) && x.schemaUrl === ss.schemaUrl,
         );
@@ -68,7 +88,7 @@ export function normalize(requests: OtlpJson[]): OtlpJson {
           ...s.scope,
           attributes: [...s.scope.attributes].sort(by(a => [a.key])),
         };
-      s.spans = s.spans.map(sortSpan).sort(by(x => [x.spanId]));
+      s.spans = s.spans.map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId]));
     }
   }
   return {resourceSpans: resources};

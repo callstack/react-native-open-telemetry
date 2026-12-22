@@ -38,7 +38,8 @@ const collector = [
 
 export const webTest = webBase.extend<{target: string}, {collector: Collector}>({
   collector,
-  target: async ({platform}, use) => {
+  target: async ({platform, browser}, use) => {
+    await browser.route('**/echo', route => route.continue({url: `http://localhost:${COLLECTOR_PORT}/echo`}));
     await use(platform);
   },
 });
