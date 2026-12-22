@@ -56,7 +56,9 @@ namespace margelo::nitro::callstack::otel {
     // Methods
     SeamInitResult initialize(const std::optional<SeamConfig>& config) override;
     void handOff(const std::vector<SeamSpan>& spans) override;
+    void handOffLogs(const std::vector<SeamLog>& logs) override;
     std::shared_ptr<Promise<void>> flush(double timeoutMs) override;
+    void flushSync(double timeoutMs) override;
     std::vector<SeamAttribute> setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) override;
     SeamSession getSession() override;
 

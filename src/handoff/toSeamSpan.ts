@@ -1,6 +1,8 @@
-import type {Attributes, SpanContext} from '@opentelemetry/api';
+import {SeverityNumber, type Attributes, type SpanContext} from '@opentelemetry/api';
+import type {InstrumentationScope} from '@opentelemetry/core';
+import type {ReadableLogRecord} from '@opentelemetry/sdk-logs';
 import type {ReadableSpan} from '@opentelemetry/sdk-trace';
-import type {AttrValue, SeamAttribute, SeamSpan, SeamSpanContext} from '../native/Otel.nitro';
+import type {AttrValue, SeamAttribute, SeamLog, SeamScope, SeamSpan, SeamSpanContext} from '../native/Otel.nitro';
 
 const PRIMS = ['string', 'number', 'boolean'];
 const seamValue = (v: unknown): v is AttrValue =>
@@ -21,10 +23,25 @@ const ctxOf = (c: SpanContext): SeamSpanContext => {
   return {traceId: c.traceId, spanId: c.spanId, traceFlags: c.traceFlags, ...(traceState ? {traceState} : {})};
 };
 
+const scopeOf = (scope: InstrumentationScope & {attributes?: Attributes}): SeamScope => ({
+  name: scope.name,
+  ...(scope.version ? {version: scope.version} : {}),
+  ...(scope.schemaUrl ? {schemaUrl: scope.schemaUrl} : {}),
+  attributes: attrs(scope.attributes),
+});
+
+export const toSeamLog = (r: ReadableLogRecord): SeamLog => ({
+  ...(r.spanContext ? {context: ctxOf(r.spanContext)} : {}),
+  ...(r.eventName ? {eventName: r.eventName} : {}),
+  severity: r.severityNumber ?? SeverityNumber.UNSPECIFIED,
+  time: r.hrTime,
+  observedTime: r.hrTimeObserved,
+  attributes: attrs(r.attributes as Attributes),
+  scope: scopeOf(r.instrumentationScope),
+});
+
 export function toSeamSpan(span: ReadableSpan): SeamSpan {
   const parent = span.parentSpanContext?.spanId;
-  const {version, schemaUrl} = span.instrumentationScope;
-  const scopeAttrs = (span.instrumentationScope as {attributes?: Attributes}).attributes;
   return {
     context: ctxOf(span.spanContext()),
     ...(parent ? {parentSpanId: parent} : {}),
@@ -36,11 +53,6 @@ export function toSeamSpan(span: ReadableSpan): SeamSpan {
     events: span.events.map(e => ({name: e.name, time: e.time, attributes: attrs(e.attributes)})),
     links: span.links.map(l => ({context: ctxOf(l.context), attributes: attrs(l.attributes)})),
     status: {code: span.status.code, ...(span.status.message ? {message: span.status.message} : {})},
-    scope: {
-      name: span.instrumentationScope.name,
-      ...(version ? {version} : {}),
-      ...(schemaUrl ? {schemaUrl} : {}),
-      attributes: attrs(scopeAttrs),
-    },
+    scope: scopeOf(span.instrumentationScope),
   };
 }

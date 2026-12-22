@@ -12,7 +12,9 @@
 
 #include "JAttrValue.hpp"
 #include "JSeamAttribute.hpp"
+#include "JSeamSignal.hpp"
 #include "SeamAttribute.hpp"
+#include "SeamSignal.hpp"
 #include <optional>
 #include <string>
 #include <variant>
@@ -43,10 +45,10 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<jni::JString> serviceVersion = this->getFieldValue(fieldServiceVersion);
       static const auto fieldResourceAttributes = clazz->getField<jni::JArrayClass<JSeamAttribute>>("resourceAttributes");
       jni::local_ref<jni::JArrayClass<JSeamAttribute>> resourceAttributes = this->getFieldValue(fieldResourceAttributes);
-      static const auto fieldExportUrl = clazz->getField<jni::JString>("exportUrl");
-      jni::local_ref<jni::JString> exportUrl = this->getFieldValue(fieldExportUrl);
-      static const auto fieldExportHeaders = clazz->getField<jni::JArrayClass<JSeamAttribute>>("exportHeaders");
-      jni::local_ref<jni::JArrayClass<JSeamAttribute>> exportHeaders = this->getFieldValue(fieldExportHeaders);
+      static const auto fieldTraces = clazz->getField<JSeamSignal>("traces");
+      jni::local_ref<JSeamSignal> traces = this->getFieldValue(fieldTraces);
+      static const auto fieldLogs = clazz->getField<JSeamSignal>("logs");
+      jni::local_ref<JSeamSignal> logs = this->getFieldValue(fieldLogs);
       static const auto fieldBackgroundInactivityTimeout = clazz->getField<jni::JDouble>("backgroundInactivityTimeout");
       jni::local_ref<jni::JDouble> backgroundInactivityTimeout = this->getFieldValue(fieldBackgroundInactivityTimeout);
       static const auto fieldMaxLifetime = clazz->getField<jni::JDouble>("maxLifetime");
@@ -72,17 +74,8 @@ namespace margelo::nitro::callstack::otel {
           }
           return __vector;
         }(resourceAttributes),
-        exportUrl->toStdString(),
-        [&](auto&& __input) {
-          size_t __size = __input->size();
-          std::vector<SeamAttribute> __vector;
-          __vector.reserve(__size);
-          for (size_t __i = 0; __i < __size; __i++) {
-            auto __element = __input->getElement(__i);
-            __vector.push_back(__element->toCpp());
-          }
-          return __vector;
-        }(exportHeaders),
+        traces != nullptr ? std::make_optional(traces->toCpp()) : std::nullopt,
+        logs != nullptr ? std::make_optional(logs->toCpp()) : std::nullopt,
         backgroundInactivityTimeout != nullptr ? std::make_optional(backgroundInactivityTimeout->value()) : std::nullopt,
         maxLifetime != nullptr ? std::make_optional(maxLifetime->value()) : std::nullopt,
         sampleRatio != nullptr ? std::make_optional(sampleRatio->value()) : std::nullopt,
@@ -116,7 +109,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamConfig::javaobject> fromCpp(const SeamConfig& value) {
-      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>);
+      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamSignal>, jni::alias_ref<JSeamSignal>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -133,17 +126,8 @@ namespace margelo::nitro::callstack::otel {
           }
           return __array;
         }(value.resourceAttributes),
-        jni::make_jstring(value.exportUrl),
-        [&](auto&& __input) {
-          size_t __size = __input.size();
-          jni::local_ref<jni::JArrayClass<JSeamAttribute>> __array = jni::JArrayClass<JSeamAttribute>::newArray(__size);
-          for (size_t __i = 0; __i < __size; __i++) {
-            const auto& __element = __input[__i];
-            auto __elementJni = JSeamAttribute::fromCpp(__element);
-            __array->setElement(__i, *__elementJni);
-          }
-          return __array;
-        }(value.exportHeaders),
+        value.traces.has_value() ? JSeamSignal::fromCpp(value.traces.value()) : nullptr,
+        value.logs.has_value() ? JSeamSignal::fromCpp(value.logs.value()) : nullptr,
         value.backgroundInactivityTimeout.has_value() ? jni::JDouble::valueOf(value.backgroundInactivityTimeout.value()) : nullptr,
         value.maxLifetime.has_value() ? jni::JDouble::valueOf(value.maxLifetime.value()) : nullptr,
         value.sampleRatio.has_value() ? jni::JDouble::valueOf(value.sampleRatio.value()) : nullptr,

@@ -46,6 +46,11 @@ function spansOf(o: OtlpJson): Map<string, any> {
           scope: ss.scope,
           scopeSchemaUrl: ss.schemaUrl,
         });
+  let logs = 0;
+  for (const rl of o.resourceLogs ?? [])
+    for (const sl of rl.scopeLogs ?? [])
+      for (const r of sl.logRecords ?? [])
+        m.set(`log ${logs++}`, {...r, name: r.eventName, resource: rl.resource, scope: sl.scope, scopeSchemaUrl: sl.schemaUrl});
   return m;
 }
 
@@ -57,12 +62,18 @@ const snapTime = (e: any, a: any, k: string) => {
   if (d >= -IOS_TIME_STEP_NS && d <= IOS_TIME_STEP_NS) a[k] = e[k];
 };
 
+const IOS_SEVERITY_TEXT: Record<number, string> = {17: 'ERROR', 21: 'FATAL'};
+
 function iosView(e: any, a: any): [any, any] {
   e = structuredClone(e);
   a = structuredClone(a);
+  delete e.scopeSchemaUrl;
+  if (e.severityNumber) {
+    if (a.severityText === IOS_SEVERITY_TEXT[a.severityNumber]) delete a.severityText;
+    return [e, a];
+  }
   delete e.flags;
   delete e.traceState;
-  delete e.scopeSchemaUrl;
   for (const l of e.links ?? []) {
     delete l.flags;
     delete l.traceState;

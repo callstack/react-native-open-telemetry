@@ -20,10 +20,14 @@ namespace margelo::nitro::callstack::otel { struct SeamEvent; }
 namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
 // Forward declaration of `SeamLink` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamLink; }
+// Forward declaration of `SeamLog` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamLog; }
 // Forward declaration of `SeamScope` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamScope; }
 // Forward declaration of `SeamSession` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSession; }
+// Forward declaration of `SeamSignal` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamSignal; }
 // Forward declaration of `SeamSpanContext` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSpanContext; }
 // Forward declaration of `SeamSpan` to properly resolve imports.
@@ -42,8 +46,10 @@ namespace ReactNativeOpenTelemetry { class HybridOtelSpec_cxx; }
 #include "SeamEvent.hpp"
 #include "SeamInitResult.hpp"
 #include "SeamLink.hpp"
+#include "SeamLog.hpp"
 #include "SeamScope.hpp"
 #include "SeamSession.hpp"
+#include "SeamSignal.hpp"
 #include "SeamSpan.hpp"
 #include "SeamSpanContext.hpp"
 #include "SeamStatus.hpp"
@@ -176,6 +182,21 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
     return vector;
   }
   
+  // pragma MARK: std::optional<SeamSignal>
+  /**
+   * Specialized version of `std::optional<SeamSignal>`.
+   */
+  using std__optional_SeamSignal_ = std::optional<SeamSignal>;
+  inline std::optional<SeamSignal> create_std__optional_SeamSignal_(const SeamSignal& value) noexcept {
+    return std::optional<SeamSignal>(value);
+  }
+  inline bool has_value_std__optional_SeamSignal_(const std::optional<SeamSignal>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline SeamSignal get_std__optional_SeamSignal_(const std::optional<SeamSignal>& optional) noexcept {
+    return optional.value();
+  }
+  
   // pragma MARK: std::optional<double>
   /**
    * Specialized version of `std::optional<double>`.
@@ -250,6 +271,32 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
   using std__vector_SeamSpan_ = std::vector<SeamSpan>;
   inline std::vector<SeamSpan> create_std__vector_SeamSpan_(size_t size) noexcept {
     std::vector<SeamSpan> vector;
+    vector.reserve(size);
+    return vector;
+  }
+  
+  // pragma MARK: std::optional<SeamSpanContext>
+  /**
+   * Specialized version of `std::optional<SeamSpanContext>`.
+   */
+  using std__optional_SeamSpanContext_ = std::optional<SeamSpanContext>;
+  inline std::optional<SeamSpanContext> create_std__optional_SeamSpanContext_(const SeamSpanContext& value) noexcept {
+    return std::optional<SeamSpanContext>(value);
+  }
+  inline bool has_value_std__optional_SeamSpanContext_(const std::optional<SeamSpanContext>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline SeamSpanContext get_std__optional_SeamSpanContext_(const std::optional<SeamSpanContext>& optional) noexcept {
+    return optional.value();
+  }
+  
+  // pragma MARK: std::vector<SeamLog>
+  /**
+   * Specialized version of `std::vector<SeamLog>`.
+   */
+  using std__vector_SeamLog_ = std::vector<SeamLog>;
+  inline std::vector<SeamLog> create_std__vector_SeamLog_(size_t size) noexcept {
+    std::vector<SeamLog> vector;
     vector.reserve(size);
     return vector;
   }

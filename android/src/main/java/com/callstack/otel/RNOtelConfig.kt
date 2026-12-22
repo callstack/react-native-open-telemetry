@@ -2,6 +2,7 @@ package com.callstack.otel
 
 import com.callstack.otel.core.CoreConfig
 import com.callstack.otel.core.EVERY_URL
+import com.callstack.otel.core.SignalExport
 import io.opentelemetry.api.common.Attributes
 import kotlin.time.Duration
 
@@ -16,8 +17,26 @@ class RNOtelConfig {
   private var session = Session()
 
   class Export {
+    var headers: Map<String, String> = emptyMap()
+    internal var traces = Signal()
+      private set
+    internal var logs = Signal()
+      private set
+
+    fun traces(block: Signal.() -> Unit) {
+      traces = Signal().apply(block)
+    }
+
+    fun logs(block: Signal.() -> Unit) {
+      logs = Signal().apply(block)
+    }
+  }
+
+  class Signal {
     var url: String = ""
     var headers: Map<String, String> = emptyMap()
+
+    internal fun toCore(shared: Map<String, String>) = if (url.isEmpty()) null else SignalExport(url, shared + headers)
   }
 
   class Session {
@@ -38,8 +57,8 @@ class RNOtelConfig {
     serviceName = serviceName,
     serviceVersion = serviceVersion,
     resourceAttributes = Attributes.builder().apply { resourceAttributes.forEach { (k, v) -> put(k, v) } }.build(),
-    exportUrl = export.url,
-    exportHeaders = export.headers,
+    traces = export.traces.toCore(export.headers),
+    logs = export.logs.toCore(export.headers),
     backgroundInactivityTimeout = session.backgroundInactivityTimeout,
     maxLifetime = session.maxLifetime,
     sampleRatio = session.sampleRatio,

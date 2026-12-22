@@ -39,7 +39,7 @@ nesting**, to a collector — on iOS, Android and web.
 - React-specific APIs (hooks, providers, `trace()` helpers, `'use trace'`).
 - Sessions, sampling config, disk buffering, runtime header updates, enable/consent switch.
 - Cross-platform data-shaping processors (`attributes`, `filter`, `redaction`).
-- Logs. Metrics are designed in §4.6 (proposed, built after v0). Old architecture (New Architecture only).
+- Logs, except errors (§4.3). Metrics are designed in §4.6 (proposed, built after v0). Old architecture (New Architecture only).
 
 **Anti-goals** (would make this a failure even if it technically works)
 - A span attached to the **wrong parent** through `await`, promise or timer flows. Losing a
@@ -219,6 +219,8 @@ interface SeamSpan {
 interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   initialize(config?: SeamConfig): { alreadyInitialized: boolean; testMode: boolean; error?: string }; // idempotent
   handOff(spans: SeamSpan[]): void;              // sync, one span per ended span in v0
+  handOffLogs(logs: SeamLog[]): void;            // sync, one record per call
+  flushSync(timeoutMs: number): void;            // blocks; only before a fatal error closes the app
   flush(timeoutMs: number): Promise<void>;
 }
 ```
@@ -230,6 +232,10 @@ OTel data model.
   when native isn't initialized and no config was given. It replaces the earlier
   `getResource()`: JS never needs native's resource, because JS spans are exported with it.
 - `handOff(spans)` — sync void (4.1).
+- **Errors are log records, not span events** (semconv: exceptions in logs are stable, on spans deprecated). JS uses the
+  stock `sdk-logs`; `handOffLogs` passes each record to the native logger and OTLP log exporter. Trace and session
+  sampling don't apply to them. A fatal error is flushed with `flushSync` before the previous handler runs, because
+  the process dies right after it.
 - `flush()` — Promise; flushes JS processors, then native export, with a timeout. Must never
   block the main thread; must resolve safely after a JS runtime reload.
 - **Background flush:** native flushes when the app goes to background, without blocking:
@@ -401,9 +407,10 @@ startReactNativeSdk({
 ```
 
 The seam config follows the same shape: `SeamConfig` loses `exportUrl`/`exportHeaders` and
-gains `exportHeaders: SeamAttribute[]`, `traces?: SeamSignal`, `metrics?: SeamSignal` with
+gains `traces?: SeamSignal`, `metrics?: SeamSignal` with
 `SeamSignal { url: string; headers: SeamAttribute[] }` (Nitro needs named interfaces, 4.3).
-Header merging happens in each native core (native-first init never passes through JS).
+Headers are merged where the config is written: the JS config, or the native `RNOtelConfig`. The seam and the cores get
+merged headers per signal.
 
 ```js
 // metro.config.js: installs the context patch before any app module
@@ -1118,7 +1125,7 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
 - Opt-in "swap" Babel plugin for apps that can't downlevel async.
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
-- Expo config plugin (optional, thin, for native-first init), errors/crashes, logs.
+- Expo config plugin (optional, thin, for native-first init), crashes, logs beyond errors.
 - Metrics: the design is §4.6 (proposed), with verification in §9.6. Follow-ups after it
   ships: a temporality option (one value from native in `SeamInitResult`, 4.6.4); a views
   option; native exemplars; a configurable export interval and cardinality limit; a more

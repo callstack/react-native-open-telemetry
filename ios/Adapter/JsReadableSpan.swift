@@ -72,6 +72,18 @@ private func spanContext(_ c: SeamSpanContext) -> SpanContext {
                      traceFlags: TraceFlags(fromByte: UInt8(truncatingIfNeeded: int(c.traceFlags))), traceState: traceState(c.traceState))
 }
 
+private func scopeInfo(_ scope: SeamScope) -> InstrumentationScopeInfo {
+  InstrumentationScopeInfo(name: scope.name, version: scope.version, schemaUrl: scope.schemaUrl,
+                           attributes: attributes(of: scope.attributes))
+}
+
+func readableLogRecord(_ log: SeamLog, resource: Resource) -> ReadableLogRecord {
+  ReadableLogRecord(resource: resource, instrumentationScopeInfo: scopeInfo(log.scope), timestamp: date(log.time),
+                    observedTimestamp: date(log.observedTime), spanContext: log.context.map(spanContext),
+                    severity: Severity(rawValue: int(log.severity)), attributes: attributes(of: log.attributes),
+                    eventName: log.eventName)
+}
+
 private final class FixedClock: Clock {
   let now: Date
   init(now: Date) { self.now = now }
@@ -95,11 +107,7 @@ final class JsReadableSpan: ReadableSpan, @unchecked Sendable {
   var description: String { "JsReadableSpan{\(span.name)}" }
   var name: String { get { span.name } set {} }
   var status: Status { get { statusOf(span.status) } set {} }
-  var instrumentationScopeInfo: InstrumentationScopeInfo {
-    let scope = span.scope
-    return InstrumentationScopeInfo(name: scope.name, version: scope.version, schemaUrl: scope.schemaUrl,
-                                    attributes: attributes(of: scope.attributes))
-  }
+  var instrumentationScopeInfo: InstrumentationScopeInfo { scopeInfo(span.scope) }
 
   func getAttributes() -> [String: AttributeValue] { attributes(of: span.attributes) }
 

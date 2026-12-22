@@ -29,10 +29,10 @@ data class SeamConfig(
   val resourceAttributes: Array<SeamAttribute>,
   @DoNotStrip
   @Keep
-  val exportUrl: String,
+  val traces: SeamSignal?,
   @DoNotStrip
   @Keep
-  val exportHeaders: Array<SeamAttribute>,
+  val logs: SeamSignal?,
   @DoNotStrip
   @Keep
   val backgroundInactivityTimeout: Double?,
@@ -60,8 +60,8 @@ data class SeamConfig(
     return Objects.deepEquals(this.serviceName, other.serviceName)
       && Objects.deepEquals(this.serviceVersion, other.serviceVersion)
       && Objects.deepEquals(this.resourceAttributes, other.resourceAttributes)
-      && Objects.deepEquals(this.exportUrl, other.exportUrl)
-      && Objects.deepEquals(this.exportHeaders, other.exportHeaders)
+      && Objects.deepEquals(this.traces, other.traces)
+      && Objects.deepEquals(this.logs, other.logs)
       && Objects.deepEquals(this.backgroundInactivityTimeout, other.backgroundInactivityTimeout)
       && Objects.deepEquals(this.maxLifetime, other.maxLifetime)
       && Objects.deepEquals(this.sampleRatio, other.sampleRatio)
@@ -75,8 +75,8 @@ data class SeamConfig(
       serviceName,
       serviceVersion,
       resourceAttributes,
-      exportUrl,
-      exportHeaders,
+      traces,
+      logs,
       backgroundInactivityTimeout,
       maxLifetime,
       sampleRatio,
@@ -94,8 +94,8 @@ data class SeamConfig(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, exportUrl: String, exportHeaders: Array<SeamAttribute>, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: Array<String>?, propagateTraceHeaderCorsUrls: Array<String>?): SeamConfig {
-      return SeamConfig(serviceName, serviceVersion, resourceAttributes, exportUrl, exportHeaders, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls)
+    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, traces: SeamSignal?, logs: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: Array<String>?, propagateTraceHeaderCorsUrls: Array<String>?): SeamConfig {
+      return SeamConfig(serviceName, serviceVersion, resourceAttributes, traces, logs, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls)
     }
   }
 }

@@ -11,7 +11,7 @@ import {startReactNativeSdk} from '../start';
 jest.mock('../../native/otel', () => ({getOtel: jest.fn()}));
 jest.mock('react-native', () => ({AppState: {addEventListener: jest.fn()}}));
 
-const CONFIG = {serviceName: 'shop', exportConfig: {url: 'https://collector.example.com:4318/v1/traces'}};
+const CONFIG = {serviceName: 'shop', exportConfig: {traces: {url: 'https://collector.example.com:4318/v1/traces'}}};
 
 function fakeOtel({
   initialized = false,
@@ -22,7 +22,7 @@ function fakeOtel({
   ignoreUrls = [],
   propagateTraceHeaderCorsUrls = ['*'],
 }: Partial<SeamInitResult> & {initialized?: boolean; globals?: Record<string, SeamAttribute['value']>} = {}) {
-  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls};
+  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs: false};
   const calls: (SeamConfig | undefined)[] = [];
   const spans: SeamSpan[] = [];
   const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
@@ -80,7 +80,11 @@ test('initializes native when it is not', () => {
     serviceName: 'shop',
     serviceVersion: '1.2.3',
     resourceAttributes: {'deployment.environment.name': 'prod', n: 3, dropped: [1, 'x'] as any},
-    exportConfig: {url: 'https://collector.example.com:4318/v1/traces', headers: {'x-api-key': 'k'}},
+    exportConfig: {
+      headers: {'x-api-key': 'k', 'x-dataset': 'shared'},
+      traces: {url: 'https://collector.example.com:4318/v1/traces'},
+      logs: {url: 'https://collector.example.com:4318/v1/logs', headers: {'x-dataset': 'errors'}},
+    },
   });
   expect(calls).toEqual([
     {
@@ -90,8 +94,14 @@ test('initializes native when it is not', () => {
         {key: 'deployment.environment.name', value: 'prod'},
         {key: 'n', value: 3},
       ],
-      exportUrl: 'https://collector.example.com:4318/v1/traces',
-      exportHeaders: [{key: 'x-api-key', value: 'k'}],
+      traces: {
+        url: 'https://collector.example.com:4318/v1/traces',
+        headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'shared'}],
+      },
+      logs: {
+        url: 'https://collector.example.com:4318/v1/logs',
+        headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'errors'}],
+      },
     },
   ]);
   expect(warn).not.toHaveBeenCalled();
@@ -123,7 +133,7 @@ test('a partial config names the missing fields, not native\'s "no config"', () 
   expect(isNoop(startReactNativeSdk({serviceName: 'shop'}))).toBe(true);
   expect(calls).toEqual([undefined]);
   expect(err).toHaveBeenCalledTimes(1);
-  expect(String(err.mock.calls[0])).toMatch(/serviceName and exportConfig\.url are required/);
+  expect(String(err.mock.calls[0])).toMatch(/serviceName and exportConfig\.traces\.url or exportConfig\.logs\.url are required/);
 });
 
 test('a failed native-first init (sticky) was reported by native: no second report', () => {

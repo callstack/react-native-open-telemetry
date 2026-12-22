@@ -18,6 +18,8 @@ namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
 namespace margelo::nitro::callstack::otel { struct SeamConfig; }
 // Forward declaration of `SeamAttribute` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
+// Forward declaration of `SeamSignal` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamSignal; }
 // Forward declaration of `SeamSpan` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSpan; }
 // Forward declaration of `SeamSpanContext` to properly resolve imports.
@@ -30,6 +32,8 @@ namespace margelo::nitro::callstack::otel { struct SeamLink; }
 namespace margelo::nitro::callstack::otel { struct SeamStatus; }
 // Forward declaration of `SeamScope` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamScope; }
+// Forward declaration of `SeamLog` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamLog; }
 // Forward declaration of `SeamSession` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSession; }
 
@@ -40,12 +44,14 @@ namespace margelo::nitro::callstack::otel { struct SeamSession; }
 #include "SeamConfig.hpp"
 #include "SeamAttribute.hpp"
 #include <variant>
+#include "SeamSignal.hpp"
 #include "SeamSpan.hpp"
 #include "SeamSpanContext.hpp"
 #include "SeamEvent.hpp"
 #include "SeamLink.hpp"
 #include "SeamStatus.hpp"
 #include "SeamScope.hpp"
+#include "SeamLog.hpp"
 #include <NitroModules/Promise.hpp>
 #include "SeamSession.hpp"
 
@@ -113,6 +119,12 @@ namespace margelo::nitro::callstack::otel {
         std::rethrow_exception(__result.error());
       }
     }
+    inline void handOffLogs(const std::vector<SeamLog>& logs) override {
+      auto __result = _swiftPart.handOffLogs(logs);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
     inline std::shared_ptr<Promise<void>> flush(double timeoutMs) override {
       auto __result = _swiftPart.flush(std::forward<decltype(timeoutMs)>(timeoutMs));
       if (__result.hasError()) [[unlikely]] {
@@ -120,6 +132,12 @@ namespace margelo::nitro::callstack::otel {
       }
       auto __value = std::move(__result.value());
       return __value;
+    }
+    inline void flushSync(double timeoutMs) override {
+      auto __result = _swiftPart.flushSync(std::forward<decltype(timeoutMs)>(timeoutMs));
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
     }
     inline std::vector<SeamAttribute> setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) override {
       auto __result = _swiftPart.setGlobalAttributes(set, remove);

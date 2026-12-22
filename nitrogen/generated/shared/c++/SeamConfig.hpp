@@ -30,11 +30,14 @@
 
 // Forward declaration of `SeamAttribute` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
+// Forward declaration of `SeamSignal` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamSignal; }
 
 #include <string>
 #include <optional>
 #include "SeamAttribute.hpp"
 #include <vector>
+#include "SeamSignal.hpp"
 
 namespace margelo::nitro::callstack::otel {
 
@@ -46,8 +49,8 @@ namespace margelo::nitro::callstack::otel {
     std::string serviceName     SWIFT_PRIVATE;
     std::optional<std::string> serviceVersion     SWIFT_PRIVATE;
     std::vector<SeamAttribute> resourceAttributes     SWIFT_PRIVATE;
-    std::string exportUrl     SWIFT_PRIVATE;
-    std::vector<SeamAttribute> exportHeaders     SWIFT_PRIVATE;
+    std::optional<SeamSignal> traces     SWIFT_PRIVATE;
+    std::optional<SeamSignal> logs     SWIFT_PRIVATE;
     std::optional<double> backgroundInactivityTimeout     SWIFT_PRIVATE;
     std::optional<double> maxLifetime     SWIFT_PRIVATE;
     std::optional<double> sampleRatio     SWIFT_PRIVATE;
@@ -57,7 +60,7 @@ namespace margelo::nitro::callstack::otel {
 
   public:
     SeamConfig() = default;
-    explicit SeamConfig(std::string serviceName, std::optional<std::string> serviceVersion, std::vector<SeamAttribute> resourceAttributes, std::string exportUrl, std::vector<SeamAttribute> exportHeaders, std::optional<double> backgroundInactivityTimeout, std::optional<double> maxLifetime, std::optional<double> sampleRatio, std::optional<double> traceRatio, std::optional<std::vector<std::string>> ignoreUrls, std::optional<std::vector<std::string>> propagateTraceHeaderCorsUrls): serviceName(serviceName), serviceVersion(serviceVersion), resourceAttributes(resourceAttributes), exportUrl(exportUrl), exportHeaders(exportHeaders), backgroundInactivityTimeout(backgroundInactivityTimeout), maxLifetime(maxLifetime), sampleRatio(sampleRatio), traceRatio(traceRatio), ignoreUrls(ignoreUrls), propagateTraceHeaderCorsUrls(propagateTraceHeaderCorsUrls) {}
+    explicit SeamConfig(std::string serviceName, std::optional<std::string> serviceVersion, std::vector<SeamAttribute> resourceAttributes, std::optional<SeamSignal> traces, std::optional<SeamSignal> logs, std::optional<double> backgroundInactivityTimeout, std::optional<double> maxLifetime, std::optional<double> sampleRatio, std::optional<double> traceRatio, std::optional<std::vector<std::string>> ignoreUrls, std::optional<std::vector<std::string>> propagateTraceHeaderCorsUrls): serviceName(serviceName), serviceVersion(serviceVersion), resourceAttributes(resourceAttributes), traces(traces), logs(logs), backgroundInactivityTimeout(backgroundInactivityTimeout), maxLifetime(maxLifetime), sampleRatio(sampleRatio), traceRatio(traceRatio), ignoreUrls(ignoreUrls), propagateTraceHeaderCorsUrls(propagateTraceHeaderCorsUrls) {}
 
   public:
     friend bool operator==(const SeamConfig& lhs, const SeamConfig& rhs) = default;
@@ -76,8 +79,8 @@ namespace margelo::nitro {
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "serviceName"))),
         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "serviceVersion"))),
         JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "resourceAttributes"))),
-        JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "exportUrl"))),
-        JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "exportHeaders"))),
+        JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "traces"))),
+        JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "logs"))),
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "backgroundInactivityTimeout"))),
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime"))),
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sampleRatio"))),
@@ -91,8 +94,8 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "serviceName"), JSIConverter<std::string>::toJSI(runtime, arg.serviceName));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "serviceVersion"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.serviceVersion));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "resourceAttributes"), JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::toJSI(runtime, arg.resourceAttributes));
-      obj.setProperty(runtime, PropNameIDCache::get(runtime, "exportUrl"), JSIConverter<std::string>::toJSI(runtime, arg.exportUrl));
-      obj.setProperty(runtime, PropNameIDCache::get(runtime, "exportHeaders"), JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::toJSI(runtime, arg.exportHeaders));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "traces"), JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::toJSI(runtime, arg.traces));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "logs"), JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::toJSI(runtime, arg.logs));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "backgroundInactivityTimeout"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.backgroundInactivityTimeout));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.maxLifetime));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "sampleRatio"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.sampleRatio));
@@ -112,8 +115,8 @@ namespace margelo::nitro {
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "serviceName")))) return false;
       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "serviceVersion")))) return false;
       if (!JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "resourceAttributes")))) return false;
-      if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "exportUrl")))) return false;
-      if (!JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "exportHeaders")))) return false;
+      if (!JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "traces")))) return false;
+      if (!JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "logs")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "backgroundInactivityTimeout")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sampleRatio")))) return false;

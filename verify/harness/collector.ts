@@ -3,7 +3,7 @@ import http from 'http';
 import path from 'path';
 import zlib from 'zlib';
 import {normalize} from './normalize';
-import {decodeRequest, toOtlpJson, type OtlpJson} from './otlpJson';
+import {decodeRequest, toOtlpJson, type OtlpJson, type Signal} from './otlpJson';
 
 export type Collector = {
   url: string;
@@ -43,15 +43,14 @@ export async function startCollector(
         if (req.headers['content-encoding'] === 'gzip') body = zlib.gunzipSync(body);
         const route = `${req.method} ${req.url?.split('?')[0]}`;
         if (req.method === 'OPTIONS') return send(204);
-        if (route === 'POST /v1/traces') {
+        const signal = /^POST \/v1\/(traces|logs)$/.exec(route)?.[1] as Signal | undefined;
+        if (signal) {
           if (refusal.count > 0) {
             refusal.count--;
             return send(refusal.status, {});
           }
           const isJson = (req.headers['content-type'] ?? '').includes('json');
-          const json = isJson
-            ? toOtlpJson(JSON.parse(body.toString()))
-            : toOtlpJson(decodeRequest(body));
+          const json = toOtlpJson(isJson ? JSON.parse(body.toString()) : decodeRequest(body, signal), signal);
           if (cur) {
             const raw = path.join(dir, 'raw', cur.name);
             fs.mkdirSync(raw, {recursive: true});

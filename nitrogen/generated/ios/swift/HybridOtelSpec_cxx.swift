@@ -148,6 +148,17 @@ open class HybridOtelSpec_cxx {
   }
   
   @inline(__always)
+  public final func handOffLogs(logs: bridge.std__vector_SeamLog_) -> bridge.Result_void_ {
+    do {
+      try self.__implementation.handOffLogs(logs: logs.map({ __item in __item }))
+      return bridge.create_Result_void_()
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_void_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
   public final func flush(timeoutMs: Double) -> bridge.Result_std__shared_ptr_Promise_void___ {
     do {
       let __result = try self.__implementation.flush(timeoutMs: timeoutMs)
@@ -163,6 +174,17 @@ open class HybridOtelSpec_cxx {
     } catch (let __error) {
       let __exceptionPtr = __error.toCpp()
       return bridge.create_Result_std__shared_ptr_Promise_void___(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func flushSync(timeoutMs: Double) -> bridge.Result_void_ {
+    do {
+      try self.__implementation.flushSync(timeoutMs: timeoutMs)
+      return bridge.create_Result_void_()
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_void_(__exceptionPtr)
     }
   }
   

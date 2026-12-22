@@ -1,7 +1,7 @@
 import {diag, type Attributes, type AttributeValue} from '@opentelemetry/api';
-import type {Span, SpanProcessor} from '@opentelemetry/sdk-trace';
 import {attrs} from '../handoff/toSeamSpan';
 import type {Otel, SeamAttribute} from '../native/Otel.nitro';
+import {stampProcessor} from './stampProcessor';
 
 export type GlobalAttributes = Record<string, AttributeValue | null | undefined>;
 
@@ -47,11 +47,4 @@ export function attachGlobalAttributes(otel: Otel): void {
   apply(current, remove);
 }
 
-export const globalAttributesProcessor: SpanProcessor = {
-  onStart: (span: Span) => {
-    span.setAttributes(current);
-  },
-  onEnd: () => {},
-  forceFlush: () => Promise.resolve(),
-  shutdown: () => Promise.resolve(),
-};
+export const globalAttributesProcessor = stampProcessor(() => current);

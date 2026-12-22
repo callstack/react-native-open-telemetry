@@ -50,7 +50,7 @@ object RNOtel {
 
           override fun onStop(owner: LifecycleOwner) {
             OtelCore.instance?.sessions?.onBackground()
-            OtelCore.instance?.tracerProvider?.forceFlush()
+            OtelCore.instance?.forceFlush()
           }
         })
       }

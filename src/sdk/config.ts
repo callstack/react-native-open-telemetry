@@ -1,11 +1,27 @@
 import type {Attributes, TracerProvider} from '@opentelemetry/api';
 import type {SpanProcessor} from '@opentelemetry/sdk-trace';
 
+export interface SignalExport {
+  url: string;
+  headers?: Record<string, string>;
+}
+
+export interface ExportConfig {
+  headers?: Record<string, string>;
+  traces?: SignalExport;
+  logs?: SignalExport;
+}
+
+export function signals({headers, traces, logs}: ExportConfig = {}): {traces?: SignalExport; logs?: SignalExport} {
+  const on = (signal?: SignalExport) => (signal?.url ? {url: signal.url, headers: {...headers, ...signal.headers}} : undefined);
+  return {traces: on(traces), logs: on(logs)};
+}
+
 export interface SdkConfig {
   serviceName?: string;
   serviceVersion?: string;
   resourceAttributes?: Attributes;
-  exportConfig?: {url: string; headers?: Record<string, string>};
+  exportConfig?: ExportConfig;
   session?: {backgroundInactivityTimeout?: number; maxLifetime?: number; sampleRatio?: number};
   traceRatio?: number;
   ignoreUrls?: string[];

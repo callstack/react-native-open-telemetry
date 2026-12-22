@@ -5,12 +5,14 @@ import kotlin.time.Duration
 
 val EVERY_URL = listOf("*")
 
+data class SignalExport(val url: String, val headers: Map<String, String> = emptyMap())
+
 data class CoreConfig(
   val serviceName: String,
   val serviceVersion: String? = null,
   val resourceAttributes: Attributes = Attributes.empty(),
-  val exportUrl: String,
-  val exportHeaders: Map<String, String> = emptyMap(),
+  val traces: SignalExport? = null,
+  val logs: SignalExport? = null,
   val backgroundInactivityTimeout: Duration? = null,
   val maxLifetime: Duration? = null,
   val sampleRatio: Double = 1.0,
@@ -26,6 +28,7 @@ data class InitResult(
   val traceRatio: Double = 1.0,
   val ignoreUrls: List<String> = emptyList(),
   val propagateTraceHeaderCorsUrls: List<String> = EVERY_URL,
+  val logs: Boolean = false,
 )
 
 fun validateTraceRatio(ratio: Double): String? =
