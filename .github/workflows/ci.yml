@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   E2E_TELEMETRY_DISABLED: '1'
@@ -71,6 +71,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/v0' }}
       - name: Enable the Gradle build cache (setup-gradle persists it)
         run: printf '\norg.gradle.caching=true\n' >> example/android/gradle.properties
       - name: Cache native build outputs
@@ -88,17 +90,17 @@ jobs:
         working-directory: example/android
         env:
           OTEL_TEST_MODE: '1'
-        run: |
-          ./gradlew :app:assembleRelease -PotelTestMode=true -PreactNativeArchitectures=x86_64 ||
-            ./gradlew :app:assembleRelease -PotelTestMode=true -PreactNativeArchitectures=x86_64
-      - name: Cache AVD snapshot
+        run: ./gradlew :app:assembleRelease -PotelTestMode=true -PreactNativeArchitectures=x86_64
+      - name: Cache AVD snapshot, emulator and system image
         uses: actions/cache@v4
         id: avd-cache
         with:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-35-x86_64-google_apis
+            /usr/local/lib/android/sdk/emulator
+            /usr/local/lib/android/sdk/system-images
+          key: avd-35-x86_64-google_apis-with-sdk
       - name: Create AVD snapshot
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -135,14 +137,14 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
 
-  e2e-ios-bare:
-    runs-on: xcode-27
-    timeout-minutes: 60
+  build-ios-bare:
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '27.0'
+          xcode-version: '26.6'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.2.19
@@ -150,18 +152,16 @@ jobs:
       - run: bun install --frozen-lockfile
         working-directory: example
       - run: bun run prepare
-      - name: Cache Swift packages
-        uses: actions/cache@v4
-        with:
-          path: example/ios/build/SourcePackages
-          key: ios-spm-${{ hashFiles('example/ios/OpenTelemetryExample.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-      - name: Cache native build outputs
-        uses: actions/cache@v4
+      - name: Restore Pods, Swift packages and compilation cache
+        uses: actions/cache/restore@v4
+        id: native-cache
         with:
           path: |
             example/ios/Pods
-            example/ios/build/Build
-          key: ios-native-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example/ios/Podfile', 'example/ios/Podfile.lock', 'example/ios/OpenTelemetryExample/**', 'example/ios/OpenTelemetryExample.xcodeproj/**', 'example/modules/**', 'bun.lock', 'example/bun.lock') }}
+            example/ios/build/SourcePackages
+            example/ios/build/CompilationCache.noindex
+          key: ios-bare-xcode-26.6-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example/ios/Podfile', 'example/ios/Podfile.lock', 'example/ios/OpenTelemetryExample/**', 'example/ios/OpenTelemetryExample.xcodeproj/**', 'example/modules/**', 'bun.lock', 'example/bun.lock') }}
+          restore-keys: ios-bare-xcode-26.6-
       - name: pod install (test mode)
         working-directory: example/ios
         env:
@@ -174,41 +174,22 @@ jobs:
         run: >
           xcodebuild -workspace OpenTelemetryExample.xcworkspace -scheme OpenTelemetryExample
           -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build ARCHS=arm64 build
-      - name: Pre-boot the simulator (a cold boot on the runner outlasts agent-device's boot timeout)
-        run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-      - name: e2e (ios-bare)
-        timeout-minutes: 30
-        env:
-          E2E_TARGET: ios-bare
-          AGENT_DEVICE_DAEMON_STARTUP_TIMEOUT_MS: '600000'
-        run: bun verify --e2e e2e
-      - name: Diagnose the simulator log
-        if: failure()
-        timeout-minutes: 4
-        run: |
-          echo "--- RNOtel lines"; xcrun simctl spawn booted log show --last 10m --info --style compact --predicate 'eventMessage CONTAINS "RNOtel"' | tail -20
-          echo "--- app process lines"; xcrun simctl spawn booted log show --last 10m --info --style compact --predicate 'process == "OpenTelemetryExample"' | tail -20
-          date; echo "$TZ"
-      - uses: actions/upload-artifact@v4
-        if: failure()
+          -derivedDataPath build ARCHS=arm64 COMPILATION_CACHE_ENABLE_CACHING=YES build
+      - name: Save Pods, Swift packages and compilation cache
+        if: github.ref == 'refs/heads/v0' && steps.native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
         with:
-          name: agent-device-state-e2e-ios-bare
-          path: ~/.agent-device/
-          if-no-files-found: ignore
-          include-hidden-files: true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: verify-artifacts-e2e-ios-bare
           path: |
-            verify/artifacts/
-            verify/e2e/.e2e/
-          if-no-files-found: ignore
-          include-hidden-files: true
+            example/ios/Pods
+            example/ios/build/SourcePackages
+            example/ios/build/CompilationCache.noindex
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
+      - run: tar -C example/ios/build/Build/Products/Release-iphonesimulator -cf ios-bare.tar OpenTelemetryExample.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-ios-bare
+          path: ios-bare.tar
+          retention-days: 1
 
   e2e-android-expo:
     runs-on: ubuntu-latest
@@ -237,6 +218,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/v0' }}
       - name: Enable the Gradle build cache (setup-gradle persists it)
         run: printf '\norg.gradle.caching=true\n' >> example-expo/android/gradle.properties
       - name: Cache native build outputs
@@ -254,17 +237,17 @@ jobs:
         working-directory: example-expo/android
         env:
           OTEL_TEST_MODE: '1'
-        run: |
-          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 ||
-            ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64
-      - name: Cache AVD snapshot
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64
+      - name: Cache AVD snapshot, emulator and system image
         uses: actions/cache@v4
         id: avd-cache
         with:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-35-x86_64-google_apis
+            /usr/local/lib/android/sdk/emulator
+            /usr/local/lib/android/sdk/system-images
+          key: avd-35-x86_64-google_apis-with-sdk
       - name: Create AVD snapshot
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -301,14 +284,14 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
 
-  e2e-ios-expo:
-    runs-on: xcode-27
-    timeout-minutes: 60
+  build-ios-expo:
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '27.0'
+          xcode-version: '26.6'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.2.19
@@ -319,14 +302,16 @@ jobs:
       - name: expo prebuild
         working-directory: example-expo
         run: bunx expo prebuild --clean --no-install --platform ios
-      - name: Cache native build outputs
-        uses: actions/cache@v4
+      - name: Restore Pods, Swift packages and compilation cache
+        uses: actions/cache/restore@v4
+        id: native-cache
         with:
           path: |
             example-expo/ios/Pods
-            example-expo/ios/build/Build
             example-expo/ios/build/SourcePackages
-          key: ios-expo-native-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example-expo/app.json', 'example-expo/plugins/**', 'example/modules/**', 'bun.lock', 'example-expo/bun.lock') }}
+            example-expo/ios/build/CompilationCache.noindex
+          key: ios-expo-xcode-26.6-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example-expo/app.json', 'example-expo/plugins/**', 'example/modules/**', 'bun.lock', 'example-expo/bun.lock') }}
+          restore-keys: ios-expo-xcode-26.6-
       - name: pod install (test mode)
         working-directory: example-expo/ios
         env:
@@ -339,30 +324,74 @@ jobs:
         run: >
           xcodebuild -workspace OpenTelemetryExpo.xcworkspace -scheme OpenTelemetryExpo
           -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build ARCHS=arm64 build
-      - name: Pre-boot the simulator (a cold boot on the runner outlasts agent-device's boot timeout)
+          -derivedDataPath build ARCHS=arm64 COMPILATION_CACHE_ENABLE_CACHING=YES build
+      - name: Save Pods, Swift packages and compilation cache
+        if: github.ref == 'refs/heads/v0' && steps.native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            example-expo/ios/Pods
+            example-expo/ios/build/SourcePackages
+            example-expo/ios/build/CompilationCache.noindex
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
+      - run: tar -C example-expo/ios/build/Build/Products/Release-iphonesimulator -cf ios-expo.tar OpenTelemetryExpo.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-ios-expo
+          path: ios-expo.tar
+          retention-days: 1
+
+  e2e-ios:
+    needs: [build-ios-bare, build-ios-expo]
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [ios-bare, ios-expo]
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.3'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.19
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-${{ matrix.target }}
+      - run: tar -xf ${{ matrix.target }}.tar
+      - name: Boot the simulator without its push daemon (apsd floods the log and holds a CPU core)
+        timeout-minutes: 10
         run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-      - name: e2e (ios-expo)
-        timeout-minutes: 30
+          xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-2
+          xcrun simctl bootstatus e2e -b
+          xcrun simctl spawn e2e launchctl bootout user/foreground/com.apple.apsd
+      - name: Wait until the simulator launches apps quickly (its first minutes saturate the runner)
+        timeout-minutes: 10
+        run: |
+          for launch in 1 2 3; do
+            until perl -e 'alarm 3; exec @ARGV' xcrun simctl launch --terminate-running-process e2e com.apple.Preferences; do sleep 5; done
+          done
+      - name: e2e (${{ matrix.target }})
+        timeout-minutes: 15
         env:
-          E2E_TARGET: ios-expo
+          E2E_TARGET: ${{ matrix.target }}
+          E2E_IOS_APP: ${{ github.workspace }}/OpenTelemetryExample.app
+          E2E_IOS_EXPO_APP: ${{ github.workspace }}/OpenTelemetryExpo.app
           AGENT_DEVICE_DAEMON_STARTUP_TIMEOUT_MS: '600000'
         run: bun verify --e2e e2e
+      - name: Diagnose the simulator log
+        if: failure()
+        timeout-minutes: 4
+        run: xcrun simctl spawn booted log show --last 10m --info --style compact --predicate 'eventMessage CONTAINS "RNOtel" OR process BEGINSWITH "OpenTelemetryEx"' | tail -40
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: agent-device-state-e2e-ios-expo
-          path: ~/.agent-device/
-          if-no-files-found: ignore
-          include-hidden-files: true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: verify-artifacts-e2e-ios-expo
+          name: verify-artifacts-e2e-${{ matrix.target }}
           path: |
+            ~/.agent-device/
             verify/artifacts/
             verify/e2e/.e2e/
           if-no-files-found: ignore

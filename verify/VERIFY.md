@@ -87,6 +87,16 @@ an argument) can be off by that skew on iOS.
 
 The fake collector listens on port 4318; the app reaches it at `10.0.2.2` (Android emulator) or `localhost` (iOS simulator).
 
+## CI
+
+- **iOS builds on `macos-26` (Xcode 26.6) and runs on `macos-15` (iOS 26.2).** Xcode 26.3, the newest on `macos-15`,
+  cannot compile the apps, and a booted simulator overloads the 3-core `macos-26` and `xcode-27` runners
+  ([actions/runner-images#15553](https://github.com/actions/runner-images/issues/15553)).
+- **Infrastructure or test failure:** `FAILED e2e: infrastructure failure…` or a red simulator step is the runner or
+  device. `FAILED e2e: … exited 1` is a failed test: with an expected/actual span diff above it the SDK is wrong, with
+  only an `xcrun` or action timeout the device was too slow.
+- **Caches** are written on `v0` only and read by every pull request.
+
 ## Network
 
 `src/sdk/network.ts` uses `@opentelemetry/browser-instrumentation`, which reads `document` and `location` without a
@@ -103,8 +113,7 @@ would install the unpatched one. Drop the patch and the bundling, and make it a 
 
 `example-expo/`: **Expo SDK 58** (`expo` 58.0.26), **React Native 0.88.1**, React 19.3.0, `react-native-nitro-modules`
 0.37.2, all pinned exactly. SDK 58 is the newest Expo SDK (npm `latest`, 2026-11-24) and bundles the same RN as the bare
-app. Built locally with Xcode 27.1; the CI jobs `e2e-android-expo` / `e2e-ios-expo` (`xcode-27`, Xcode 27.0) are
-unproven until their first CI run.
+app. Built locally with Xcode 27.1.
 
 - **Init: JS fallback.** No native init. `index.js` calls `startReactNativeSdk({serviceName: 'verify', exportConfig:
   {url, headers: {'x-api-key': 'test'}}})` (no `serviceVersion`) before registering the bare example's
