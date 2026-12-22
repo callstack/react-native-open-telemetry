@@ -27,6 +27,9 @@ export const platformOf = (targetName: string) => targetName.split('-')[0] as 'a
 
 export const MOBILE = ['android', 'ios'];
 
+const WARM_UP_MS = 120_000;
+const RESPONSIVE_WITHIN_MS = 10_000;
+
 const collector = [
   async ({}, use: (c: Collector) => Promise<void>) => {
     const c = await startCollector({port: COLLECTOR_PORT, artifactsDir: path.join(verifyDir, 'artifacts')});
@@ -47,11 +50,17 @@ export const webTest = webBase.extend<{target: string}, {collector: Collector}>(
 export const test = mobileBase.extend<{target: string}, {collector: Collector; installed: void}>({
   collector,
   installed: [
-    async ({device}, use) => {
+    async ({device, screen}, use) => {
       const {app} = await device.installApp();
       if (device.unstable_raw.session.includes('android'))
         execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `rm -f ${ANDROID_EXPORT_URL_FILE}`]);
-      await device.openApp(app);
+      const respondsQuickly = async () => {
+        const start = Date.now();
+        await device.openApp(app, {relaunch: true});
+        await screen.getByTestId('flush').tap();
+        return Date.now() - start < RESPONSIVE_WITHIN_MS;
+      };
+      await until(() => respondsQuickly().catch(() => false), WARM_UP_MS);
       await device.closeApp();
       await use();
     },
@@ -110,10 +119,14 @@ export async function tapFlush(screen: Screen, n: number, timeout = 10_000) {
   await expect(screen.getByTestId(`flush-done-${n}`)).toBeVisible({timeout});
 }
 
-export async function until(ok: () => boolean, timeoutMs: number): Promise<boolean> {
+export async function until(ok: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
   const end = Date.now() + timeoutMs;
-  while (!ok() && Date.now() < end) await new Promise(r => setTimeout(r, 250));
-  return ok();
+  let done = await ok();
+  while (!done && Date.now() < end) {
+    await new Promise(r => setTimeout(r, 250));
+    done = await ok();
+  }
+  return done;
 }
 
 const iosStreams = new Map<string, {lines: string[]}>();

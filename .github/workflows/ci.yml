@@ -176,7 +176,7 @@ jobs:
           -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build ARCHS=arm64 COMPILATION_CACHE_ENABLE_CACHING=YES build
       - name: Save Pods, Swift packages and compilation cache
-        if: steps.native-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/v0' && steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
@@ -189,10 +189,12 @@ jobs:
         with:
           path: ~/.agent-device/apple-runner/derived
           key: agent-device-runner-xcode-26.6-${{ hashFiles('bun.lock') }}
-      - name: Boot the simulator
+          restore-keys: agent-device-runner-xcode-26.6-
+      - name: Boot the simulator without its push daemon (apsd floods the log and holds a CPU core)
         run: |
-          udid=$(xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5)
-          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5
+          xcrun simctl bootstatus e2e -b
+          xcrun simctl spawn e2e launchctl bootout user/foreground/com.apple.apsd
       - name: e2e (ios-bare)
         timeout-minutes: 30
         env:
@@ -358,7 +360,7 @@ jobs:
           -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build ARCHS=arm64 COMPILATION_CACHE_ENABLE_CACHING=YES build
       - name: Save Pods, Swift packages and compilation cache
-        if: steps.native-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/v0' && steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
@@ -371,10 +373,12 @@ jobs:
         with:
           path: ~/.agent-device/apple-runner/derived
           key: agent-device-runner-xcode-26.6-${{ hashFiles('bun.lock') }}
-      - name: Boot the simulator
+          restore-keys: agent-device-runner-xcode-26.6-
+      - name: Boot the simulator without its push daemon (apsd floods the log and holds a CPU core)
         run: |
-          udid=$(xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5)
-          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5
+          xcrun simctl bootstatus e2e -b
+          xcrun simctl spawn e2e launchctl bootout user/foreground/com.apple.apsd
       - name: e2e (ios-expo)
         timeout-minutes: 30
         env:
