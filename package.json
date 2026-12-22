@@ -39,6 +39,10 @@
       "types": "./lib/typescript/src/setup.d.ts",
       "default": "./lib/module/setup.js"
     },
+    "./navigation": {
+      "types": "./lib/typescript/src/navigation/trackNavigation.d.ts",
+      "default": "./lib/module/navigation/trackNavigation.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

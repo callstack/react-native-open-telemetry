@@ -14,6 +14,7 @@ Best in class observability brought to React Native.
 * **Sessions**: `session.id` and `session.previous_id` on every JS and native span
 * `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. [Choose](#network) which URLs are traced and which receive `traceparent`
 * **Sampling** by session and by trace, with the same decision in JS and native
+* **Navigation** (optional): a span per navigation and `app.screen.name` on every later span, for React Navigation and Expo Router
 * **Web**, **Android** and **iOS** support
 
 ## Platform support
@@ -202,6 +203,46 @@ startReactNativeSdk({ ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: ['
 
 An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URL is never traced. For now the lists apply to requests made from JS.
 
+### Navigation (optional)
+
+`trackNavigation` records a root `navigation` span each time the focused screen changes, from the navigation action to the new screen being rendered and focused (transition animations are not included). It also sets `app.screen.name` as a global attribute, so every later JS and native span carries the current screen. The previous screen is in `com.callstack.navigation.previous_screen`.
+
+It works on the navigation ref you pass in. Apps that don't import `react-native-open-telemetry/navigation` bundle none of it, and it never imports a navigation library.
+
+**React Navigation**
+
+```jsx
+import { useEffect } from 'react';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
+import { trackNavigation } from 'react-native-open-telemetry/navigation';
+
+function App() {
+  const ref = useNavigationContainerRef();
+  useEffect(() => trackNavigation(ref), [ref]);
+  return <NavigationContainer ref={ref}>{/* navigators */}</NavigationContainer>;
+}
+```
+
+**Expo Router** (`app/_layout.tsx`)
+
+```jsx
+import { useEffect } from 'react';
+import { Stack, unstable_enablePerformanceIntegration, useNavigationContainerRef } from 'expo-router';
+import { trackNavigation } from 'react-native-open-telemetry/navigation';
+
+unstable_enablePerformanceIntegration();
+
+export default function Layout() {
+  const ref = useNavigationContainerRef();
+  useEffect(() => trackNavigation(ref), [ref]);
+  return <Stack />;
+}
+```
+
+From SDK 58, Expo Router reports when a navigation started only through this experimental integration. Without it, navigation spans have no duration.
+
+The screen name is the path of route names, never param values: `Details`, `Main/Details`, `users/[id]`.
+
 ### 3. Connect JS and Native spans (optional)
 
 Pass a W3C `traceparent` across your own native module. Parent the native span with `RNOtel.contextFrom(traceparent)`, or return `RNOtel.traceparentOf(span)` to JS to continue from native.
@@ -229,6 +270,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 
 * Work batched through a shared queue (React's scheduler, debounce/throttle helpers) can get the wrong parent. Bind it yourself with `context.with(...)`.
 * `setInterval` ticks start a new trace.
+* **React Navigation**: when a screen is opened from inside an effect (such as a redirect in `useEffect`), spans started in the new screen's first effects still carry the previous `app.screen.name`. Opening it from a press or after an `await` is not affected.
 * **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 
 ## Contributing

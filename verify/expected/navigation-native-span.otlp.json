@@ -1,0 +1,172 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "name": "details.mounted",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000100000",
+              "endTimeUnixNano": "1767225600000200000",
+              "attributes": [
+                {
+                  "key": "app.screen.name",
+                  "value": {
+                    "stringValue": "Details"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0a000000000000000000000000000003",
+              "spanId": "0a00000000000003",
+              "name": "js.parent",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225600000300000",
+              "attributes": [
+                {
+                  "key": "app.screen.name",
+                  "value": {
+                    "stringValue": "Details"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/navigation"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000002",
+              "spanId": "0a00000000000002",
+              "name": "navigation",
+              "kind": 1,
+              "startTimeUnixNano": "1797898656999091309",
+              "endTimeUnixNano": "1797898657002000000",
+              "attributes": [
+                {
+                  "key": "app.screen.name",
+                  "value": {
+                    "stringValue": "Details"
+                  }
+                },
+                {
+                  "key": "com.callstack.navigation.previous_screen",
+                  "value": {
+                    "stringValue": "Scenarios"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0a000000000000000000000000000004",
+              "spanId": "0a00000000000004",
+              "name": "navigation",
+              "kind": 1,
+              "startTimeUnixNano": "1797898657533726074",
+              "endTimeUnixNano": "1797898657535000000",
+              "attributes": [
+                {
+                  "key": "app.screen.name",
+                  "value": {
+                    "stringValue": "Scenarios"
+                  }
+                },
+                {
+                  "key": "com.callstack.navigation.previous_screen",
+                  "value": {
+                    "stringValue": "Details"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "test-native"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000003",
+              "spanId": "0b00000000000001",
+              "parentSpanId": "0a00000000000003",
+              "name": "native.work",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000100000",
+              "endTimeUnixNano": "1767225600000200000",
+              "attributes": [
+                {
+                  "key": "app.screen.name",
+                  "value": {
+                    "stringValue": "Details"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

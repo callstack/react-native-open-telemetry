@@ -19,6 +19,9 @@ import globalAttributes from './global-attributes';
 import handoffBasic from './handoff-basic';
 import intervalNewRoot from './interval-new-root';
 import nativeInitFailure from './native-init-failure';
+import navigationExpoRouter from './navigation-expo-router';
+import navigationNativeSpan from './navigation-native-span';
+import navigationStack from './navigation-stack';
 import nestAfterAwait from './nest-after-await';
 import nestPromiseAllRace from './nest-promise-all-race';
 import nestRaf from './nest-raf';
@@ -40,4 +43,4 @@ import sessionMaxLifetimeWeb from './session-max-lifetime-web';
 import sessionMaxLifetime from './session-max-lifetime';
 import sessionRotation from './session-rotation';
 
-export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, networkExportNotTraced, networkFetchJs, networkIgnoredUrl, networkNoDoubleSpan, networkPropagationTarget, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, samplingOff, samplingParentCross, samplingRatio, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];
+export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, navigationExpoRouter, navigationNativeSpan, navigationStack, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, networkExportNotTraced, networkFetchJs, networkIgnoredUrl, networkNoDoubleSpan, networkPropagationTarget, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, samplingOff, samplingParentCross, samplingRatio, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];

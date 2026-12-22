@@ -3,7 +3,7 @@ import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View} from 
 import {NitroModules} from 'react-native-nitro-modules';
 import {setGlobalAttributes, startReactNativeSdk} from 'react-native-open-telemetry';
 import {getOtel} from '../../src/native/otel';
-import {at} from '../../verify/harness/scenario';
+import {at, type ScenarioNavigation} from '../../verify/harness/scenario';
 import {allScenarios} from '../../verify/scenarios';
 import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
 
@@ -35,7 +35,7 @@ const backgrounded = (onWait: (waiting: boolean) => void) => () =>
     });
   });
 
-async function runScenario(name: string, onWait: (waiting: boolean) => void) {
+async function runScenario(name: string, onWait: (waiting: boolean) => void, navigation: ScenarioNavigation) {
   const s = allScenarios().find(x => x.name === name)!;
   const sdk = startReactNativeSdk();
   await s.run({
@@ -48,11 +48,12 @@ async function runScenario(name: string, onWait: (waiting: boolean) => void) {
     forceFlush: sdk.forceFlush,
     setGlobalAttributes,
     backgrounded: backgrounded(onWait),
+    navigation,
   });
   if (!NO_FLUSH.has(name)) await sdk.forceFlush();
 }
 
-export function ScenariosScreen() {
+export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) {
   const [status, setStatus] = useState('');
   const [testMode, setTestMode] = useState<string>('');
 
@@ -65,11 +66,11 @@ export function ScenariosScreen() {
   const [waiting, setWaiting] = useState(false);
   useEffect(() => {
     if (!running) return;
-    runScenario(running, setWaiting).then(
+    runScenario(running, setWaiting, navigation).then(
       () => setStatus('done'),
       e => setStatus(`error ${String(e)}`),
     ).finally(() => setRunning(null));
-  }, [running]);
+  }, [running, navigation]);
 
   const [globalSet, setGlobalSet] = useState(false);
   const setGlobal = () => {

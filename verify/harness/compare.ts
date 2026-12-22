@@ -72,6 +72,13 @@ function iosView(e: any, a: any): [any, any] {
   return [e, a];
 }
 
+const LIVE_CLOCK_SCOPE = 'react-native-open-telemetry/navigation';
+
+function liveClockView(e: any, a: any): any {
+  const lasted = BigInt(a.endTimeUnixNano) > BigInt(a.startTimeUnixNano);
+  return lasted ? {...a, startTimeUnixNano: e.startTimeUnixNano, endTimeUnixNano: e.endTimeUnixNano} : a;
+}
+
 export function diffOtlp(expected: OtlpJson, actual: OtlpJson, platform?: Platform): Diff[] {
   const e = spansOf(expected);
   const a = spansOf(actual);
@@ -84,6 +91,7 @@ export function diffOtlp(expected: OtlpJson, actual: OtlpJson, platform?: Platfo
       continue;
     }
     if (platform === 'ios') [x, y] = iosView(x, y);
+    if (x.scope?.name === LIVE_CLOCK_SCOPE) y = liveClockView(x, y);
     for (const d of diffValues(x, y)) out.push({spanId: id, spanName, ...d});
   }
   return out;

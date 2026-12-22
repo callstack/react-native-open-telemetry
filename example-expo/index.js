@@ -1,7 +1,5 @@
-import {registerRootComponent} from 'expo';
 import {Platform} from 'react-native';
 import {startReactNativeSdk} from 'react-native-open-telemetry';
-import {ScenariosScreen} from '../example/src/ScenariosScreen';
 
 const webOption = name => (Platform.OS === 'web' ? new URLSearchParams(location.search).get(name) : null);
 
@@ -17,4 +15,4 @@ startReactNativeSdk({
   propagateTraceHeaderCorsUrls: ['*:4318/echo'],
 });
 
-registerRootComponent(ScenariosScreen);
+require('expo-router/entry');

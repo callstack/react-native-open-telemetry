@@ -4,6 +4,12 @@ export interface TestNative {
   doWork(traceparent: string, start: HrTime, end: HrTime): string;
 }
 
+export type ScenarioNavigation = {
+  track(): void;
+  open(): Promise<void>;
+  back(): Promise<void>;
+};
+
 export type ScenarioCtx = {
   tracer: Tracer;
   getTracer(name: string, version?: string, options?: TracerOptions): Tracer;
@@ -14,6 +20,7 @@ export type ScenarioCtx = {
   forceFlush?: () => Promise<void>;
   setGlobalAttributes?: (update: Record<string, AttributeValue | null>) => void;
   backgrounded?: () => Promise<void>;
+  navigation?: ScenarioNavigation;
 };
 export type Runner = 'jest' | 'e2e';
 export type Target = 'android' | 'ios' | 'web' | `${'android' | 'ios'}-${'bare' | 'expo'}`;
