@@ -81,7 +81,7 @@ test('a container that becomes ready later reports its first screen once it has 
   expect(navigations()).toEqual([]);
 });
 
-test('React Navigation: one root span from the action to the committed screen, even inside an active span', () => {
+test('React Navigation: one span from the action to the committed screen, under the active span', () => {
   const ref = fakeRef(route('Home'));
   trackNavigation(ref);
   const tap = trace.getTracer('t').startSpan('tap');
@@ -90,7 +90,7 @@ test('React Navigation: one root span from the action to the committed screen, e
     clock = 40;
     ref.commit();
   });
-  expect(navigations()).toEqual([navigation('Home', 'Details', 40)]);
+  expect(navigations()).toEqual([{...navigation('Home', 'Details', 40), parent: tap.spanContext().spanId}]);
 });
 
 test('React Navigation: the new screen name is set before the screen renders', async () => {

@@ -205,7 +205,9 @@ An entry must match the whole URL, and `*` stands for any characters, `/` includ
 
 ### Navigation (optional)
 
-`trackNavigation` records a root `navigation` span each time the focused screen changes, from the navigation action to the new screen being rendered and focused (transition animations are not included). It also sets `app.screen.name` as a global attribute, so every later JS and native span carries the current screen. The previous screen is in `com.callstack.navigation.previous_screen`.
+`trackNavigation` records a `navigation` span each time the focused screen changes, from the navigation action to the new screen being rendered and focused (transition animations are not included). It also sets `app.screen.name` as a global attribute, so every later JS and native span carries the current screen. The previous screen is in `com.callstack.navigation.previous_screen`.
+
+Like any OpenTelemetry span, it is a child of the active span: with React Navigation, open a screen from inside a press span and both are in one trace. With no active span, it starts its own trace. Expo Router (SDK 58) always starts a new trace, see [Known limitations](#known-limitations).
 
 It works on the navigation ref you pass in. Apps that don't import `react-native-open-telemetry/navigation` bundle none of it, and it never imports a navigation library.
 
@@ -270,6 +272,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 
 * Work batched through a shared queue (React's scheduler, debounce/throttle helpers) can get the wrong parent. Bind it yourself with `context.with(...)`.
 * `setInterval` ticks start a new trace.
+* **Expo Router** (SDK 58) queues navigations in React state and runs them later, so the active span is lost: the `navigation` span and the new screen's first spans start new traces, even when a press span opened the screen.
 * **React Navigation**: when a screen is opened from inside an effect (such as a redirect in `useEffect`), spans started in the new screen's first effects still carry the previous `app.screen.name`. Opening it from a press or after an `await` is not affected.
 * **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 

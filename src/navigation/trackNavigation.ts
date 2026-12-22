@@ -1,4 +1,4 @@
-import {ROOT_CONTEXT, trace} from '@opentelemetry/api';
+import {trace} from '@opentelemetry/api';
 import {setGlobalAttributes} from '../sdk/globalAttributes';
 
 const SCREEN_NAME = 'app.screen.name';
@@ -64,7 +64,7 @@ export function trackNavigation(ref: NavigationRef): () => void {
     setGlobalAttributes({[SCREEN_NAME]: screen.name});
     if (!previous) return;
     const attributes = {[PREVIOUS_SCREEN]: previous.name};
-    tracer.startSpan('navigation', {startTime, attributes}, ROOT_CONTEXT).end(performance.now());
+    tracer.startSpan('navigation', {startTime, attributes}).end(performance.now());
   };
 
   const unsubscribe = [ref.addListener('__unsafe_action__', onAction), ref.addListener('state', onState)];
