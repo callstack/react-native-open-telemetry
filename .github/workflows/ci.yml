@@ -87,10 +87,8 @@ jobs:
             example/node_modules/react-native-nitro-modules/android/.cxx
           key: android-native-${{ hashFiles('android/**', 'nitrogen/**', 'patches/**', 'example/android/**', 'example/modules/**', 'bun.lock', 'example/bun.lock') }}
       - name: Build release APK (test mode)
-        working-directory: example/android
-        env:
-          OTEL_TEST_MODE: '1'
-        run: ./gradlew :app:assembleRelease -PotelTestMode=true -PreactNativeArchitectures=x86_64
+        working-directory: example
+        run: bun run build:e2e:android -PreactNativeArchitectures=x86_64
       - name: Cache AVD snapshot, emulator and system image
         uses: actions/cache@v4
         id: avd-cache
@@ -162,19 +160,9 @@ jobs:
             example/ios/build/CompilationCache.noindex
           key: ios-bare-xcode-27.1-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example/ios/Podfile', 'example/ios/Podfile.lock', 'example/ios/OpenTelemetryExample/**', 'example/ios/OpenTelemetryExample.xcodeproj/**', 'example/modules/**', 'bun.lock', 'example/bun.lock') }}
           restore-keys: ios-bare-xcode-27.1-
-      - name: pod install (test mode)
-        working-directory: example/ios
-        env:
-          OTEL_TEST_MODE: '1'
-        run: pod install
       - name: Build release app (test mode)
-        working-directory: example/ios
-        env:
-          OTEL_TEST_MODE: '1'
-        run: >
-          xcodebuild -workspace OpenTelemetryExample.xcworkspace -scheme OpenTelemetryExample
-          -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build ARCHS=arm64 COMPILATION_CACHE_ENABLE_CACHING=YES build
+        working-directory: example
+        run: bun run build:e2e:ios
       - name: Save Pods, Swift packages and compilation cache
         if: github.ref == 'refs/heads/v0' && steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -207,11 +195,9 @@ jobs:
       - run: bun install --frozen-lockfile
         working-directory: example-expo
       - run: bun run prepare
-      - name: expo prebuild (test mode)
+      - name: expo prebuild
         working-directory: example-expo
-        env:
-          OTEL_TEST_MODE: '1'
-        run: bunx expo prebuild --clean --no-install --platform android
+        run: bun run prebuild --platform android
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -234,10 +220,8 @@ jobs:
             example-expo/node_modules/react-native-nitro-modules/android/.cxx
           key: android-expo-native-${{ hashFiles('android/**', 'nitrogen/**', 'patches/**', 'example-expo/app.json', 'example-expo/plugins/**', 'example/modules/**', 'bun.lock', 'example-expo/bun.lock') }}
       - name: Build release APK (test mode)
-        working-directory: example-expo/android
-        env:
-          OTEL_TEST_MODE: '1'
-        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64
+        working-directory: example-expo
+        run: bun run build:e2e:android -PreactNativeArchitectures=x86_64
       - name: Cache AVD snapshot, emulator and system image
         uses: actions/cache@v4
         id: avd-cache
@@ -301,7 +285,7 @@ jobs:
       - run: bun run prepare
       - name: expo prebuild
         working-directory: example-expo
-        run: bunx expo prebuild --clean --no-install --platform ios
+        run: bun run prebuild --platform ios
       - name: Restore Pods, Swift packages and compilation cache
         uses: actions/cache/restore@v4
         id: native-cache
@@ -312,19 +296,9 @@ jobs:
             example-expo/ios/build/CompilationCache.noindex
           key: ios-expo-xcode-27.1-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example-expo/app.json', 'example-expo/plugins/**', 'example/modules/**', 'bun.lock', 'example-expo/bun.lock') }}
           restore-keys: ios-expo-xcode-27.1-
-      - name: pod install (test mode)
-        working-directory: example-expo/ios
-        env:
-          OTEL_TEST_MODE: '1'
-        run: pod install
       - name: Build release app (test mode)
-        working-directory: example-expo/ios
-        env:
-          OTEL_TEST_MODE: '1'
-        run: >
-          xcodebuild -workspace OpenTelemetryExpo.xcworkspace -scheme OpenTelemetryExpo
-          -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
-          -derivedDataPath build ARCHS=arm64 COMPILATION_CACHE_ENABLE_CACHING=YES build
+        working-directory: example-expo
+        run: bun run build:e2e:ios
       - name: Save Pods, Swift packages and compilation cache
         if: github.ref == 'refs/heads/v0' && steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

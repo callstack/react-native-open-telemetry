@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "android": "react-native run-android",
+    "build:e2e:android": "cd android && OTEL_TEST_MODE=1 ./gradlew :app:assembleRelease -PotelTestMode=true -PreactNativeArchitectures=arm64-v8a",
+    "build:e2e:ios": "cd ios && export OTEL_TEST_MODE=1 && pod install && xcodebuild -quiet -workspace OpenTelemetryExample.xcworkspace -scheme OpenTelemetryExample -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 COMPILATION_CACHE_ENABLE_CACHING=YES build",
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "start": "react-native start",

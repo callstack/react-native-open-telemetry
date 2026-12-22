@@ -88,6 +88,7 @@ android/generated
 # React Native Nitro Modules
 .superpowers/
 verify/artifacts/
+verify/scenarios/index.ts
 verify/e2e/.e2e/
 
 ios/RNOtel/PackageVersion.swift

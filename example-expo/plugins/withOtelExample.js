@@ -1,4 +1,4 @@
-const {withAndroidManifest, withAppBuildGradle, withGradleProperties} = require('expo/config-plugins');
+const {withAndroidManifest, withAppBuildGradle} = require('expo/config-plugins');
 
 const BUNDLE_INPUTS = `
 tasks.matching { it.name.startsWith("createBundle") }.configureEach {
@@ -12,14 +12,8 @@ module.exports = config => {
     if (!c.modResults.contents.includes('withOtelExample: rebundle')) c.modResults.contents += BUNDLE_INPUTS;
     return c;
   });
-  config = withAndroidManifest(config, c => {
+  return withAndroidManifest(config, c => {
     c.modResults.manifest.application[0].$['android:usesCleartextTraffic'] = 'true';
     return c;
   });
-  if (process.env.OTEL_TEST_MODE === '1')
-    config = withGradleProperties(config, c => {
-      c.modResults.push({type: 'property', key: 'otelTestMode', value: 'true'});
-      return c;
-    });
-  return config;
 };
