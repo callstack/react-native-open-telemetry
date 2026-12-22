@@ -21,23 +21,41 @@
     "registry": "https://registry.npmjs.org/",
     "access": "public"
   },
-  "source": "./src/index.tsx",
+  "source": "./src/index.ts",
   "main": "./lib/module/index.js",
   "module": "./lib/module/index.js",
   "exports": {
     ".": {
+      "browser": {
+        "types": "./lib/typescript/src/index.web.d.ts",
+        "default": "./lib/module/index.web.js"
+      },
       "types": "./lib/typescript/src/index.d.ts",
       "default": "./lib/module/index.js"
+    },
+    "./metro": "./metro/index.js",
+    "./app.plugin.js": "./app.plugin.js",
+    "./setup": {
+      "types": "./lib/typescript/src/setup.d.ts",
+      "default": "./lib/module/setup.js"
+    },
+    "./navigation": {
+      "types": "./lib/typescript/src/navigation/trackNavigation.d.ts",
+      "default": "./lib/module/navigation/trackNavigation.js"
     },
     "./package.json": "./package.json"
   },
   "files": [
-    "src",
     "lib",
+    "src",
+    "nitrogen",
     "android",
     "ios",
-    "cpp",
-    "*.podspec",
+    "ReactNativeOpenTelemetry.podspec",
+    "ReactNativeOpenTelemetryCore.podspec",
+    "nitro.json",
+    "metro",
+    "app.plugin.js",
     "react-native.config.js",
     "!ios/build",
     "!android/build",
@@ -51,45 +69,59 @@
     "!**/.*"
   ],
   "scripts": {
+    "codegen": "nitrogen",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
-    "prepare": "bunx bob build",
-    "codegen": "react-native codegen",
+    "static": "bun verify/run.ts static",
+    "verify": "bun verify/run.ts",
+    "e2e:web": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && E2E_TARGET=web bun verify --e2e e2e",
+    "e2e:android-bare": "bun install --frozen-lockfile && bun install --cwd example --frozen-lockfile && bun run --cwd example build:e2e:android && E2E_TARGET=android-bare bun verify --e2e e2e",
+    "e2e:android-expo": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example-expo prebuild --platform android && bun run --cwd example-expo build:e2e:android && E2E_TARGET=android-expo bun verify --e2e e2e",
+    "e2e:ios-bare": "bun install --frozen-lockfile && bun install --cwd example --frozen-lockfile && bun run --cwd example build:e2e:ios && E2E_TARGET=ios-bare bun verify --e2e e2e",
+    "e2e:ios-expo": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example-expo prebuild --platform ios && bun run --cwd example-expo build:e2e:ios && E2E_TARGET=ios-expo bun verify --e2e e2e",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "bundle:browser-instrumentation": "bun build lib/module/sdk/network.js lib/module/sdk/errors.web.js --outdir lib/module/sdk --external @opentelemetry/api --external @opentelemetry/core --external @opentelemetry/semantic-conventions && cp node_modules/@opentelemetry/browser-instrumentation/LICENSE lib/module/sdk/browser-instrumentation.LICENSE",
+    "prepare": "bun verify/scenarioIndex.ts && bunx bob build && bun run bundle:browser-instrumentation && (git config core.hooksPath .githooks || true)",
     "version": "bunx changeset version",
     "publish": "bunx changeset publish"
   },
   "dependencies": {
-    "@opentelemetry/api": "^1.9.0",
-    "@opentelemetry/core": "^2.0.0",
-    "@opentelemetry/exporter-metrics-otlp-http": "^0.200.0",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.200.0",
-    "@opentelemetry/instrumentation": "^0.200.0",
-    "@opentelemetry/instrumentation-fetch": "^0.200.0",
-    "@opentelemetry/resources": "^2.0.0",
-    "@opentelemetry/sdk-metrics": "^2.0.0",
-    "@opentelemetry/sdk-trace-base": "^2.0.0",
-    "@opentelemetry/sdk-trace-web": "^2.0.0",
-    "@opentelemetry/semantic-conventions": "^1.30.0"
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/core": "3.1.1",
+    "@opentelemetry/exporter-logs-otlp-proto": "0.301.2",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.301.2",
+    "@opentelemetry/resources": "3.1.1",
+    "@opentelemetry/sdk-logs": "3.1.1",
+    "@opentelemetry/sdk-trace": "3.1.1",
+    "@opentelemetry/semantic-conventions": "1.45.0"
   },
   "devDependencies": {
     "@changesets/cli": "^2.28.1",
-    "@react-native-community/cli": "15.0.1",
-    "@types/react": "^19.1.0",
-    "oxlint": "^0.16.5",
-    "react": "19.0.0",
-    "react-native": "0.78.1",
+    "@e2e-dev/mobile": "0.12.8",
+    "@e2e-dev/web": "0.16.1",
+    "@opentelemetry/browser-instrumentation": "0.15.0",
+    "@react-native/babel-preset": "^0.88.1",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "babel-jest": "^30.5.2",
+    "e2e": "0.24.0",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "30.5.2",
+    "nitrogen": "0.37.2",
+    "oxlint": "^1.95.0",
+    "protobufjs": "^8.8.1",
     "react-native-builder-bob": "^0.40.6",
+    "react-native-nitro-modules": "~0.37.0",
     "typescript": "^5.8.3"
   },
   "peerDependencies": {
-    "react": "*",
-    "react-native": "*"
+    "react-native": ">=0.88",
+    "react-native-nitro-modules": "~0.37.0"
   },
   "react-native-builder-bob": {
     "source": "src",
     "output": "lib",
     "targets": [
-      "codegen",
       "typescript",
       [
         "module",
@@ -99,22 +131,8 @@
       ]
     ]
   },
-  "codegenConfig": {
-    "name": "RNOpenTelemetrySpec",
-    "type": "modules",
-    "jsSrcsDir": "src",
-    "outputDir": {
-      "ios": "ios/generated",
-      "android": "android/generated"
-    },
-    "android": {
-      "javaPackageName": "com.opentelemetry"
-    },
-    "includesGeneratedCode": true
-  },
-  "create-react-native-library": {
-    "type": "turbo-module",
-    "languages": "kotlin-objc",
-    "version": "0.48.5"
+  "patchedDependencies": {
+    "nitrogen@0.37.2": "patches/nitrogen@0.37.2.patch",
+    "@opentelemetry/browser-instrumentation@0.15.0": "patches/@opentelemetry%2Fbrowser-instrumentation@0.15.0.patch"
   }
 }

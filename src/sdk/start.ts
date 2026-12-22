@@ -1,0 +1,103 @@
+import {emptyResource} from '@opentelemetry/resources';
+import {AppState} from 'react-native';
+import {LoggerProvider} from '@opentelemetry/sdk-logs';
+import {TracerProvider} from '@opentelemetry/sdk-trace';
+import '../setup';
+import {NativeHandOffProcessor} from '../handoff/NativeHandOffProcessor';
+import {attrs} from '../handoff/toSeamSpan';
+import {sequentialIds} from '../internal/testMode';
+import type {Otel, SeamConfig, SeamSignal} from '../native/Otel.nitro';
+import {getOtel} from '../native/otel';
+import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
+import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
+import {reportErrors} from './errors';
+import {noopHandle} from './noop';
+import {sessionProcessor, sessionSampler, type Session} from './session';
+import {register, startOnce, TAG} from './shared';
+
+const toSeamSignal = ({url, headers}: SignalExport): SeamSignal => ({url, headers: attrs(headers)});
+
+function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
+  const {traces, logs} = signals(c.exportConfig);
+  if (!c.serviceName || !(traces || logs)) return undefined;
+  return {
+    serviceName: c.serviceName,
+    ...(c.serviceVersion ? {serviceVersion: c.serviceVersion} : {}),
+    resourceAttributes: attrs(c.resourceAttributes),
+    ...(traces ? {traces: toSeamSignal(traces)} : {}),
+    ...(logs ? {logs: toSeamSignal(logs)} : {}),
+    ...c.session,
+    ...(c.traceRatio !== undefined ? {traceRatio: c.traceRatio} : {}),
+    ...(c.ignoreUrls ? {ignoreUrls: c.ignoreUrls} : {}),
+    ...(c.propagateTraceHeaderCorsUrls ? {propagateTraceHeaderCorsUrls: c.propagateTraceHeaderCorsUrls} : {}),
+  };
+}
+
+const FATAL_FLUSH_TIMEOUT_MS = 2000;
+
+function nativeSession(native: Otel): () => Session {
+  let s = native.getSession();
+  AppState.addEventListener('change', state => {
+    if (state === 'active') s = native.getSession();
+  });
+  return () => {
+    if (Date.now() >= s.startTime + s.maxLifetime) s = native.getSession();
+    return s;
+  };
+}
+
+function start(config: SdkConfig | undefined): SdkHandle {
+  let native;
+  try {
+    native = getOtel();
+  } catch (e) {
+    console.error(`${TAG} the native Otel module failed to load; telemetry is off.`, e);
+    return noopHandle();
+  }
+  if (!native) {
+    console.error(`${TAG} native module not found (Expo Go or a build without it); telemetry is off.`);
+    return noopHandle();
+  }
+  const seam = config && toSeamConfig(config);
+  const result = native.initialize(seam);
+  if (result.error) {
+    if (result.alreadyInitialized) return noopHandle();
+    if (config && !seam) {
+      console.error(`${TAG} serviceName and exportConfig.traces.url or exportConfig.logs.url are required to initialize native; telemetry is off.`);
+    } else {
+      console.error(`${TAG} native init failed; telemetry is off: ${result.error}`);
+    }
+    return noopHandle();
+  }
+  const ignored = (['exportConfig', 'session', 'traceRatio', 'ignoreUrls', 'propagateTraceHeaderCorsUrls'] as const)
+    .filter(key => config?.[key] !== undefined);
+  if (result.alreadyInitialized && ignored.length > 0) {
+    console.warn(`${TAG} native was initialized first; ignored from JS: ${ignored.join(', ')}.`);
+  }
+
+  attachGlobalAttributes(native);
+  const session = nativeSession(native);
+  const stampSession = sessionProcessor(session);
+  const handOff = new NativeHandOffProcessor(native);
+  const provider = new TracerProvider({
+    resource: emptyResource(),
+    sampler: sessionSampler(session, result.traceRatio),
+    ...(result.testMode ? {idGenerator: sequentialIds('0a')} : {}),
+    spanProcessors: [
+      globalAttributesProcessor,
+      stampSession,
+      ...(config?.spanProcessors ?? []),
+      handOff,
+    ],
+  });
+  if (result.logs) {
+    const loggerProvider = new LoggerProvider({
+      resource: emptyResource(),
+      processors: [globalAttributesProcessor, stampSession, handOff],
+    });
+    reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
+  }
+  return register(provider, result);
+}
+
+export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);

@@ -1,5 +1,8 @@
 # react-native-open-telemetry
 
+> [!IMPORTANT]
+> `main` is the unreleased v1, and this page describes it. npm serves 0.2.0, which has a different API: see the [0.2.0 docs](https://github.com/callstack/react-native-open-telemetry/tree/v0.2.0#readme).
+
 Best in class observability brought to React Native.
 
 * **OpenTelemetry** is a collection of APIs, SDKs, and tools developed by [OpenTelemetry](https://github.com/open-telemetry) to instrument, generate, collect, and export telemetry data. See [What is OpenTelemetry](https://opentelemetry.io/docs/what-is-opentelemetry/) for more information.
@@ -9,95 +12,304 @@ Best in class observability brought to React Native.
 
 * **Telemetry without lock-in**. Send to **any OTLP compliant backend** including [vendors](https://opentelemetry.io/ecosystem/vendors/)
 * [**Tracing** API](https://opentelemetry.io/docs/specs/otel/trace/api/)
-* [**Metrics** API](https://opentelemetry.io/docs/specs/otel/metrics/api/)
-* **Web**, **Android** (experimental) support with **iOS** coming soon
-* Automatic **fetch instrumentation**
-* Automatic **session tagging**
+* **One trace across JS and Native**, exported together
+* Context carried through `await`, promises and timers
+* **Sessions**: `session.id` and `session.previous_id` on every JS and native span
+* `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. [Choose](#network) which URLs are traced and which receive `traceparent`
+* **Sampling** by session and by trace, with the same decision in JS and native
+* **Navigation** (optional): a span per navigation and `app.screen.name` on every later span, for React Navigation and Expo Router
+* **Web**, **Android** and **iOS** support
 
 ## Platform support
 
 | Platform | Support |
 | --- | --- |
 | **web** | ☑️ Stable |
-| **android** | ☑️ Stable JS with experimental Native 🏗️ |
-| **ios** | ☑️ Stable JS with planned Native 👀 |
+| **android** | ☑️ Stable JS and Native |
+| **ios** | ☑️ Stable JS and Native |
+
+Requires React Native **0.88+** (New Architecture, Hermes), Xcode **27+** and Android minSdk **26**.
 
 ## Installation
 
 ```sh
-npm install react-native-open-telemetry
+npm install react-native-open-telemetry react-native-nitro-modules
+```
+
+**iOS** — add the core pod to your app target in `ios/Podfile`, then run `pod install`:
+
+```ruby
+pod 'ReactNativeOpenTelemetryCore', :path => '../node_modules/react-native-open-telemetry'
+```
+
+**Expo** — use the config plugin instead, it adds that line for you:
+
+```json
+{ "expo": { "plugins": ["react-native-open-telemetry"] } }
+```
+
+**Metro** — wrap the merged config, so context tracking starts before any of your code:
+
+```js
+const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config'); // Expo: expo/metro-config
+const {withOtel} = require('react-native-open-telemetry/metro');
+
+module.exports = withOtel(mergeConfig(getDefaultConfig(__dirname), {}));
+```
+
+On **Expo web**, also lower `async` in `babel.config.js`, otherwise spans lose their parent after `await`:
+
+```js
+module.exports = api => {
+  const web = api.caller(c => c?.platform === 'web');
+  return {
+    presets: ['babel-preset-expo'],
+    plugins: web ? ['@babel/plugin-transform-async-generator-functions', '@babel/plugin-transform-async-to-generator'] : [],
+  };
+};
 ```
 
 ## Usage
 
-### 1. Start the JS SDK
+### 1. Start the native SDK (recommended)
 
-See OpenTelemetry's JS documentation on [Traces](https://opentelemetry.io/docs/languages/js/instrumentation/#acquiring-a-tracer) and [Metrics](https://opentelemetry.io/docs/languages/js/instrumentation/#acquiring-a-meter) for more information on available APIs.
+Start in native code, before React Native, so you can trace from the very start of the app. It never throws: on bad config it logs an error and telemetry stays off.
+
+See OpenTelemetry's [Java](https://opentelemetry.io/docs/languages/java/api/#tracerprovider) and [Swift](https://opentelemetry.io/docs/languages/swift/) documentation for more information on available APIs.
+
+**Android**
+
+```kt
+import com.callstack.otel.RNOtel
+
+class MainApplication : Application(), ReactApplication {
+    override fun onCreate() {
+        super.onCreate()
+
+        // Start the SDK, before loadReactNative(this)
+        RNOtel.start(this) {
+            serviceName = "my-app"
+            serviceVersion = "1.0.0"
+            resourceAttributes = mapOf("deployment.environment.name" to "production")
+            export {
+                headers = mapOf("x-api-key" to KEY)
+                traces { url = "https://my-collector.com:4318/v1/traces" }
+                logs { url = "https://my-collector.com:4318/v1/logs" }
+            }
+        }
+
+        // Use available APIs
+        val span = RNOtel.tracer("native-scope-name").spanBuilder("native-work").startSpan()
+        span.end()
+    }
+}
+```
+
+**iOS**
+
+```swift
+import ReactNativeOpenTelemetryCore
+
+// AppDelegate, application(_:didFinishLaunchingWithOptions:), before React Native starts
+RNOtel.start { c in
+  c.serviceName = "my-app"
+  c.serviceVersion = "1.0.0"
+  c.export = .init(headers: ["x-api-key": KEY],
+                   traces: .init(url: "https://my-collector.com:4318/v1/traces"),
+                   logs: .init(url: "https://my-collector.com:4318/v1/logs"))
+}
+```
+
+### 2. Start the JS SDK
+
+Call it in `index.js`, before the app is registered. When native already started, it attaches to it and `exportConfig` is ignored. Otherwise (web, or an Expo app without native code) it starts everything itself.
+
+See OpenTelemetry's JS documentation on [Traces](https://opentelemetry.io/docs/languages/js/instrumentation/#acquiring-a-tracer) for more information on available APIs.
 
 ```js
-import { openTelemetrySDK } from 'react-native-open-telemetry';
+import { trace } from '@opentelemetry/api';
+import { startReactNativeSdk } from 'react-native-open-telemetry';
 
 // Start the SDK
-const sdk = openTelemetrySDK({
-  debug: true,
-  url: "https://my-collector.com:4317",
-  name: "my-app",
-  version: "1.0.0-alpha",
-  environment: "development",
+startReactNativeSdk({
+  serviceName: 'my-app',
+  serviceVersion: '1.0.0',
+  resourceAttributes: { 'deployment.environment.name': 'production' },
+  exportConfig: {
+    headers: { 'x-api-key': KEY },
+    traces: { url: 'https://my-collector.com:4318/v1/traces' },
+    logs: { url: 'https://my-collector.com:4318/v1/logs' },
+  },
 });
 
 // Use available APIs
-const meter = sdk.metrics.getMeter("my-js-meter", "1.0");
-
-const promoCounter = meter.createCounter("my-promo-counter", {
-  description: "A counter metric for my promo section"
-});
+const tracer = trace.getTracer('my-js-tracer', '1.0');
 
 function App() {
-  function onPress() {
-    promoCounter.add(1);
+  async function onPress() {
+    await tracer.startActiveSpan('promo-press', async span => {
+      await fetchPromo(); // spans started in here keep their parent
+      span.end();
+    });
   }
 
   return <Button title="Press me" onPress={onPress} />
 }
 ```
 
-### 2. Start the native SDK (optional) 🚧
+Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. `traces` and `logs` also take their own `headers`, which win over the shared ones.
 
-> [!IMPORTANT]
-> This section is considered **highly experimental**.
-> There's currently no support for bidirectional JS/Native communication and the `native` feature flag only marks an API that will become available.
+### Errors
 
-**Android**
+With a `logs` url set, uncaught JS errors, uncaught render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
 
-See OpenTelemetry's Android documentation on [Traces](https://opentelemetry.io/docs/languages/java/api/#tracerprovider) and [Metrics](https://opentelemetry.io/docs/languages/java/api/#meterprovider) for more information on available APIs.
+On Android and iOS an uncaught error closes the app, so it is sent first, for up to 2 seconds. Without a connection in that time it is lost. Hermes has a single rejection tracker: a library that calls `HermesInternal.enablePromiseRejectionTracker` later takes unhandled rejections over.
+
+### Sessions
+
+Every span carries `session.id`, and `session.previous_id` once a session has rotated. Native owns the session; JS reads it. A new session starts on cold launch (web: kept in `localStorage` across reloads), after the app was in the background (web: tab hidden) for `backgroundInactivityTimeout` (default 15 min), and when it is older than `maxLifetime` (default 4 h).
 
 ```kt
-import com.opentelemetry.OpenTelemetry
+RNOtel.start(this) { session { backgroundInactivityTimeout = 5.minutes; maxLifetime = 1.hours } }
+```
 
-class MainApplication : Application(), ReactApplication {
-    override fun onCreate() {
-        super.onCreate()
+```swift
+RNOtel.start { c in c.session = .init(backgroundInactivityTimeout: 5 * 60, maxLifetime: 60 * 60) }
+```
 
-        // Start the SDK
-        OpenTelemetry.init(this) {
-            debug = true
-            url = "https://my-collector.com:4317"
-            name = "my-app"
-            version = "1.0.0"
-            environment = "production"
-        }
+```js
+startReactNativeSdk({ session: { backgroundInactivityTimeout: 5 * 60_000, maxLifetime: 60 * 60_000 } }); // ms
+```
 
-        // ..
+`session.id` is an uppercase UUID on every platform. OpenTelemetry's own tools can read the same session: on Android pass `RNOtel.sessionProvider` (opentelemetry-android's `SessionProvider`); on iOS it is registered with opentelemetry-swift's `SessionManagerProvider`, which its `SessionSpanProcessor` and `SessionLogRecordProcessor` use by default.
 
-        // Use available APIs
-        val sdk = OpenTelemetry.get()
-        val meter = sdk.getMeter("native-scope-name")
-        val counter = meter.counterBuilder("native-counter").build()
-        counter.add(14)
-    }
+### Sampling
+
+`session.sampleRatio` keeps or drops whole sessions, and `traceRatio` keeps a share of the traces in the kept sessions. Both go from 0 to 1 and default to 1. Set them where you init the SDK; JS follows native.
+
+```kt
+RNOtel.start(this) { session { sampleRatio = 0.25 }; traceRatio = 0.1 }
+```
+
+```swift
+RNOtel.start { c in c.session = .init(sampleRatio: 0.25); c.traceRatio = 0.1 }
+```
+
+```js
+startReactNativeSdk({ session: { sampleRatio: 0.25 }, traceRatio: 0.1 });
+```
+
+Child spans always follow their parent, across JS and native, so a trace that is open when the session changes is kept or dropped as a whole. On iOS, `traceRatio` always keeps a new native trace that links to a sampled span (opentelemetry-swift's own rule).
+
+### Network
+
+Requests to `ignoreUrls` create no span and carry no `traceparent`. `propagateTraceHeaderCorsUrls` lists the URLs that receive `traceparent`. Without it, every URL does on Android and iOS; list your own servers to keep trace IDs away from third parties. On web the page's own origin always receives it, and nothing else does unless listed. Set both where you init the SDK; JS follows native.
+
+```kt
+RNOtel.start(this) { ignoreUrls = listOf("*/health"); propagateTraceHeaderCorsUrls = listOf("https://api.my-app.com/*") }
+```
+
+```swift
+RNOtel.start { c in c.ignoreUrls = ["*/health"]; c.propagateTraceHeaderCorsUrls = ["https://api.my-app.com/*"] }
+```
+
+```js
+startReactNativeSdk({ ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: ['https://api.my-app.com/*'] });
+```
+
+An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URL is never traced.
+
+**Requests made by native code** are traced too. On iOS this is automatic for `URLSession`: nothing to wrap, and requests of third-party SDKs are included, so set the lists above if you don't want them. The request is a child of the active span:
+
+```swift
+try await RNOtel.tracer("payments").spanBuilder(spanName: "pay").withActiveSpan { _ in
+  try await URLSession.shared.data(for: request)
 }
 ```
+
+For work started from JS, add `.setParent(context)` with the context from `RNOtel.contextFrom(traceparent:)`. `<Image>` loads are not traced, and a background `URLSession` transfer loses its span if the app is terminated before it finishes.
+
+On Android you wrap the client. `RNOtel.callFactory` returns an OkHttp `Call.Factory`, which Retrofit accepts too:
+
+```kt
+val http = RNOtel.callFactory(OkHttpClient())
+http.newCall(request).enqueue(callback)
+```
+
+The request is a child of the span that is current where `newCall` runs. For work started from JS, make its context current with `RNOtel.contextFrom(traceparent).makeCurrent().use { … }`. React Native's and Expo's own clients are left alone: their JS requests are already traced, and their images and WebSockets are not.
+
+### Navigation (optional)
+
+`trackNavigation` records a `navigation` span each time the focused screen changes, from the navigation action to the new screen being rendered and focused (transition animations are not included). It also sets `app.screen.name` as a global attribute, so every later JS and native span carries the current screen. The previous screen is in `com.callstack.navigation.previous_screen`.
+
+Like any OpenTelemetry span, it is a child of the active span: with React Navigation, open a screen from inside a press span and both are in one trace. With no active span, it starts its own trace. Expo Router (SDK 58) always starts a new trace, see [Known limitations](#known-limitations).
+
+It works on the navigation ref you pass in. Apps that don't import `react-native-open-telemetry/navigation` bundle none of it, and it never imports a navigation library.
+
+**React Navigation**
+
+```jsx
+import { useEffect } from 'react';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
+import { trackNavigation } from 'react-native-open-telemetry/navigation';
+
+function App() {
+  const ref = useNavigationContainerRef();
+  useEffect(() => trackNavigation(ref), [ref]);
+  return <NavigationContainer ref={ref}>{/* navigators */}</NavigationContainer>;
+}
+```
+
+**Expo Router** (`app/_layout.tsx`)
+
+```jsx
+import { useEffect } from 'react';
+import { Stack, unstable_enablePerformanceIntegration, useNavigationContainerRef } from 'expo-router';
+import { trackNavigation } from 'react-native-open-telemetry/navigation';
+
+unstable_enablePerformanceIntegration();
+
+export default function Layout() {
+  const ref = useNavigationContainerRef();
+  useEffect(() => trackNavigation(ref), [ref]);
+  return <Stack />;
+}
+```
+
+From SDK 58, Expo Router reports when a navigation started only through this experimental integration. Without it, navigation spans have no duration.
+
+The screen name is the path of route names, never param values: `Details`, `Main/Details`, `users/[id]`.
+
+### 3. Connect JS and Native spans (optional)
+
+Pass a W3C `traceparent` across your own native module. Parent the native span with `RNOtel.contextFrom(traceparent)`, or return `RNOtel.traceparentOf(span)` to JS to continue from native.
+
+```ts
+const { traceId, spanId, traceFlags } = span.spanContext();
+MyNative.doWork(`00-${traceId}-${spanId}-${traceFlags.toString(16).padStart(2, '0')}`);
+```
+
+```kt
+RNOtel.tracer("my.module").spanBuilder("native.work").setParent(RNOtel.contextFrom(traceparent)).startSpan()
+```
+
+## Try it locally
+
+Run the official OpenTelemetry Collector with Jaeger:
+
+```sh
+docker compose -f example/collector/docker-compose.yaml up
+```
+
+Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emulator) and open Jaeger at http://localhost:16686.
+
+## Known limitations
+
+* Work batched through a shared queue (React's scheduler, debounce/throttle helpers) can get the wrong parent. Bind it yourself with `context.with(...)`.
+* `setInterval` ticks start a new trace.
+* **Expo Router** (SDK 58) queues navigations in React state and runs them later, so the active span is lost: the `navigation` span and the new screen's first spans start new traces, even when a press span opened the screen. To see one flow together, search by `session.id`; in a Grafana dashboard, query each trace in one Traces panel and add the Merge transformation. If you sample, use `session.sampleRatio` instead of `traceRatio`, so related traces are kept or dropped together.
+* **React Navigation**: when a screen is opened from inside an effect (such as a redirect in `useEffect`), spans started in the new screen's first effects still carry the previous `app.screen.name`. Opening it from a press or after an `await` is not affected.
+* **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 
 ## Contributing
 

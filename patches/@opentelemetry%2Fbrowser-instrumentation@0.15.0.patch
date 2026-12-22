@@ -1,0 +1,39 @@
+diff --git a/dist/fetch/instrumentation.js b/dist/fetch/instrumentation.js
+index 238b36c49e4a71a87130700118aafc7703f871a8..b0ba9e1fcd3507c745a2276c4e56b20de8e866b5 100644
+--- a/dist/fetch/instrumentation.js
++++ b/dist/fetch/instrumentation.js
+@@ -190,7 +190,7 @@ var FetchInstrumentation = class extends InstrumentationBase {
+ 	_addHeaders(options, url, ctx) {
+ 		const urlsToPropagate = this._config.propagateTraceHeaderCorsUrls;
+ 		const urlOrigin = parseUrl(url).origin;
+-		if (location.origin === urlOrigin || matchesUrl(url, urlsToPropagate)) {
++		if (globalThis.location?.origin === urlOrigin || matchesUrl(url, urlsToPropagate)) {
+ 			if (options instanceof Request) this.propagator.inject(ctx, options.headers, { set: (h, k, v) => h.set(k, typeof v === "string" ? v : String(v)) });
+ 			else {
+ 				const headers = new Headers(options.headers);
+diff --git a/dist/utils/url.js b/dist/utils/url.js
+index 6c3e1a066661c6b8d2e80a1575769af8987acd12..f91b729243bfbf01aede789fde5b8c2e089b1c81 100644
+--- a/dist/utils/url.js
++++ b/dist/utils/url.js
+@@ -66,7 +66,7 @@ function sanitizeScriptUrls(script, sanitizeUrl) {
+ * @param url
+ */
+ function parseUrl(url) {
+-	return new URL(url, document?.baseURI || location?.href);
++	return new URL(url, globalThis.document?.baseURI || globalThis.location?.href);
+ }
+ /**
+ * Tells if the given URL matches any of the string|RegExp provided in the list
+diff --git a/dist/xhr/instrumentation.js b/dist/xhr/instrumentation.js
+index 29f63fad048d4fea84340ce9ce921aca4ad11636..5ebb1b2d414601f904cdd2ea0e6e0e0a5db72787 100644
+--- a/dist/xhr/instrumentation.js
++++ b/dist/xhr/instrumentation.js
+@@ -154,7 +154,7 @@ var XhrInstrumentation = class extends InstrumentationBase {
+ 	*/
+ 	_addHeaders(xhr, url, ctx) {
+ 		const urlsToPropagate = this._config.propagateTraceHeaderCorsUrls;
+-		if (location.origin === url.origin || matchesUrl(url.href, urlsToPropagate)) {
++		if (globalThis.location?.origin === url.origin || matchesUrl(url.href, urlsToPropagate)) {
+ 			const headers = new Headers();
+ 			this.propagator.inject(ctx, headers, { set: (h, k, v) => h.set(k, typeof v === "string" ? v : String(v)) });
+ 			for (const [name, value] of headers) xhr.setRequestHeader(name, value);

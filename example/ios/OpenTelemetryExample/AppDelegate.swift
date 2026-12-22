@@ -1,65 +1,36 @@
-import OpenTelemetry
-import React
-import ReactAppDependencyProvider
-import React_RCTAppDelegate
+import ReactNativeOpenTelemetryCore
 import UIKit
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
-
-    var reactNativeDelegate: ReactNativeDelegate?
-    var reactNativeFactory: RCTReactNativeFactory?
-
-    func application(
-        _ application: UIApplication,
-        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
-    ) -> Bool {
-        let delegate = ReactNativeDelegate()
-        let factory = RCTReactNativeFactory(delegate: delegate)
-        delegate.dependencyProvider = RCTAppDependencyProvider()
-
-        reactNativeDelegate = delegate
-        reactNativeFactory = factory
-
-        window = UIWindow(frame: UIScreen.main.bounds)
-
-        factory.startReactNative(
-            withModuleName: "OpenTelemetryExample",
-            in: window,
-            launchOptions: launchOptions
-        )
-
-        OpenTelemetrySDK.start { options in
-            options.name = "OpenTelemetryExample"
-            options.version = "1.0.0-alpha"
-            options.environment = "development"
-            options.debug = true
-        }
-
-        let sdk = OpenTelemetrySDK.get()
-        let nativeInitTracer = sdk.tracerProvider.get(
-            instrumentationName: "native-init-tracer",
-            instrumentationVersion: "1.0.0"
-        )
-        let span = nativeInitTracer.spanBuilder(spanName: "native-span-1")
-            .startSpan()
-        span.setAttribute(key: "native-attr-key-1", value: "native-attr-value-1")
-
-        return true
-    }
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    startOtel()
+    return true
+  }
 }
 
-class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
-    override func sourceURL(for bridge: RCTBridge) -> URL? {
-        self.bundleURL()
-    }
+func startOtel() {
+  RNOtel.start { c in
+    c.serviceName = "verify"
+    c.traceRatio = testOption("trace-ratio").flatMap(Double.init) ?? 1
+    c.ignoreUrls = ["*/echo?ignored"]
+    if let url = testOption("propagate-urls") { c.propagateTraceHeaderCorsUrls = [url] }
+    c.session = .init(sampleRatio: testOption("session-sample-ratio").flatMap(Double.init) ?? 1)
+    c.export = .init(headers: ["x-api-key": "test"],
+                     traces: .init(url: testOption("export-url") ?? "http://localhost:4318/v1/traces"),
+                     logs: .init(url: "http://localhost:4318/v1/logs"))
+  }
+  _ = RNOtel.tracer("opentelemetry.example")
+}
 
-    override func bundleURL() -> URL? {
-        #if DEBUG
-            RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
-        #else
-            Bundle.main.url(forResource: "main", withExtension: "jsbundle")
-        #endif
-    }
+private func testOption(_ name: String) -> String? {
+  #if OTEL_TEST_MODE
+    let prefix = "--otel-\(name)="
+    return ProcessInfo.processInfo.arguments.first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
+  #else
+    return nil
+  #endif
 }

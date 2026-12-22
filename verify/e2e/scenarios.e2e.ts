@@ -1,0 +1,24 @@
+import {allScenarios, anyTarget, expectScenario} from './harness';
+
+const OWN_FILE = new Set([
+  'collector-down',
+  'native-init-failure',
+  'flush-after-reload',
+  'background-flush',
+  'fast-refresh-idempotent',
+  'export-headers',
+  'global-attributes-after-reload',
+  'session-rotation',
+  'sampling-off',
+  'sampling-ratio',
+  'network-propagation-target',
+  'network-native-propagation-target',
+  'js-error-uncaught',
+  'js-error-render',
+]);
+
+for (const s of allScenarios().filter(s => s.runners.includes('e2e') && !s.pending && !OWN_FILE.has(s.name))) {
+  anyTarget(s.name, async ({app, screen, collector, target}) => {
+    await expectScenario(s.name, target, {app, screen, collector});
+  });
+}

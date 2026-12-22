@@ -1,0 +1,355 @@
+# verify
+
+`bun verify [stage…] [--e2e] [--update]` runs the stages in `verify/stages/`. The device stage (`e2e`) tests release builds
+of the example apps in test mode, so build and test together:
+
+```sh
+bun run e2e:android-bare   # or e2e:web, e2e:android-expo, e2e:ios-bare, e2e:ios-expo
+```
+
+It rebuilds `lib/` and the app (`build:e2e:*` in the app's `package.json`, which CI runs too), then runs
+`bun verify --e2e e2e` with `E2E_TARGET`. That command on its own tests the last build. On macOS the stage waits for e2e runs in other worktrees, because port 4318 is shared.
+
+Web needs a Playwright Chromium once (`bunx e2e-web install chromium`); the runner exports and serves the Expo app itself
+(below). The Expo app (`example-expo/`) is CNG: `android/` and `ios/` are generated, not committed.
+
+The Kotlin and Swift cores have no host-side test runs: the `e2e` stage runs every scenario on Android and iOS
+through the real seam and native core and compares against the scenario's one `<name>.otlp.json`.
+
+**One expected file per scenario.** JS, web, Android and iOS report the same OTLP, so each scenario has one
+`verify/expected/<name>.otlp.json`. iOS differs only by two opentelemetry-swift 3.0 gaps, which the compare step
+(`iosView` in `harness/compare.ts`) accepts on `ios` and nowhere else:
+- **Times:** opentelemetry-swift keeps times as `Date` and exports `UInt64(timeIntervalSince1970 * 1e9)`, so
+  whole-µs seam times come back rounded to a ~238–256 ns grid, either way (measured once over `at(0…10_000)` and
+  `at(1_000_000_000)`: max |error| 240 ns, 314 of 10 002 exact). iOS times may be off by up to 256 ns.
+- **Fields its OTLP encoder (`SpanAdapter`) never writes:** span `flags` (257), span `traceState`, link `flags`, link
+  `traceState`, and the scope `schemaUrl` on `ScopeSpans`. The core passes them all into `SpanData`; the exporter drops
+  them. Accepted for v0 (no encoder reimplementation); `rich-span` exercises all of them.
+iOS never writes the shared file (`VERIFY_UPDATE`, draft): its rounded times are not the reference.
+
+**iOS `TRACEPARENT` (upstream caveat).** opentelemetry-swift reads a `TRACEPARENT` environment variable at provider
+construction and makes it the parent of every root span, even with `setNoParent()`. Apps only see it when launched with
+it (Xcode scheme, `SIMCTL_CHILD_TRACEPARENT`).
+
+`verify/e2e/scenarios.e2e.ts` runs one test per scenario with runner `e2e`, not `pending`, on each target it lists,
+except the scenarios with their own e2e file. Each test cold-starts the app. e2e is compare-only;
+On web, `forceFlush` latency follows the OTLP exporter's own retries (about 10 s worst case), not a native flush timeout; `collector-down` allows 10 s there.
+
+`VERIFY_E2E_DRAFT=1` writes a **missing** `<name>.otlp.json` from the run (never from iOS) and still fails the test
+("drafted …, review it"); existing files are never overwritten. Draft runs have no retries, so a drafting run always ends red.
+Every target compares to the same file: the bare app inits native
+first (`RNOtel.start` in `MainApplication` / `AppDelegate`), the Expo app inits from JS (below), and ScenariosScreen
+exports through `startReactNativeSdk` and the Kotlin or Swift core. One file for both apps is the proof that
+the two init paths are equivalent. A scenario that only one app can run names targets (`android-bare`) instead of
+platforms in `targets`.
+
+**Fixtures by target kind.** `harness.ts` has two chains: `test` (device targets: its auto `installed`
+fixture and `target` name `device`, so every `test(…)` passes `{platforms: MOBILE}`) and `webTest` (a fresh browser
+context per test; `target` is the platform, `web`). `anyTarget(title, body)` registers one body on both; e2e titles must
+be unique, so the web copy is `web › <title>`.
+
+**TestNative.** `cross-*` scenarios call `ctx.native`, the example-only Nitro HybridObject in
+`example/modules/test-native/` (own `nitro.json`, podspec, `build.gradle`; autolinked through
+`example/react-native.config.js`). It uses only the public `RNOtel` helpers. After editing its spec, regenerate with
+`bun run codegen` in that directory (the patched root nitrogen) and commit `nitrogen/generated`.
+
+**iOS pods.** An app's Swift `AppDelegate` cannot `import ReactNativeOpenTelemetry`: the Nitro pod is built with
+C++ interop and the app is not (`'functional' file not found` while building `NitroModules`). So
+iOS ships two pods: `ReactNativeOpenTelemetryCore` (pure Swift: `ios/Core` + the public `RNOtel` in `ios/RNOtel`) and
+the Nitro adapter `ReactNativeOpenTelemetry` (`ios/Adapter`), which depends on it and reaches the core's `package`
+declarations through one `-package-name`. Autolinking links only the adapter, so the app's Podfile adds
+`pod 'ReactNativeOpenTelemetryCore', :path => '<package dir>'`. Both linkages build: the default static libraries
+(CI) and `USE_FRAMEWORKS=static` (checked locally, not a CI job: e2e `ios-bare` 18/18 on that build).
+
+**`performance.timeOrigin` on Hermes.** Defined on both platforms (RN 0.88.1 release, Hermes),
+checked with a one-off `console.log` of `timeOrigin`, `performance.now()` and `Date.now()` at app start:
+Android `timeOrigin + now()` = `Date.now()` within 1 ms; **iOS simulator `timeOrigin + now()` was ~23.9 h behind
+`Date.now()`** (the monotonic clock under `now()` stopped while the host slept; `timeOrigin` stayed at simulator boot).
+sdk-trace 3.1 is unaffected: each span recomputes `_performanceOffset = Date.now() - (now() + timeOrigin)` at start,
+so explicit times, default times and `addEvent(name, perfNumber)` stay correct. Known limit: anything that turns
+`performance.now()` values into wall-clock with `timeOrigin` alone (e.g. `@opentelemetry/core` `hrTime()` without
+an argument) can be off by that skew on iOS.
+
+The fake collector listens on port 4318; the app reaches it at `10.0.2.2` (Android emulator) or `localhost` (iOS simulator).
+
+## CI
+
+- **iOS builds on `xcode-27` (Xcode 27.1) and runs on `macos-15` (iOS 26.2).** Xcode 26.3, the newest on `macos-15`,
+  cannot compile the apps, and a booted simulator overloads the 3-core `macos-26` and `xcode-27` runners
+  ([actions/runner-images#15553](https://github.com/actions/runner-images/issues/15553)).
+- **Infrastructure or test failure:** see the result table in [AGENTS.md](../AGENTS.md#checks).
+- **Caches** are written on `main` only and read by every pull request.
+
+## Network
+
+`src/sdk/network.ts` (and `errors.web.ts`) uses `@opentelemetry/browser-instrumentation`, which reads `document` and `location` without a
+guard and so throws on Hermes. `patches/` adds the guards, and `bun run bundle:browser-instrumentation` (part of `prepare`) inlines the
+patched package into `lib/module/sdk/network.js` and `errors.web.js`. It is a dev dependency for that reason: a consumer's package manager
+would install the unpatched one. Drop the patch and the bundling, and make it a dependency, once upstream has the guards.
+
+- **HTTP client spans** have real times and a host that depends on the platform, so `harness/normalize.ts` pins their
+  times and host. It also merges the `/xhr` and `/fetch` scopes: bare React Native `fetch` runs on `XMLHttpRequest`.
+- **`traceparent`:** the collector's `POST /echo` returns the one it received. On web the harness routes the page's own
+  `/echo` to it, because `traceparent` goes to the same origin only.
+- **URL lists:** every app ignores `*/echo?ignored`. `network-propagation-target` launches the bare apps with one native
+  target, so the other scenarios run on the native default (every URL); the Expo app sets the same target in JS. The
+  `network-native*` scenarios repeat them for requests made by TestNative.
+- **Native requests on iOS** come from opentelemetry-swift's `URLSessionInstrumentation`, whose scope and optional attributes differ
+  from OkHttp's. `iosView` maps one to the other. React Native's and Expo's own requests are skipped by the `URLProtocol`
+  properties they carry: `trackingName` (set from `src/sdk/network.ts` for `XMLHttpRequest`, by React Native for images) and
+  Expo's `shouldFollowRedirects`. Those are internals; `network-no-double-span` fails when they change.
+
+## Errors
+
+Log records are compared like spans. `harness/normalize.ts` pins their times and stack traces, and `iosView` accepts the
+`severityText` that opentelemetry-swift always writes.
+
+- **Fatal errors close the release app**, so `errors.e2e.ts` waits for the record instead of `scenario-done`. Test mode has
+  no timed export: only the blocking `flushSync` before the crash can deliver it. Checked in release builds: with no
+  flush 0 of 5 arrive on both platforms, and with a flush nobody waits for, 0 of 5 on iOS.
+- **Render errors skip `ErrorUtils`** in React Native 0.88 (`onUncaughtError` calls `ExceptionsManager` directly), so
+  `src/sdk/errors.ts` wraps both.
+- **Web has its own files** (`*-web`): upstream's instrumentation has another scope, reports everything as ERROR, and the
+  browser's rejection event carries no trace context.
+- `js-error-uncaught` also runs with each sampling ratio at 0, against the same file.
+
+## Expo app
+
+`example-expo/`: **Expo SDK 58** (`expo` 58.0.26), **React Native 0.88.1**, React 19.3.0, `react-native-nitro-modules`
+0.37.2, all pinned exactly. SDK 58 is the newest Expo SDK (npm `latest`, 2026-11-24) and bundles the same RN as the bare
+app. Built locally with Xcode 27.1.
+
+- **Routing:** Expo Router (`expo-router/entry`); `app/index.tsx` renders the bare example's `ScenariosScreen`.
+- **Init: JS fallback.** No native init. `index.js` calls `startReactNativeSdk({serviceName: 'verify', exportConfig:
+  {url, headers: {'x-api-key': 'test'}}})` (no `serviceVersion`) before loading Expo Router and the
+  `ScenariosScreen`, whose later `startReactNativeSdk()` calls get that first handle. Native reports `testMode` from its
+  build flag; the config has no test fields.
+- **Metro:** `withOtel(mergeConfig(getDefaultConfig(__dirname), …))` with Expo's `getDefaultConfig`; same single-copy
+  resolver setup as the bare app (blocks the root's and `example/`'s React Native copies). Babel: `babel-preset-expo`
+  plus the bare example's `OTEL_TEST_MODE` inline plugin.
+- **Autolinking:** Expo autolinking reads `example-expo/react-native.config.js`, which points at the repo root and at
+  the bare example's TestNative, so the `cross-*` scenarios run on Expo too.
+- **Config plugins** (`app.json`): the package's own `react-native-open-telemetry` (`app.plugin.js`) adds
+  `pod 'ReactNativeOpenTelemetryCore', :path => '../..'` to the Podfile, as in any Expo app. Expo resolves it by
+  package name: `example-expo`'s `postinstall` links `node_modules/react-native-open-telemetry` to the repo root (bun
+  cannot install the root as a `file:` dependency: it looks for the root's `patches/` relative to the app). Then the
+  example-only `example-expo/plugins/withOtelExample.js` sets `usesCleartextTraffic` (the collector is plain HTTP) and
+  adds the bundle task inputs. `build:e2e:*` turns test mode on.
+- **R8:** Expo release builds minify (`android.enableMinifyInReleaseBuilds=true`). The library now ships
+  `android/consumer-rules.pro`: `-dontwarn` for otel-java's optional compile-only classes, and a keep rule for
+  `io.opentelemetry.sdk.resources.**`, which otel-java's `ResourceMarshaler` reaches by reflection
+  (`EntityUtil.getEntities`). Without it every export threw `Error calling getEntities on Resource` and nothing arrived.
+- **Not on Expo:** `native-init-failure` (`targets: ['android-bare', 'ios-bare']`): the bad URL goes to the bare app's
+  native init, and the Expo app has none. `fast-refresh-idempotent` runs on the bare dev builds only, locally.
+
+## Web
+
+The `web` target is the Expo app's Metro web export (`example-expo`, `expo export -p web`): its `ScenariosScreen`
+through react-native-web 0.21.4 (react-dom 19.3.0). `index.js` inits first with
+`startReactNativeSdk({serviceName: 'verify', exportConfig: {url: 'http://localhost:4318/v1/traces', headers: {'x-api-key':
+'test'}}})`, so every scenario runs through the **web SDK** (own `TracerProvider`, `BatchSpanProcessor`, OTLP/proto
+exporter), not a harness provider. Metro resolves the package through its `exports` (`browser` →
+`lib/module/index.web.js`); on web, `metro.config.js` maps `react-native-nitro-modules` to `nitro-stub.web.ts` (no
+HybridObjects: no native `testMode` line, scenarios get no `native`).
+
+- **Test mode:** `isTestModeBuild()` reads plain `process.env.OTEL_TEST_MODE` inside a `try` (a browser has no
+  `process`). That one form is what the Babel plugin (`example/inlineTestMode.js`, on every platform) and Jest's real
+  `process` both see. The e2e config builds with `OTEL_TEST_MODE=1`.
+- **Runner:** the `web` target (`web({browser: 'chromium'})`) starts `bun run web:e2e` in `example-expo/`
+  (`expo export -p web` + `expo serve` on `localhost:4173`); its log is `verify/e2e/.e2e/logs/web.log`. `app.restart()`
+  opens a new page, the cold start. The collector answers CORS (`OPTIONS` 204, `allow-headers: *`).
+- **Probe:** `babel-preset-expo` keeps native `async` on web; `example-expo/babel.config.js` adds the two async
+  plugins for the web platform, so the bundle has no native `async`/`for await`; no `com.callstack.context.degraded`
+  scope attribute in any web file.
+- **Files:** web compares against the same `<name>.otlp.json` as every other platform, with no exceptions. The proto
+  exporter and the web resource (`service.name` only in test mode) change nothing visible.
+- **collector-down:** the OTel JS exporter retries a 503 inside the export (backoff 1 s ×1.5, ±20 %), so the first
+  `flush` resolves after the three refusals (~4.7 s; up to 5.7 s): the web flush timeout is 10 s.
+- **nest-timers-microtasks:** browsers have no `setImmediate`; there the `immediate` step is one more `setTimeout(0)`,
+  so all runners keep one shape.
+- **Not on web:** `cross-*` (TestNative is native), `native-init-failure` (bare native init), `flush-after-reload`
+  (the native reload; a page reload drops the JS context, a different guarantee), `background-flush` (app
+  background; the browser `pagehide` flush is not covered), `fast-refresh-idempotent`, `native test mode reaches initialize`.
+
+## Sessions
+
+Every span in every expected file carries `session.id`: test mode gives sequential session ids (`0c…01`, `0c…02`, on
+every platform and in the jest runner), a 2 s `backgroundInactivityTimeout` and a 30 s `maxLifetime`
+(`TEST_SESSION_TIMEOUTS`; the Kotlin and Swift cores repeat them). Each test cold-starts the app, so a scenario's spans
+are in session 1 unless it rotates on purpose. `session-max-lifetime` waits 31 s; the done timeout is 60 s.
+
+- `session-rotation`: the scenario shows `waiting-background` and waits for AppState `background` then `active`; the test
+  goes home (web: hides the page) for 4 s and comes back. **Web:** headless Chromium never hides a background tab
+  (checked: after `browser.newTab()` the app tab still reported `visible` and fired no `visibilitychange`), so the
+  test overrides `document.visibilityState` in the page and dispatches `visibilitychange`; the SDK and react-native-web's
+  `AppState` read it as they would a real hide.
+- `session-attribute` and `session-max-lifetime` need TestNative, so web has its own `session-max-lifetime-web`; on web
+  `session.id` is checked by every other scenario's file.
+
+## Sampling
+
+The ratios are fixed at init, so `sampling.e2e.ts` launches the app with them: the bare apps read launch options
+(`otel-<name>` files on Android, `--otel-<name>=` arguments on iOS, as for the bad URL of `native-init-failure`), web
+reads the query string. `sampling-off` runs twice, by session and by trace. `sampling-ratio` picks a ratio between the
+second and third sequential JS trace IDs, so exactly two of four traces arrive. A session ratio between 0 and 1 is
+random by design; the unit tests cover the draw.
+
+## Navigation
+
+The bare app renders `ScenariosScreen` inside a React Navigation native stack, the Expo app through Expo Router
+(`example-expo/app/`). Only the `navigation-*` scenarios call `trackNavigation`, so no other expected file carries
+`app.screen.name` from it. Navigation spans run on the real clock, so `harness/normalize.ts` pins their times too, keeping
+only whether they lasted. The unit tests in `src/navigation/__tests__` check exact durations.
+
+The scenarios navigate from a task (`setTimeout`), as a press does. From inside an effect, React renders the new screen
+before the tracker's microtask runs, so with React Navigation `details.mounted` would carry the previous screen (README,
+known limitations; seen on android-bare).
+
+## Failure scenarios
+
+Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `collector-down`,
+`flush-after-reload` and `background-flush`, so the test decides what exports. Test-mode-only screen controls:
+`flush` (a JS `forceFlush()`, shows `flush-done-<n>`), `reload` (`TestNative.reload()`) and `patch-identity`.
+
+- **Test mode has no timed export.** Test-mode native cores set the batch processor's schedule delay to 120 s
+  (default 5 s), so within a device test only a flush or the background hook sends anything. Without it,
+  `background-flush` and `flush-after-reload` would pass on the timer alone.
+- `collector-down`: `refuse(503, 3)` after `begin`, `scenario-done` within 2 s, then three `flush` taps (each
+  resolves while the collector refuses); the span arrives once. Android: otel-java retries a 503 inside the export.
+  **iOS:** opentelemetry-swift 3.0's `OtlpHttpTraceExporter` does not retry; with its default
+  `requeueOnFailure: true` it keeps a failed batch in memory and resends it on the next `export` or `flush` (our core
+  flush calls both). So on iOS the span arrives on the first flush after the collector is back, not by itself; its
+  batch processor never exports an empty queue. No exception needed, no hand-rolled retry.
+- `native-init-failure`: the example's native init gets `exportUrl = "not a url"`, in test-mode builds only.
+  iOS: launch argument `--otel-export-url=not a url` (AppDelegate, `#if OTEL_TEST_MODE`; the Podfile adds the
+  condition to the app target). Android: `Application.onCreate` cannot see launch arguments (they reach the
+  Activity), so the test writes `/sdcard/Android/data/opentelemetry.example/files/otel-export-url` (mode 644, removed
+  afterwards and before each install's warm-up launch) and `OtelInit.kt` (called from `MainApplication`) reads it. Asserted: exactly one log line with `telemetry is off` (native `RNOtel`
+  plus JS `[react-native-open-telemetry]` lines), `scenario-done` (the no-op `forceFlush()` resolved), and the empty
+  expected file. JS no longer repeats a native-first failure that native already reported (`alreadyInitialized`).
+- `flush-after-reload`: `reload`, then `flush` must resolve within 5 s, the span arrives once.
+  **Step 0:** `DevSettings.reload()` is a no-op in release builds (JS side, `__DEV__` only), on both platforms. The
+  example's TestNative `reload()` calls `ReactHost.reload` / `RCTTriggerReloadCommandListeners`, the native reload
+  that OTA updaters use, so this runs on the release builds, per PR, with no extra build.
+- `background-flush`: `device.home()` right after `scenario-done`; something must arrive within 15 s. Android: no
+  `am_anr` for the app in the events log. Checked: without `home()` nothing arrives within 15 s on either platform.
+- `global-attributes-after-reload`: test-mode control `set-global` (`setGlobalAttributes({'user.tier': 'pro'})`, shows
+  `global-set`), then `reload`; once `global-set` is gone the scenario's JS and native spans must both carry `user.tier`.
+- `fast-refresh-idempotent` (dev builds + Metro: local only): each of two
+  edits of `lib/module/setup.js` appends `globalThis.__otelRefreshes += 1`; Metro hot-updates it, it re-runs
+  `installContextPatch`, and `patch-identity` must read `same refreshes=<n>` (`then`/`setTimeout` are still the
+  functions first seen; a full reload would reset the count). Then `nest-after-await` must match its own expected
+  file. The test edits `lib/`, so run `bun run prepare` first; a killed run leaves the extra line in
+  `lib/module/setup.js`, which `bun run prepare` clears. Run it:
+
+  ```sh
+  cd example/android && OTEL_TEST_MODE=1 ./gradlew :app:assembleDebug -PotelTestMode=true
+  cd example/ios && OTEL_TEST_MODE=1 xcodebuild -workspace OpenTelemetryExample.xcworkspace -scheme OpenTelemetryExample \
+    -configuration Debug -sdk iphonesimulator -derivedDataPath build build
+  cd example && OTEL_TEST_MODE=1 bunx react-native start   # keep running; Android also: adb reverse tcp:8081 tcp:8081
+  E2E_DEV=1 bunx e2e run --config verify/e2e/e2e.config.ts --target android-dev,ios-dev fast-refresh-idempotent
+  ```
+
+  If watchman reports recrawls, restart Metro: a dead watch never delivers the edit.
+
+## Android cold start with `RNOtel.start` (2026-11-24)
+
+`adb shell am start -W -n opentelemetry.example/.MainActivity` after `am force-stop`, 6 launches each, Pixel_9
+emulator (API 36, arm64), release test-mode build. `TotalTime` (ms):
+
+| Build | runs | min | median |
+| --- | --- | --- | --- |
+| before (no `RNOtel.start`, JS-direct) | 178, 194, 401, 327, 228, 180 | 178 | 211 |
+| after (`RNOtel.start` in `MainApplication.onCreate`) | 265, 206, 234, 293, 316, 191 | 191 | 250 |
+
+Emulator noise (±100 ms between runs) is larger than the difference; `RNOtel.start` builds the resource, the
+batch processor and the provider, but no exporter or OkHttp client (built on the first export, on the BSP thread).
+
+## Device capability check (2026-11-23)
+
+What the failure scenarios (reload, fast refresh, background flush) need from agent-device.
+iOS: iPhone 18 Pro simulator, iOS 27.0, Xcode 27.1, agent-device 0.21.36 (T3 device panel), RN 0.88.1 Debug build + Metro.
+
+| Capability | iOS simulator | Android emulator (Pixel_9) |
+| --- | --- | --- |
+| JS reload | ✓ `agent-device metro reload` (Metro re-bundled; screen state reset). Release: native reload via TestNative | ✓ release: native reload via TestNative, e2e `flush-after-reload`. `DevSettings.reload()` is a no-op in release |
+| Fast refresh (dev build) | ✓ editing `ScenariosScreen.tsx` text showed on device with React state kept | ✓ e2e `fast-refresh-idempotent` on `android-dev` |
+| Background and back | ✓ `agent-device home`, then `open opentelemetry.example`: UIKit logged the background task end and `UIApplicationWillEnterForegroundNotification`; state kept. `appstate` still says `runningForeground` after `home` (known iOS quirk, documented by e2e), so check lifecycle in the log, not `appstate` | ✓ `device.home()` in e2e `background-flush` |
+| Read logs | ✓ `agent-device logs start/stop` captures the app's unified log, `NSLog` lines included (`RNOtel handOff …`). The e2e harness reads with `xcrun simctl spawn <udid> log show --predicate 'process == "OpenTelemetryExample" …'` | ✓ via the e2e harness: `adb logcat -d -s RNOtel:I` (tracer-bullet test green; the test was later retired) |
+
+**Blocker (Android, interactive only):** the T3 device panel could not open `Pixel_9`:
+`Failed to allocate an emulator port for Pixel_9 … avdmanager: … Unable to locate a Java Runtime.`
+The T3 host process has no `JAVA_HOME`, so `avdmanager list avd` fails. The emulator itself boots and the e2e runner
+(`@e2e-dev/mobile`, agent-device 0.21.39) drives it fine. The Android column was filled in through e2e tests.
+
+## Scenarios
+
+One file per guarantee in `verify/scenarios/`, named after it, with one exact `verify/expected/<name>.otlp.json` that
+every platform compares against. It is drafted with `VERIFY_UPDATE=1` (or `VERIFY_E2E_DRAFT=1` for e2e-only scenarios,
+from Android or web) and reviewed by the author. `pending` scenarios report as `todo`; un-pend a scenario once it passes.
+
+Every file uses the JS runner's resource, `service.name` only. Native test mode builds the resource from config only and
+the example inits with no `serviceVersion`, so native-first device runs match the same files.
+
+e2e targets are android, ios and web unless the Runners column names them.
+
+| Scenario | Guarantee | Task | Runners | Status |
+| --- | --- | --- | --- | --- |
+| `nest-after-await` | a span after `await` is a child of the span active before it | 10 | jest, e2e | passing |
+| `nest-timers-microtasks` | `setTimeout`/`setImmediate`/`queueMicrotask` callbacks keep their scheduling context, also after the parent ended | 10 | jest, e2e | passing |
+| `nest-promise-all-race` | `Promise.all`/`race` branches and the code after them keep the parent | 10 | jest, e2e | passing |
+| `concurrent-interleaved` | interleaved async jobs keep their own parents; work after the join is a root | 10 | jest, e2e | passing |
+| `root-no-leak` | after a span's work ends, later work (fast path included) starts new roots | 10 | jest, e2e | passing |
+| `captured-then` | exception: a `then` captured before the patch loses the parent | 10 | jest, e2e | passing |
+| `async-generator` | async generator bodies and `for await` keep the parent | 10 | jest, e2e | passing |
+| `error-in-callback` | a throwing callback still restores context | 10 | jest, e2e | passing |
+| `never-settling-promise` | a never-settling promise does not leak its span into later work | 10 | jest, e2e | passing |
+| `interval-new-root` | exception: each `setInterval` tick is a new root | 10 | jest, e2e | passing |
+| `batching-shared-queue` | exception: a shared queue runs work as its first enqueuer (pinned wrong parent) | 10 | jest, e2e | passing |
+| `nest-raf` | a `requestAnimationFrame` callback keeps its scheduling context | 13 | e2e | passing |
+| `event-emitter-listener` | a synchronous `DeviceEventEmitter` listener is a child of the emitter's span | 13 | e2e (android, ios) | passing |
+| `handoff-basic` | a span crosses the seam intact | 8, 15, 18 | e2e | passing |
+| `rich-span` | every attribute type, events, links, status, scope survive the seam | 8, 15, 18 | jest, e2e | passing |
+| `odd-attributes` | NaN, ±Infinity, -0, big ints, empty arrays survive the seam | 8, 15, 18 | e2e | passing |
+| `export-headers` | configured export headers are sent on every request | 16, 19, 23, 24, 25 | e2e | passing |
+| `cross-js-to-native` | a native span started from JS is a child of the JS span | 26 | e2e (android, ios) | passing |
+| `cross-native-to-js` | a JS span started under a native span's context is its child | 26 | e2e (android, ios) | passing |
+| `collector-down` | app never blocks; spans arrive exactly once when the collector is back | 23, 27 | e2e | passing |
+| `native-init-failure` | one error log, no-op SDK, nothing exported | 27 | e2e (android-bare, ios-bare) | passing |
+| `flush-after-reload` | `forceFlush()` resolves across a JS reload; spans arrive once | 27 | e2e (android, ios) | passing |
+| `background-flush` | spans are exported on background without `forceFlush()` | 27 | e2e (android, ios) | passing |
+| `fast-refresh-idempotent` | fast refresh does not stack the patch: `then`/`setTimeout` keep their identity across refreshes | 27 | e2e (android-dev, ios-dev; local only) | passing (local) |
+| `global-attributes` | a span carries the global attributes set when it started, overwriting its own start values; `null` removes a key | #48 | e2e | passing |
+| `global-attributes-native` | global attributes set in JS reach native spans | #48 | e2e (android, ios) | passing |
+| `global-attributes-after-reload` | native keeps global attributes across a JS reload and JS reads them back | #48 | e2e (android, ios) | passing |
+| `session-attribute` | JS and native spans share one `session.id` | #44 | e2e (android, ios) | passing |
+| `session-rotation` | background (web: tab hidden) past the timeout gives a new `session.id` with `session.previous_id` | #44 | e2e | passing |
+| `session-max-lifetime` | JS and native spans after the max lifetime carry the new `session.id` | #44 | e2e (android, ios) | passing |
+| `session-max-lifetime-web` | JS spans after the max lifetime carry the new `session.id` | #44 | e2e (web) | passing |
+| `network-fetch-js` | a JS `fetch` is one client span under the active span, and the server receives its `traceparent` | #64 | e2e | passing |
+| `network-no-double-span` | one `fetch` and one `XMLHttpRequest` are exactly one client span each | #64 | e2e | passing |
+| `network-ignored-url` | a JS request to an ignored URL creates no span and carries no `traceparent` | #46 | e2e | passing |
+| `network-propagation-target` | `traceparent` reaches only the URLs in `propagateTraceHeaderCorsUrls` | #46 | e2e | passing |
+| `network-native` | a native request is one client span under the native span, and the server receives its `traceparent` | #65, #66 | e2e (android, ios) | passing |
+| `network-native-ignored-url` | a native request to an ignored URL creates no span and carries no `traceparent` | #65, #66 | e2e (android, ios) | passing |
+| `network-native-propagation-target` | native requests send `traceparent` only to the URLs in `propagateTraceHeaderCorsUrls` | #65, #66 | e2e (android, ios) | passing |
+| `network-native-error` | a failed native request ends its span with an error and an `error.type` | #66 | e2e (ios) | passing |
+| `network-export-not-traced` | OTLP exports create no spans | #64 | e2e | passing |
+| `sampling-off` | a ratio of 0, by session or by trace, exports no JS or native span | #45 | e2e (android-bare, ios-bare, web) | passing |
+| `sampling-ratio` | a trace ratio keeps exactly the expected traces | #45 | e2e (android-bare, ios-bare, web) | passing |
+| `sampling-parent-cross` | a not-sampled parent gives no exported child, JS to native and native to JS | #45 | e2e (android, ios) | passing |
+| `navigation-stack` | React Navigation: each screen change is one span, under the active span or a root without one; spans on the new screen, from its first effect on, carry its `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
+| `navigation-expo-router` | the same with Expo Router, except that the active span is lost in its queue, so every span is a root | #39 | e2e (android-expo, ios-expo, web) | passing |
+| `navigation-native-span` | a native span after navigating carries `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
+| `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled | #67 | e2e (android, ios; web) | passing |
+| `js-error-render` | an uncaught render error is reported exactly once | #67 | e2e (android, ios) | passing |
+| `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in | #67 | e2e (android, ios; web) | passing |
+
+### Adding a scenario
+
+1. `verify/scenarios/<guarantee-id>.ts`: `export default scenario('<guarantee-id>', async ({tracer, at}) => {…}, opts)`.
+   Explicit `at(µs)` start/end times on every span; parents through `context.active()` (`startActiveSpan`), not
+   explicit parent contexts. `opts.runners` defaults to `['jest', 'e2e']`, `opts.targets` to
+   `['android', 'ios', 'web']` (platforms or target names like `android-bare`; the e2e harness skips other targets); `pending: true` until it passes.
+2. Un-pend, draft `<guarantee-id>.otlp.json` with
+   `VERIFY_UPDATE=1 bun verify`, have the author review it, then `bun verify` must be green.

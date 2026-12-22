@@ -1,0 +1,31 @@
+import Foundation
+import NitroModules
+import OpenTelemetryApi
+import React
+import ReactNativeOpenTelemetryCore
+
+class HybridTestNative: HybridTestNativeSpec {
+  func doWork(traceparent: String, start: [Double], end: [Double]) throws -> String {
+    let b = RNOtel.tracer("test-native").spanBuilder(spanName: "native.work").setStartTime(time: date(start))
+    if let parent = RNOtel.contextFrom(traceparent: traceparent) { b.setParent(parent) } else { b.setNoParent() }
+    let span = b.startSpan()
+    span.end(time: date(end))
+    return RNOtel.traceparentOf(span)
+  }
+
+  func request(url: String, traceparent: String) throws -> Promise<String> {
+    guard let url = URL(string: url) else { throw URLError(.badURL) }
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    let send = { [request] in String(decoding: try await URLSession.shared.data(for: request).0, as: UTF8.self) }
+    guard let parent = RNOtel.contextFrom(traceparent: traceparent) else { return .async { try await send() } }
+    let parentSpan = DefaultTracer.instance.spanBuilder(spanName: "").setParent(parent).startSpan()
+    return .async { try await OpenTelemetry.instance.contextProvider.withActiveSpan(parentSpan, send) }
+  }
+
+  func reload() throws {
+    DispatchQueue.main.async { RCTTriggerReloadCommandListeners("verify") }
+  }
+
+  private func date(_ t: [Double]) -> Date { Date(timeIntervalSince1970: t[0] + t[1] / 1e9) }
+}

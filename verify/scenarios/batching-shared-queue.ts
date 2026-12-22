@@ -1,0 +1,27 @@
+import {scenario} from '../harness/scenario';
+
+export default scenario(
+  'batching-shared-queue',
+  async ({tracer, at}) => {
+    const queue: (() => void)[] = [];
+    let flushed!: () => void;
+    const done = new Promise<void>(r => (flushed = r));
+    const enqueue = (fn: () => void) => {
+      queue.push(fn);
+      if (queue.length === 1)
+        setTimeout(() => {
+          queue.splice(0).forEach(f => f());
+          flushed();
+        }, 0);
+    };
+    tracer.startActiveSpan('h1', {startTime: at(0)}, h1 => {
+      enqueue(() => tracer.startSpan('h1.work', {startTime: at(10)}).end(at(11)));
+      h1.end(at(1));
+    });
+    tracer.startActiveSpan('h2', {startTime: at(2)}, h2 => {
+      enqueue(() => tracer.startSpan('h2.work', {startTime: at(20)}).end(at(21)));
+      h2.end(at(3));
+    });
+    await done;
+  },
+);

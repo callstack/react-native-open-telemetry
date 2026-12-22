@@ -1,0 +1,118 @@
+import Foundation
+import OpenTelemetryApi
+import OpenTelemetryProtocolExporterHttp
+import OpenTelemetrySdk
+import URLSessionInstrumentation
+
+final class SequentialIds: IdGenerator, @unchecked Sendable {
+  private let prefix: String
+  private let lock = NSLock()
+  private var t = 0
+  private var s = 0
+  init(prefix: String) { self.prefix = prefix }
+  private func pad(_ n: Int, _ w: Int) -> String { prefix + String(repeating: "0", count: w - String(n).count) + String(n) }
+  func generateTraceId() -> TraceId { lock.withLock { t += 1; return TraceId(fromHexString: pad(t, 30)) } }
+  func generateSpanId() -> SpanId { lock.withLock { s += 1; return SpanId(fromHexString: pad(s, 14)) } }
+}
+
+let distroName = "react-native-open-telemetry"
+
+private final class LazyExporter: SpanExporter, @unchecked Sendable {
+  private let lock = NSLock()
+  private var built: OtlpHttpTraceExporter?
+  private let build: () -> OtlpHttpTraceExporter?
+  init(_ build: @escaping () -> OtlpHttpTraceExporter?) { self.build = build }
+  private var d: OtlpHttpTraceExporter? { lock.withLock { if built == nil { built = build() }; return built } }
+  func export(spans: [SpanData], explicitTimeout: TimeInterval?) -> SpanExporterResultCode { d?.export(spans: spans, explicitTimeout: explicitTimeout) ?? .failure }
+  func flush(explicitTimeout: TimeInterval?) -> SpanExporterResultCode { d?.flush(explicitTimeout: explicitTimeout) ?? .failure }
+  func shutdown(explicitTimeout: TimeInterval?) { d?.shutdown(explicitTimeout: explicitTimeout) }
+  func export(spans: [SpanData], explicitTimeout: TimeInterval?) async -> SpanExporterResultCode {
+    guard let d else { return .failure }
+    return await d.export(spans: spans, explicitTimeout: explicitTimeout)
+  }
+  func flush(explicitTimeout: TimeInterval?) async -> SpanExporterResultCode {
+    guard let d else { return .failure }
+    return await d.flush(explicitTimeout: explicitTimeout)
+  }
+  func shutdown(explicitTimeout: TimeInterval?) async { await d?.shutdown(explicitTimeout: explicitTimeout) }
+}
+
+package final class OtelCore {
+  package let resource: Resource
+  let tracerProvider: TracerProviderSdk
+  private let network: URLSessionInstrumentation
+  package let sessions: SessionTracker
+  private var spans: (processor: BatchSpanProcessor, exporter: LazyExporter)?
+  private var logs: (processor: BatchLogRecordProcessor, exporter: OtlpHttpLogExporter)?
+
+  init(config: CoreConfig, testMode: Bool = false, distroVersion: String = "unknown") {
+    var attrs = config.resourceAttributes
+    attrs["service.name"] = .string(config.serviceName)
+    if let v = config.serviceVersion { attrs["service.version"] = .string(v) }
+    if !testMode {
+      attrs["telemetry.distro.name"] = .string(distroName)
+      attrs["telemetry.distro.version"] = .string(distroVersion)
+    }
+    resource = testMode ? Resource(attributes: attrs) : Resource().merging(other: Resource(attributes: attrs))
+
+    let scheduleDelay: TimeInterval = testMode ? 120 : 5
+    if let traces = config.traces {
+      let exporter = LazyExporter {
+        URL(string: traces.url).map { OtlpHttpTraceExporter(endpoint: $0, envVarHeaders: traces.headers.map { ($0.key, $0.value) }) }
+      }
+      spans = (BatchSpanProcessor(spanExporter: exporter, scheduleDelay: scheduleDelay), exporter)
+    }
+    if let config = config.logs, let url = URL(string: config.url) {
+      let exporter = OtlpHttpLogExporter(endpoint: url, envVarHeaders: config.headers.map { ($0.key, $0.value) })
+      logs = (BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay), exporter)
+    }
+    sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
+                              maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60,
+                              sampleRatio: config.sampleRatio, testMode: testMode)
+    var b = TracerProviderBuilder().with(resource: resource)
+      .with(sampler: Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio))))
+      .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions)
+    if let spans { b = b.add(spanProcessor: spans.processor) }
+    tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
+    network = traceNetwork(tracerProvider.get(instrumentationName: "NSURLSession", instrumentationVersion: "1.0.0"), config: config)
+  }
+
+  package func handOff(_ ended: [ReadableSpan]) {
+    for s in ended { spans?.processor.onEnd(span: s) }
+  }
+
+  package func handOffLogs(_ records: [ReadableLogRecord]) {
+    for r in records { logs?.processor.onEmit(logRecord: r) }
+  }
+
+  package func flush(timeoutMs: Double) -> Bool {
+    let deadline = Date().addingTimeInterval(timeoutMs / 1000)
+    func remaining() -> TimeInterval { max(deadline.timeIntervalSinceNow, 0.001) }
+    logs?.processor.forceFlush(timeout: remaining())
+    let logsFlushed = logs?.exporter.flush(explicitTimeout: remaining()) ?? .success
+    spans?.processor.forceFlush(timeout: remaining())
+    let spansFlushed = spans?.exporter.flush(explicitTimeout: remaining()) ?? .success
+    return logsFlushed == .success && spansFlushed == .success
+  }
+
+  private static let lock = NSLock()
+  private static var state: InitResult?
+  package private(set) static var instance: OtelCore?
+
+  @discardableResult
+  package static func initialize(_ config: CoreConfig?, testMode: Bool = false, distroVersion: String = "unknown") -> InitResult {
+    lock.withLock {
+      if var s = state { s.alreadyInitialized = true; return s }
+      guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
+      let err = validateExport(traces: config.traces, logs: config.logs) ?? validateTraceRatio(config.traceRatio)
+      let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
+                              ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls,
+                              logs: config.logs != nil)
+      if err == nil { instance = OtelCore(config: config, testMode: testMode, distroVersion: distroVersion) }
+      state = result
+      return result
+    }
+  }
+
+  static func resetForTest() { lock.withLock { state = nil; instance = nil } }
+}

@@ -1,0 +1,478 @@
+import {context, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
+import {AppState} from 'react-native';
+import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamSession, SeamSpan} from '../../native/Otel.nitro';
+import ExceptionsManager from 'react-native/Libraries/Core/ExceptionsManager';
+import reactNativeRejectionTracking from 'react-native/Libraries/promiseRejectionTrackingOptions';
+import {MARKER} from '../../context/patch';
+import {DEGRADED_ATTR, markDegraded} from '../../context/scope';
+import {getOtel} from '../../native/otel';
+import {setGlobalAttributes} from '../globalAttributes';
+import {startReactNativeSdk} from '../start';
+
+jest.mock('../../native/otel', () => ({getOtel: jest.fn()}));
+jest.mock('react-native', () => ({AppState: {addEventListener: jest.fn()}}));
+jest.mock('react-native/Libraries/Core/ExceptionsManager', () => ({__esModule: true, default: {}}));
+jest.mock('react-native/Libraries/promiseRejectionTrackingOptions', () => ({
+  __esModule: true,
+  default: {onUnhandled: jest.fn(), onHandled: jest.fn()},
+}));
+
+const CONFIG = {serviceName: 'shop', exportConfig: {traces: {url: 'https://collector.example.com:4318/v1/traces'}}};
+
+function fakeOtel({
+  initialized = false,
+  testMode = false,
+  error,
+  globals = {},
+  traceRatio = 1,
+  ignoreUrls = [],
+  propagateTraceHeaderCorsUrls = ['*'],
+  logs = true,
+}: Partial<SeamInitResult> & {initialized?: boolean; globals?: Record<string, SeamAttribute['value']>} = {}) {
+  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs};
+  const calls: (SeamConfig | undefined)[] = [];
+  const spans: SeamSpan[] = [];
+  const records: SeamLog[] = [];
+  const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
+  const otel = {
+    getSession: jest.fn(() => ({...session})),
+    initialize(cfg?: SeamConfig) {
+      calls.push(cfg);
+      if (error) return {alreadyInitialized: initialized, ...resolved, error};
+      if (initialized) return {alreadyInitialized: true, ...resolved};
+      if (!cfg) return {alreadyInitialized: false, ...resolved, error: 'no config'};
+      initialized = true;
+      return {alreadyInitialized: false, ...resolved};
+    },
+    handOff: (s: SeamSpan[]) => spans.push(...s),
+    handOffLogs: (l: SeamLog[]) => records.push(...l),
+    flush: async () => {},
+    flushSync: jest.fn(),
+    setGlobalAttributes(set: SeamAttribute[], remove: string[]) {
+      for (const key of remove) delete globals[key];
+      for (const a of set) globals[a.key] = a.value;
+      return Object.entries(globals).map(([key, value]) => ({key, value}));
+    },
+  } as unknown as Otel;
+  jest.mocked(getOtel).mockReturnValue(otel);
+  return {calls, spans, records, globals, otel, session};
+}
+
+let err: jest.SpyInstance;
+let warn: jest.SpyInstance;
+let appHandler: jest.Mock;
+let reactNativeHandler: jest.Mock;
+let rejectionTracking: RejectionTracking;
+beforeEach(() => {
+  rejectionTracking = undefined as unknown as RejectionTracking;
+  reactNativeHandler = jest.fn();
+  appHandler = jest.fn((error, isFatal) => ExceptionsManager.handleException(error, isFatal));
+  ExceptionsManager.handleException = reactNativeHandler;
+  let globalHandler = appHandler as (error: unknown, isFatal?: boolean) => void;
+  Object.assign(globalThis, {
+    __DEV__: true,
+    ErrorUtils: {getGlobalHandler: () => globalHandler, setGlobalHandler: (h: typeof globalHandler) => (globalHandler = h)},
+    HermesInternal: {enablePromiseRejectionTracker: (options: RejectionTracking) => (rejectionTracking = options)},
+  });
+  const marker = (globalThis as any)[MARKER];
+  delete marker.handle;
+  delete marker.warned;
+  trace.disable();
+  jest.mocked(getOtel).mockReset();
+  err = jest.spyOn(console, 'error').mockImplementation(() => {});
+  warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => jest.restoreAllMocks());
+
+const isNoop = (h: ReturnType<typeof startReactNativeSdk>) =>
+  !h.tracerProvider.getTracer('t').startSpan('s').isRecording();
+
+test('attaches when native is initialized', () => {
+  const {calls, spans} = fakeOtel({initialized: true});
+  const h = startReactNativeSdk(CONFIG);
+  expect(calls).toHaveLength(1);
+  expect(warn).toHaveBeenCalledTimes(1);
+  h.tracerProvider.getTracer('t').startSpan('s').end();
+  expect(spans.map(s => s.name)).toEqual(['s']);
+  expect(err).not.toHaveBeenCalled();
+});
+
+test('initializes native when it is not', () => {
+  const {calls, spans} = fakeOtel();
+  const h = startReactNativeSdk({
+    serviceName: 'shop',
+    serviceVersion: '1.2.3',
+    resourceAttributes: {'deployment.environment.name': 'prod', n: 3, dropped: [1, 'x'] as any},
+    exportConfig: {
+      headers: {'x-api-key': 'k', 'x-dataset': 'shared'},
+      traces: {url: 'https://collector.example.com:4318/v1/traces'},
+      logs: {url: 'https://collector.example.com:4318/v1/logs', headers: {'x-dataset': 'errors'}},
+    },
+  });
+  expect(calls).toEqual([
+    {
+      serviceName: 'shop',
+      serviceVersion: '1.2.3',
+      resourceAttributes: [
+        {key: 'deployment.environment.name', value: 'prod'},
+        {key: 'n', value: 3},
+      ],
+      traces: {
+        url: 'https://collector.example.com:4318/v1/traces',
+        headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'shared'}],
+      },
+      logs: {
+        url: 'https://collector.example.com:4318/v1/logs',
+        headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'errors'}],
+      },
+    },
+  ]);
+  expect(warn).not.toHaveBeenCalled();
+  h.tracerProvider.getTracer('t').startSpan('s').end();
+  expect(spans).toHaveLength(1);
+});
+
+test('no native module returns a no-op handle and logs once', async () => {
+  jest.mocked(getOtel).mockReturnValue(undefined);
+  const h = startReactNativeSdk(CONFIG);
+  expect(err).toHaveBeenCalledTimes(1);
+  expect(isNoop(h)).toBe(true);
+  await h.forceFlush();
+  await h.shutdown();
+  expect(startReactNativeSdk(CONFIG)).toBe(h);
+  expect(err).toHaveBeenCalledTimes(1);
+});
+
+test('init error returns a no-op handle and logs once', () => {
+  fakeOtel({error: 'invalid exportUrl'});
+  const h = startReactNativeSdk(CONFIG);
+  expect(err).toHaveBeenCalledTimes(1);
+  expect(String(err.mock.calls[0])).toMatch(/invalid exportUrl/);
+  expect(isNoop(h)).toBe(true);
+});
+
+test('a partial config names the missing fields, not native\'s "no config"', () => {
+  const {calls} = fakeOtel();
+  expect(isNoop(startReactNativeSdk({serviceName: 'shop'}))).toBe(true);
+  expect(calls).toEqual([undefined]);
+  expect(err).toHaveBeenCalledTimes(1);
+  expect(String(err.mock.calls[0])).toMatch(/serviceName and exportConfig\.traces\.url or exportConfig\.logs\.url are required/);
+});
+
+test('a failed native-first init (sticky) was reported by native: no second report', () => {
+  fakeOtel({initialized: true, error: 'invalid exportUrl'});
+  const h = startReactNativeSdk();
+  expect(err).not.toHaveBeenCalled();
+  expect(isNoop(h)).toBe(true);
+});
+
+test('never throws on missing config', () => {
+  fakeOtel();
+  expect(isNoop(startReactNativeSdk())).toBe(true);
+  expect(err).toHaveBeenCalledTimes(1);
+
+  delete (globalThis as any)[MARKER].handle;
+  jest.mocked(getOtel).mockImplementation(() => {
+    throw new Error('HybridObject constructor failed');
+  });
+  expect(isNoop(startReactNativeSdk(CONFIG))).toBe(true);
+  expect(err).toHaveBeenCalledTimes(2);
+});
+
+test('second call returns the first handle with one warning', () => {
+  fakeOtel({initialized: true});
+  const h = startReactNativeSdk();
+  expect(startReactNativeSdk()).toBe(h);
+  expect(startReactNativeSdk()).toBe(h);
+  expect(warn).toHaveBeenCalledTimes(1);
+  jest.isolateModules(() => expect(require('../start').startReactNativeSdk()).toBe(h));
+});
+
+test('user span processors still see spans', () => {
+  const {spans} = fakeOtel({initialized: true});
+  const exporter = new InMemorySpanExporter();
+  const h = startReactNativeSdk({spanProcessors: [new SimpleSpanProcessor({exporter})]});
+  h.tracerProvider.getTracer('t').startSpan('s').end();
+  expect(exporter.getFinishedSpans().map(s => s.name)).toEqual(['s']);
+  expect(spans).toHaveLength(1);
+});
+
+test('test-mode native gives 0a ids', () => {
+  fakeOtel({initialized: true, testMode: true});
+  const span = startReactNativeSdk().tracerProvider.getTracer('t').startSpan('s');
+  expect(span.spanContext().traceId).toBe('0a' + '1'.padStart(30, '0'));
+  expect(span.spanContext().spanId).toBe('0a' + '1'.padStart(14, '0'));
+});
+
+test('global provider is the returned provider, its tracers carry the degraded flag', () => {
+  fakeOtel({initialized: true});
+  const h = startReactNativeSdk();
+  expect((trace.getTracerProvider() as ProxyTracerProvider).getDelegate()).toBe(h.tracerProvider);
+  const scope = (h.tracerProvider.getTracer('t') as any).instrumentationScope;
+  expect(scope.attributes ?? {}).toEqual({});
+  markDegraded();
+  expect(scope.attributes).toEqual({[DEGRADED_ATTR]: true});
+  expect((trace.getTracer('later') as any).instrumentationScope.attributes).toEqual({[DEGRADED_ATTR]: true});
+});
+
+const spanAttrs = (s: SeamSpan) => Object.fromEntries(s.attributes.map(a => [a.key, a.value]));
+
+test('global attributes set before start reach native; values native kept across a JS reload come back', () => {
+  const {spans, globals, otel} = fakeOtel({initialized: true, globals: {'user.tier': 'pro', 'removed.early': 1}});
+  jest.isolateModules(() => {
+    jest.mocked(require('../../native/otel').getOtel).mockReturnValue(otel);
+    require('../globalAttributes').setGlobalAttributes({'app.screen.name': 'Cart', 'removed.early': null});
+    require('../start').startReactNativeSdk().tracerProvider.getTracer('t').startSpan('s').end();
+  });
+  expect(globals).toEqual({'user.tier': 'pro', 'app.screen.name': 'Cart'});
+  expect(spanAttrs(spans[0]!)).toEqual({'user.tier': 'pro', 'app.screen.name': 'Cart', 'session.id': 's1'});
+});
+
+test('a span keeps the global value from its start, which overwrites its own start attributes; null removes', () => {
+  const {spans} = fakeOtel({initialized: true});
+  const tracer = startReactNativeSdk().tracerProvider.getTracer('t');
+  setGlobalAttributes({'app.screen.name': 'Cart'});
+  const onCart = tracer.startSpan('on_cart', {attributes: {'app.screen.name': 'Modal', own: 1}});
+  setGlobalAttributes({'app.screen.name': 'Pay'});
+  onCart.end();
+  setGlobalAttributes({'app.screen.name': null});
+  tracer.startSpan('after_clear').end();
+  expect(spans.map(spanAttrs)).toEqual([
+    {'app.screen.name': 'Cart', own: 1, 'session.id': 's1'},
+    {'session.id': 's1'},
+  ]);
+});
+
+test('JS spans carry the native session from their start; JS re-reads it on active and once the max lifetime passed', () => {
+  const {spans, otel, session} = fakeOtel({initialized: true});
+  Object.assign(session, {startTime: 1_000, maxLifetime: 500});
+  const now = jest.spyOn(Date, 'now').mockReturnValue(1_200);
+  const tracer = startReactNativeSdk().tracerProvider.getTracer('t');
+  const onChange = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
+  tracer.startSpan('first').end();
+  Object.assign(session, {id: 's2', previousId: 's1', startTime: 1_250});
+  tracer.startSpan('still_first').end();
+  onChange('active');
+  tracer.startSpan('after_active').end();
+  Object.assign(session, {id: 's3', previousId: 's2', startTime: 1_750});
+  now.mockReturnValue(1_750);
+  tracer.startSpan('after_max_lifetime').end();
+  expect(spans.map(spanAttrs)).toEqual([
+    {'session.id': 's1'},
+    {'session.id': 's1'},
+    {'session.id': 's2', 'session.previous_id': 's1'},
+    {'session.id': 's3', 'session.previous_id': 's2'},
+  ]);
+  expect(otel.getSession).toHaveBeenCalledTimes(3);
+});
+
+describe('network', () => {
+  const API = 'https://api.example.com/orders';
+  const realFetch = globalThis.fetch;
+  let sent: {url: string; traceparent: string | null}[];
+  const fakeFetch = async (url: string, init?: RequestInit) => {
+    sent.push({url, traceparent: new Headers(init?.headers).get('traceparent')});
+    return new Response();
+  };
+  class FakeXhr extends EventTarget {
+    status = 200;
+    url = '';
+    traceparent: string | null = null;
+    open(_method: string, url: string) {
+      this.url = url;
+    }
+    setRequestHeader(name: string, value: string) {
+      if (name === 'traceparent') this.traceparent = value;
+    }
+    send() {
+      sent.push({url: this.url, traceparent: this.traceparent});
+      this.dispatchEvent(new Event('load'));
+    }
+  }
+  const fetchOnXhr = Object.assign(
+    async (url: string) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', url);
+      xhr.send();
+      return new Response();
+    },
+    {polyfill: true},
+  );
+
+  beforeEach(() => {
+    sent = [];
+    (globalThis as any).XMLHttpRequest = class extends FakeXhr {};
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    delete (globalThis as any).XMLHttpRequest;
+  });
+
+  const FETCHES = [
+    ['native fetch', fakeFetch],
+    ['fetch on top of XMLHttpRequest', fetchOnXhr],
+  ] as const;
+
+  test.each(FETCHES)('%s: one client span, its traceparent reaches any origin', async (_, impl) => {
+    globalThis.fetch = impl as typeof fetch;
+    const {spans} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    await fetch(API);
+    expect(spans).toHaveLength(1);
+    expect(spanAttrs(spans[0]!)).toMatchObject({'http.request.method': 'GET', 'url.full': API, 'http.response.status_code': 200});
+    expect(sent).toEqual([{url: API, traceparent: `00-${spans[0]!.context.traceId}-${spans[0]!.context.spanId}-01`}]);
+  });
+
+  test.each(FETCHES)('%s: the URL lists native returns decide the span and the traceparent', async (_, impl) => {
+    globalThis.fetch = impl as typeof fetch;
+    const {spans} = fakeOtel({
+      initialized: true,
+      ignoreUrls: ['*/health?full', 'https://exact.example.com/a'],
+      propagateTraceHeaderCorsUrls: ['https://*.example.com/*'],
+    });
+    startReactNativeSdk({ignoreUrls: ['*'], propagateTraceHeaderCorsUrls: []});
+    const urls = [
+      'https://api.example.com/health?full',
+      'https://exact.example.com/a',
+      'https://exact.example.com/a/b',
+      'https://api.examplexcom/a',
+    ];
+    for (const url of urls) await fetch(url);
+    expect(spans.map(s => spanAttrs(s)['url.full'])).toEqual(urls.slice(2));
+    expect(sent.map(({traceparent}) => traceparent !== null)).toEqual([false, false, true, false]);
+  });
+
+  test('every React Native XMLHttpRequest is labelled, so native can tell it from its own', () => {
+    Object.assign(XMLHttpRequest.prototype, {setTrackingName(name: string) { Object.assign(this, {label: name}); }});
+    fakeOtel({initialized: true});
+    startReactNativeSdk();
+    expect(new XMLHttpRequest()).toHaveProperty('label', 'XMLHttpRequest');
+  });
+});
+
+test('the sampling ratios and URL lists reach native', () => {
+  const {calls} = fakeOtel();
+  const lists = {ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: []};
+  startReactNativeSdk({...CONFIG, session: {sampleRatio: 0.25}, traceRatio: 0, ...lists});
+  expect(calls[0]).toMatchObject({sampleRatio: 0.25, traceRatio: 0, ...lists});
+});
+
+test.each([{traceRatio: 0}, {ignoreUrls: ['*']}, {propagateTraceHeaderCorsUrls: []}])(
+  '%j given after a native-first init is ignored with a warning',
+  config => {
+    fakeOtel({initialized: true});
+    startReactNativeSdk(config);
+    expect(warn).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each([
+  [true, false, ['stale_root', 'child_of_open', 'open']],
+  [false, true, ['new_root']],
+])('a trace keeps the decision of the session it started in (%s, then %s)', (first, second, exported) => {
+  const {spans, session} = fakeOtel({initialized: true});
+  session.sampled = first;
+  const tracer = startReactNativeSdk().tracerProvider.getTracer('t');
+  const onChange = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
+  const open = tracer.startSpan('open');
+  Object.assign(session, {id: 's2', previousId: 's1', sampled: second});
+  tracer.startSpan('stale_root').end();
+  onChange('active');
+  tracer.startSpan('new_root').end();
+  tracer.startSpan('child_of_open', {}, trace.setSpan(ROOT_CONTEXT, open)).end();
+  open.end();
+  expect(spans.map(s => s.name)).toEqual(exported);
+});
+
+test('the trace ratio native returns decides JS roots', () => {
+  const {spans} = fakeOtel({initialized: true, traceRatio: 0});
+  startReactNativeSdk().tracerProvider.getTracer('t').startSpan('s').end();
+  expect(spans).toEqual([]);
+});
+
+describe('errors', () => {
+  const logAttrs = (log: SeamLog | undefined) => Object.fromEntries(log!.attributes.map(a => [a.key, a.value]));
+  const throwUncaught = (error: unknown) => ErrorUtils.getGlobalHandler()(error, true);
+
+  test('an uncaught error is one FATAL record, flushed before the app handler runs', () => {
+    Object.assign(globalThis, {__DEV__: false});
+    const {records, otel} = fakeOtel({initialized: true, globals: {tier: 'pro'}});
+    startReactNativeSdk();
+    const error = Object.assign(new TypeError('boom'), {code: 'E_CODE'});
+    throwUncaught(error);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({eventName: 'exception', severity: 21});
+    expect(logAttrs(records[0])).toEqual({
+      'exception.type': 'TypeError',
+      'exception.message': 'boom',
+      'exception.stacktrace': error.stack,
+      'session.id': 's1',
+      tier: 'pro',
+    });
+    expect(appHandler.mock.calls).toEqual([[error, true]]);
+    expect(jest.mocked(otel.flushSync).mock.invocationCallOrder[0]).toBeLessThan(appHandler.mock.invocationCallOrder[0]!);
+  });
+
+  test('an uncaught render error is reported once, a caught one is not', () => {
+    const {records} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    const error = Object.assign(new Error('render'), {isComponentError: true});
+    ExceptionsManager.handleException(error, false);
+    expect(records).toHaveLength(0);
+    ExceptionsManager.handleException(error, true);
+    expect(records).toHaveLength(1);
+    expect(records[0]!.severity).toBe(21);
+    expect(reactNativeHandler).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([[true, 1], [false, 0]])('an unhandled rejection keeps the trace it failed in; React Native warns in dev only (%s)', (dev, warnings) => {
+    jest.mocked(reactNativeRejectionTracking.onUnhandled).mockClear();
+    Object.assign(globalThis, {__DEV__: dev});
+    const {records, otel} = fakeOtel({initialized: true});
+    const span = startReactNativeSdk().tracerProvider.getTracer('t').startSpan('job');
+    span.end();
+    context.with(trace.setSpan(ROOT_CONTEXT, span), () => rejectionTracking.onUnhandled(1, new RangeError('late')));
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({severity: 17, context: {traceId: span.spanContext().traceId, spanId: span.spanContext().spanId}});
+    expect(otel.flushSync).not.toHaveBeenCalled();
+    expect(reactNativeRejectionTracking.onUnhandled).toHaveBeenCalledTimes(warnings);
+  });
+
+  test.each([
+    ['text', 'text'],
+    [undefined, 'undefined'],
+    [{status: 500}, '[object Object]'],
+  ])('%p is reported by its text', (thrown, message) => {
+    const {records} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    throwUncaught(thrown);
+    expect(logAttrs(records[0])).toMatchObject({'exception.message': message});
+  });
+
+  test('sampling never drops an error', () => {
+    const {records, session} = fakeOtel({initialized: true, traceRatio: 0});
+    session.sampled = false;
+    startReactNativeSdk().tracerProvider.getTracer('t').startActiveSpan('dropped', () => throwUncaught(new Error('boom')));
+    expect(records).toHaveLength(1);
+  });
+
+  test('the app handler runs even when reporting fails', () => {
+    Object.assign(globalThis, {__DEV__: false});
+    const {otel} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    jest.mocked(otel.flushSync).mockImplementation(() => {
+      throw new Error('nitro');
+    });
+    throwUncaught(new Error('boom'));
+    expect(appHandler).toHaveBeenCalledTimes(1);
+  });
+
+  test('without a logs url nothing is hooked', () => {
+    fakeOtel({initialized: true, logs: false});
+    startReactNativeSdk();
+    expect(ErrorUtils.getGlobalHandler()).toBe(appHandler);
+    expect(ExceptionsManager.handleException).toBe(reactNativeHandler);
+    expect(rejectionTracking).toBeUndefined();
+  });
+});

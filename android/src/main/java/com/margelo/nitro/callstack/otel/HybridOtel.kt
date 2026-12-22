@@ -1,0 +1,78 @@
+package com.margelo.nitro.callstack.otel
+
+import androidx.annotation.Keep
+import com.callstack.otel.RNOtel
+import com.callstack.otel.core.CoreConfig
+import com.callstack.otel.core.EVERY_URL
+import com.callstack.otel.core.GlobalAttributes
+import com.callstack.otel.core.OtelCore
+import com.callstack.otel.core.SignalExport
+import com.callstack.otel.core.attributesOf
+import com.callstack.otel.core.seamAttributesOf
+import com.facebook.proguard.annotations.DoNotStrip
+import com.margelo.nitro.core.Promise
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlin.time.Duration.Companion.milliseconds
+
+@DoNotStrip
+@Keep
+class HybridOtel : HybridOtelSpec() {
+  override fun initialize(config: SeamConfig?): SeamInitResult {
+    val r = RNOtel.initialize(config?.let {
+      CoreConfig(
+        serviceName = it.serviceName,
+        serviceVersion = it.serviceVersion,
+        resourceAttributes = attributesOf(it.resourceAttributes),
+        traces = it.traces?.let(::signalExport),
+        logs = it.logs?.let(::signalExport),
+        backgroundInactivityTimeout = it.backgroundInactivityTimeout?.milliseconds,
+        maxLifetime = it.maxLifetime?.milliseconds,
+        sampleRatio = it.sampleRatio ?: 1.0,
+        traceRatio = it.traceRatio ?: 1.0,
+        ignoreUrls = it.ignoreUrls?.toList().orEmpty(),
+        propagateTraceHeaderCorsUrls = it.propagateTraceHeaderCorsUrls?.toList() ?: EVERY_URL,
+      )
+    })
+    return SeamInitResult(
+      r.alreadyInitialized,
+      r.testMode,
+      r.traceRatio,
+      r.ignoreUrls.toTypedArray(),
+      r.propagateTraceHeaderCorsUrls.toTypedArray(),
+      r.logs,
+      r.error,
+    )
+  }
+
+  private fun signalExport(s: SeamSignal) =
+    SignalExport(s.url, s.headers.mapNotNull { h -> h.value.asFifthOrNull()?.let { v -> h.key to v } }.toMap())
+
+  override fun handOff(spans: Array<SeamSpan>) {
+    OtelCore.instance?.handOff(spans)
+  }
+
+  override fun handOffLogs(logs: Array<SeamLog>) {
+    OtelCore.instance?.handOffLogs(logs)
+  }
+
+  override fun flushSync(timeoutMs: Double) {
+    OtelCore.instance?.flush(timeoutMs.toLong())
+  }
+
+  override fun flush(timeoutMs: Double): Promise<Unit> = Promise.async(io) {
+    OtelCore.instance?.flush(timeoutMs.toLong())
+    Unit
+  }
+
+  override fun setGlobalAttributes(set: Array<SeamAttribute>, remove: Array<String>): Array<SeamAttribute> =
+    seamAttributesOf(GlobalAttributes.update(attributesOf(set), remove.toList()))
+
+  override fun getSession(): SeamSession {
+    val sessions = checkNotNull(OtelCore.instance) { "not initialized" }.sessions
+    val s = sessions.current()
+    return SeamSession(s.id, s.previousId, s.startTimestamp / 1e6, sessions.maxLifetime.inWholeMilliseconds.toDouble(), s.sampled)
+  }
+
+  private val io = CoroutineScope(Dispatchers.IO)
+}

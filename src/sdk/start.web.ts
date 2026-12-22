@@ -1,0 +1,83 @@
+import '../setup';
+import {OTLPLogExporter} from '@opentelemetry/exporter-logs-otlp-proto';
+import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
+import {resourceFromAttributes} from '@opentelemetry/resources';
+import {BatchLogRecordProcessor, LoggerProvider} from '@opentelemetry/sdk-logs';
+import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@opentelemetry/sdk-trace';
+import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
+import pkg from 'react-native-open-telemetry/package.json';
+import {signals, type SdkConfig, type SdkHandle} from './config';
+import {reportErrors} from './errors.web';
+import {globalAttributesProcessor} from './globalAttributes';
+import {noopHandle} from './noop';
+import {sessionProcessor, sessionSampler, webSession} from './session';
+import {register, startOnce, TAG} from './shared';
+
+const traceIds = new RandomIdGenerator();
+const newSessionId = () =>
+  traceIds.generateTraceId().replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, '$1-$2-4$3-a$4-$5').toUpperCase();
+
+function isHttpUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname !== '';
+  } catch {
+    return false;
+  }
+}
+
+function start(config: SdkConfig | undefined): SdkHandle {
+  const {traces, logs} = signals(config?.exportConfig);
+  if (!config?.serviceName || !(traces || logs)) {
+    console.error(`${TAG} serviceName and exportConfig.traces.url or exportConfig.logs.url are required on web; telemetry is off.`);
+    return noopHandle();
+  }
+  const invalid = [traces, logs].find(signal => signal && !isHttpUrl(signal.url));
+  if (invalid) {
+    console.error(`${TAG} invalid export url "${invalid.url}": expected http(s)://host[:port]; telemetry is off.`);
+    return noopHandle();
+  }
+  const {traceRatio = 1} = config;
+  if (!(traceRatio >= 0 && traceRatio <= 1)) {
+    console.error(`${TAG} invalid traceRatio ${traceRatio}: expected 0 to 1; telemetry is off.`);
+    return noopHandle();
+  }
+  const testMode = isTestModeBuild();
+  const {serviceName, serviceVersion, resourceAttributes, spanProcessors = [], session} = config;
+  const resource = resourceFromAttributes({
+    ...resourceAttributes,
+    'service.name': serviceName,
+    ...(serviceVersion ? {'service.version': serviceVersion} : {}),
+    ...(testMode ? {} : {'telemetry.distro.name': 'react-native-open-telemetry', 'telemetry.distro.version': pkg.version}),
+  });
+  const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
+  const current = webSession(backgroundInactivityTimeout, maxLifetime, session?.sampleRatio ?? 1, testMode ? sequentialSessionId : newSessionId);
+  const stampSession = sessionProcessor(current);
+  const loggerProvider = logs && new LoggerProvider({
+    resource,
+    processors: [globalAttributesProcessor, stampSession, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
+  });
+  const handle = register(
+    new TracerProvider({
+      resource,
+      sampler: sessionSampler(current, traceRatio),
+      ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
+      spanProcessors: [
+        globalAttributesProcessor,
+        stampSession,
+        ...spanProcessors,
+        ...(traces ? [new BatchSpanProcessor({exporter: new OTLPTraceExporter(traces)})] : []),
+      ],
+    }),
+    config,
+  );
+  if (!loggerProvider) return handle;
+  reportErrors(loggerProvider);
+  return {
+    ...handle,
+    forceFlush: async () => void (await Promise.all([handle.forceFlush(), loggerProvider.forceFlush()])),
+    shutdown: async () => void (await Promise.all([handle.shutdown(), loggerProvider.shutdown()])),
+  };
+}
+
+export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);
