@@ -96,3 +96,15 @@ test('normalize sorts events and links without changing them', () => {
   expect(s.events[1].attributes[0]).toEqual({key: 'a', value: {intValue: '2'}});
   expect(s.events[0]).toMatchObject({name: 'z', timeUnixNano: '1'});
 });
+
+test('normalize pins the times of navigation spans but keeps whether they lasted', () => {
+  const times = (name: string, start: string, end: string) => {
+    const spans = [{spanId: '1', startTimeUnixNano: start, endTimeUnixNano: end}];
+    const {startTimeUnixNano, endTimeUnixNano} = normalize([{resourceSpans: [{scopeSpans: [{scope: {name}, spans}]}]}])
+      .resourceSpans![0].scopeSpans[0].spans[0];
+    return [startTimeUnixNano, endTimeUnixNano];
+  };
+  expect(times('react-native-open-telemetry/navigation', '5000', '5001')).toEqual(['0', '1000']);
+  expect(times('react-native-open-telemetry/navigation', '5000', '5000')).toEqual(['0', '0']);
+  expect(times('other', '5000', '5001')).toEqual(['5000', '5001']);
+});

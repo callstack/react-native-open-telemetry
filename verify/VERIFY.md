@@ -197,9 +197,8 @@ random by design; the unit tests cover the draw.
 
 The bare app renders `ScenariosScreen` inside a React Navigation native stack, the Expo app through Expo Router
 (`example-expo/app/`). Only the `navigation-*` scenarios call `trackNavigation`, so no other expected file carries
-`app.screen.name` from it. Navigation spans run on the real clock: the compare step (`liveClockView` in
-`harness/compare.ts`) requires their duration to be above zero and ignores the exact times. The unit tests in
-`src/navigation/__tests__` check exact durations.
+`app.screen.name` from it. Navigation spans run on the real clock, so `harness/normalize.ts` pins their times too, keeping
+only whether they lasted. The unit tests in `src/navigation/__tests__` check exact durations.
 
 The scenarios navigate from a task (`setTimeout`), as a press does. From inside an effect, React renders the new screen
 before the tracker's microtask runs, so with React Navigation `details.mounted` would carry the previous screen (README,

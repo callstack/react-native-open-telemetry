@@ -128,14 +128,3 @@ describe('iOS known gaps', () => {
     expect(diffOtlp(full, off, 'ios').map(d => d.path).sort()).toEqual(['name', 'startTimeUnixNano']);
   });
 });
-
-test('navigation spans run on the real clock: any time passes, a span without duration fails', () => {
-  const nav = (start: string, end: string, name = 'react-native-open-telemetry/navigation') => {
-    const o = otlp({startTimeUnixNano: start, endTimeUnixNano: end});
-    o.resourceSpans[0]!.scopeSpans[0]!.scope.name = name;
-    return o;
-  };
-  expect(diffOtlp(nav('1000', '2000'), nav('5000', '5001'))).toEqual([]);
-  expect(diffOtlp(nav('1000', '2000'), nav('5000', '5000'))).toHaveLength(2);
-  expect(diffOtlp(nav('1000', '2000', 's'), nav('5000', '5001', 's'))).toHaveLength(2);
-});

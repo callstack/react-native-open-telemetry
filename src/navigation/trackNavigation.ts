@@ -17,16 +17,15 @@ export type NavigationRef = {
 };
 
 function focusedScreen(ref: NavigationRef): Screen | undefined {
-  const path: Route[] = [];
+  const names: string[] = [];
+  let route: Route | undefined;
   let state = ref.getRootState() as State | undefined;
   while (state) {
-    const route: Route = state.routes[state.index ?? state.routes.length - 1]!;
-    path.push(route);
+    route = state.routes[state.index ?? state.routes.length - 1]!;
+    if (route.name !== EXPO_ROUTER_ROOT) names.push(route.name);
     state = route.state;
   }
-  if (path.length === 0) return undefined;
-  const names = path.map(r => r.name).filter(name => name !== EXPO_ROUTER_ROOT);
-  return {key: path.at(-1)!.key, name: names.join('/')};
+  return route && {key: route.key, name: names.join('/')};
 }
 
 const lastExpoRouterAction = () => performance.getEntriesByName(EXPO_ROUTER_ACTION).at(-1)?.startTime;
@@ -35,7 +34,7 @@ export function trackNavigation(ref: NavigationRef): () => void {
   const tracer = trace.getTracer('react-native-open-telemetry/navigation');
   let current: Screen | undefined;
   let actionStart: number | undefined;
-  let handledExpoAction = lastExpoRouterAction();
+  let handledExpoAction: number | undefined;
 
   const setScreenName = () => {
     const screen = focusedScreen(ref);
@@ -57,16 +56,15 @@ export function trackNavigation(ref: NavigationRef): () => void {
   };
 
   const onState = () => {
-    const start = takeStart();
+    const startTime = takeStart();
     const screen = focusedScreen(ref);
     if (!screen || screen.key === current?.key) return;
     const previous = current;
     current = screen;
     setGlobalAttributes({[SCREEN_NAME]: screen.name});
     if (!previous) return;
-    const end = Date.now();
-    const startTime = end - (performance.now() - start);
-    tracer.startSpan('navigation', {startTime, attributes: {[PREVIOUS_SCREEN]: previous.name}}, ROOT_CONTEXT).end(end);
+    const attributes = {[PREVIOUS_SCREEN]: previous.name};
+    tracer.startSpan('navigation', {startTime, attributes}, ROOT_CONTEXT).end(performance.now());
   };
 
   const unsubscribe = [ref.addListener('__unsafe_action__', onAction), ref.addListener('state', onState)];

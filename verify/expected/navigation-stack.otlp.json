@@ -22,8 +22,8 @@
               "spanId": "0a00000000000002",
               "name": "navigation",
               "kind": 1,
-              "startTimeUnixNano": "1797898659733144043",
-              "endTimeUnixNano": "1797898659736000000",
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
               "attributes": [
                 {
                   "key": "app.screen.name",
@@ -52,8 +52,8 @@
               "spanId": "0a00000000000004",
               "name": "navigation",
               "kind": 1,
-              "startTimeUnixNano": "1797898660266482178",
-              "endTimeUnixNano": "1797898660268000000",
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
               "attributes": [
                 {
                   "key": "app.screen.name",

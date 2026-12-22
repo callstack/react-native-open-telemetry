@@ -3,7 +3,7 @@ import {scenario} from '../harness/scenario';
 export default scenario(
   'navigation-stack',
   async ({tracer, at, navigation}) => {
-    if (!navigation) throw new Error('navigation-stack needs ctx.navigation');
+    if (!navigation) throw new Error('navigation scenarios need ctx.navigation');
     navigation.track();
     await navigation.open();
     tracer.startSpan('on_details', {startTime: at(300)}).end(at(400));
