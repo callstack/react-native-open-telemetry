@@ -118,8 +118,9 @@ would install the unpatched one. Drop the patch and the bundling, and make it a 
 0.37.2, all pinned exactly. SDK 58 is the newest Expo SDK (npm `latest`, 2026-11-24) and bundles the same RN as the bare
 app. Built locally with Xcode 27.1.
 
+- **Routing:** Expo Router (`expo-router/entry`); `app/index.tsx` renders the bare example's `ScenariosScreen`.
 - **Init: JS fallback.** No native init. `index.js` calls `startReactNativeSdk({serviceName: 'verify', exportConfig:
-  {url, headers: {'x-api-key': 'test'}}})` (no `serviceVersion`) before registering the bare example's
+  {url, headers: {'x-api-key': 'test'}}})` (no `serviceVersion`) before loading Expo Router and the
   `ScenariosScreen`, whose later `startReactNativeSdk()` calls get that first handle. Native reports `testMode` from its
   build flag; the config has no test fields.
 - **Metro:** `withOtel(mergeConfig(getDefaultConfig(__dirname), …))` with Expo's `getDefaultConfig`; same single-copy
@@ -192,6 +193,17 @@ The ratios are fixed at init, so `sampling.e2e.ts` launches the app with them: t
 reads the query string. `sampling-off` runs twice, by session and by trace. `sampling-ratio` picks a ratio between the
 second and third sequential JS trace IDs, so exactly two of four traces arrive. A session ratio between 0 and 1 is
 random by design; the unit tests cover the draw.
+
+## Navigation
+
+The bare app renders `ScenariosScreen` inside a React Navigation native stack, the Expo app through Expo Router
+(`example-expo/app/`). Only the `navigation-*` scenarios call `trackNavigation`, so no other expected file carries
+`app.screen.name` from it. Navigation spans run on the real clock, so `harness/normalize.ts` pins their times too, keeping
+only whether they lasted. The unit tests in `src/navigation/__tests__` check exact durations.
+
+The scenarios navigate from a task (`setTimeout`), as a press does. From inside an effect, React renders the new screen
+before the tracker's microtask runs, so with React Navigation `details.mounted` would carry the previous screen (README,
+known limitations; seen on android-bare).
 
 ## Failure scenarios
 
@@ -322,6 +334,9 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `sampling-off` | a ratio of 0, by session or by trace, exports no JS or native span | #45 | e2e (android-bare, ios-bare, web) | passing |
 | `sampling-ratio` | a trace ratio keeps exactly the expected traces | #45 | e2e (android-bare, ios-bare, web) | passing |
 | `sampling-parent-cross` | a not-sampled parent gives no exported child, JS to native and native to JS | #45 | e2e (android, ios) | passing |
+| `navigation-stack` | React Navigation: each screen change is one span, under the active span or a root without one; spans on the new screen, from its first effect on, carry its `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
+| `navigation-expo-router` | the same with Expo Router, except that the active span is lost in its queue, so every span is a root | #39 | e2e (android-expo, ios-expo, web) | passing |
+| `navigation-native-span` | a native span after navigating carries `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
 
 ### Adding a scenario
 

@@ -59,6 +59,14 @@ function pinHttpSpan(s: any) {
 const pinHttpScope = (scope: any) =>
   scope?.name ? {...scope, name: scope.name.replace(/(browser-instrumentation)\/(xhr|fetch)$/, '$1')} : scope;
 
+const LIVE_CLOCK_SCOPE = 'react-native-open-telemetry/navigation';
+
+const pinLiveClock = (s: any) => ({
+  ...s,
+  startTimeUnixNano: '0',
+  endTimeUnixNano: BigInt(s.endTimeUnixNano) > BigInt(s.startTimeUnixNano) ? '1000' : '0',
+});
+
 export function normalize(requests: OtlpJson[]): OtlpJson {
   const resources: any[] = [];
   for (const req of requests)
@@ -88,6 +96,7 @@ export function normalize(requests: OtlpJson[]): OtlpJson {
           ...s.scope,
           attributes: [...s.scope.attributes].sort(by(a => [a.key])),
         };
+      if (s.scope?.name === LIVE_CLOCK_SCOPE) s.spans = s.spans.map(pinLiveClock);
       s.spans = s.spans.map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId]));
     }
   }

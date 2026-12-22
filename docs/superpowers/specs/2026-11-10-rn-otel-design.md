@@ -1102,8 +1102,9 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
   low-end Android device (spike numbers are from an M-series Mac).
 - Instrumentations: press (JSX-runtime wrapping of `onPress`, trace root at native touch
   time), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
-  the JS→native carrier), navigation (React Navigation + Expo Router; consider contributing
-  to Apache-2.0 `@embrace-io/react-native-navigation` before forking), lifecycle
+  the JS→native carrier), navigation (built, #39: `trackNavigation(ref)` in the optional
+  `/navigation` subpath, no navigation library imported; `@embrace-io/react-native-navigation`
+  8.0.0 was tried and measures time on a screen, not a navigation), lifecycle
   (opentelemetry-android; ~50 lines on iOS), render (Profiler + links), long tasks.
 - React API: `trace()`, hooks, possibly a `'use trace'` directive.
 - Sessions (`session.id` read per span or on change — native rotates it), sampling
