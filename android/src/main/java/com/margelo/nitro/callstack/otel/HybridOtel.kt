@@ -3,6 +3,7 @@ package com.margelo.nitro.callstack.otel
 import androidx.annotation.Keep
 import com.callstack.otel.RNOtel
 import com.callstack.otel.core.CoreConfig
+import com.callstack.otel.core.EVERY_URL
 import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.OtelCore
 import com.callstack.otel.core.attributesOf
@@ -28,9 +29,18 @@ class HybridOtel : HybridOtelSpec() {
         maxLifetime = it.maxLifetime?.milliseconds,
         sampleRatio = it.sampleRatio ?: 1.0,
         traceRatio = it.traceRatio ?: 1.0,
+        ignoreUrls = it.ignoreUrls?.toList().orEmpty(),
+        propagateTraceHeaderCorsUrls = it.propagateTraceHeaderCorsUrls?.toList() ?: EVERY_URL,
       )
     })
-    return SeamInitResult(r.alreadyInitialized, r.testMode, r.traceRatio, r.error)
+    return SeamInitResult(
+      r.alreadyInitialized,
+      r.testMode,
+      r.traceRatio,
+      r.ignoreUrls.toTypedArray(),
+      r.propagateTraceHeaderCorsUrls.toTypedArray(),
+      r.error,
+    )
   }
 
   override fun handOff(spans: Array<SeamSpan>) {

@@ -18,7 +18,7 @@ public extension SeamConfig {
   /**
    * Create a new instance of `SeamConfig`.
    */
-  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], exportUrl: String, exportHeaders: [SeamAttribute], backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?) {
+  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], exportUrl: String, exportHeaders: [SeamAttribute], backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?) {
     self.init(std.string(serviceName), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = serviceVersion {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -58,6 +58,30 @@ public extension SeamConfig {
     }(), { () -> bridge.std__optional_double_ in
       if let __unwrappedValue = traceRatio {
         return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_std__vector_std__string__ in
+      if let __unwrappedValue = ignoreUrls {
+        return bridge.create_std__optional_std__vector_std__string__({ () -> bridge.std__vector_std__string_ in
+          var __vector = bridge.create_std__vector_std__string_(__unwrappedValue.count)
+          for __item in __unwrappedValue {
+            __vector.push_back(std.string(__item))
+          }
+          return __vector
+        }())
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_std__vector_std__string__ in
+      if let __unwrappedValue = propagateTraceHeaderCorsUrls {
+        return bridge.create_std__optional_std__vector_std__string__({ () -> bridge.std__vector_std__string_ in
+          var __vector = bridge.create_std__vector_std__string_(__unwrappedValue.count)
+          for __item in __unwrappedValue {
+            __vector.push_back(std.string(__item))
+          }
+          return __vector
+        }())
       } else {
         return .init()
       }
@@ -138,6 +162,30 @@ public extension SeamConfig {
       if bridge.has_value_std__optional_double_(self.__traceRatio) {
         let __unwrapped = bridge.get_std__optional_double_(self.__traceRatio)
         return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var ignoreUrls: [String]? {
+    return { () -> [String]? in
+      if bridge.has_value_std__optional_std__vector_std__string__(self.__ignoreUrls) {
+        let __unwrapped = bridge.get_std__optional_std__vector_std__string__(self.__ignoreUrls)
+        return __unwrapped.map({ __item in String(__item) })
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var propagateTraceHeaderCorsUrls: [String]? {
+    return { () -> [String]? in
+      if bridge.has_value_std__optional_std__vector_std__string__(self.__propagateTraceHeaderCorsUrls) {
+        let __unwrapped = bridge.get_std__optional_std__vector_std__string__(self.__propagateTraceHeaderCorsUrls)
+        return __unwrapped.map({ __item in String(__item) })
       } else {
         return nil
       }

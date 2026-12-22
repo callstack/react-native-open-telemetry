@@ -23,6 +23,8 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
     exportHeaders: attrs(c.exportConfig.headers),
     ...c.session,
     ...(c.traceRatio !== undefined ? {traceRatio: c.traceRatio} : {}),
+    ...(c.ignoreUrls ? {ignoreUrls: c.ignoreUrls} : {}),
+    ...(c.propagateTraceHeaderCorsUrls ? {propagateTraceHeaderCorsUrls: c.propagateTraceHeaderCorsUrls} : {}),
   };
 }
 
@@ -60,8 +62,10 @@ function start(config: SdkConfig | undefined): SdkHandle {
     }
     return noopHandle();
   }
-  if (result.alreadyInitialized && (config?.exportConfig ?? config?.session ?? config?.traceRatio) !== undefined) {
-    console.warn(`${TAG} native was initialized first; the JS exportConfig, session and traceRatio are ignored.`);
+  const ignored = (['exportConfig', 'session', 'traceRatio', 'ignoreUrls', 'propagateTraceHeaderCorsUrls'] as const)
+    .filter(key => config?.[key] !== undefined);
+  if (result.alreadyInitialized && ignored.length > 0) {
+    console.warn(`${TAG} native was initialized first; ignored from JS: ${ignored.join(', ')}.`);
   }
 
   attachGlobalAttributes(native);
@@ -77,7 +81,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
       new NativeHandOffProcessor(native),
     ],
   });
-  return register(provider, [/.*/]);
+  return register(provider, result);
 }
 
 export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);

@@ -16,6 +16,8 @@ func startOtel() {
   RNOtel.start { c in
     c.serviceName = "verify"
     c.traceRatio = testOption("trace-ratio").flatMap(Double.init) ?? 1
+    c.ignoreUrls = ["*/echo?ignored"]
+    if let url = testOption("propagate-urls") { c.propagateTraceHeaderCorsUrls = [url] }
     c.session = .init(sampleRatio: testOption("session-sample-ratio").flatMap(Double.init) ?? 1)
     c.export = .init(url: testOption("export-url") ?? "http://localhost:4318/v1/traces", headers: ["x-api-key": "test"])
   }

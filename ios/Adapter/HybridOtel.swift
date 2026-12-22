@@ -11,9 +11,11 @@ class HybridOtel: HybridOtelSpec {
                                            uniquingKeysWith: { _, last in last }),
                  backgroundInactivityTimeout: $0.backgroundInactivityTimeout.map { $0 / 1000 },
                  maxLifetime: $0.maxLifetime.map { $0 / 1000 },
-                 sampleRatio: $0.sampleRatio ?? 1, traceRatio: $0.traceRatio ?? 1)
+                 sampleRatio: $0.sampleRatio ?? 1, traceRatio: $0.traceRatio ?? 1,
+                 ignoreUrls: $0.ignoreUrls ?? [], propagateTraceHeaderCorsUrls: $0.propagateTraceHeaderCorsUrls ?? everyUrl)
     })
-    return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: r.traceRatio, error: r.error)
+    return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: r.traceRatio,
+                          ignoreUrls: r.ignoreUrls, propagateTraceHeaderCorsUrls: r.propagateTraceHeaderCorsUrls, error: r.error)
   }
 
   func handOff(spans: [SeamSpan]) throws {

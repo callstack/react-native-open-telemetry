@@ -88,7 +88,8 @@ package final class OtelCore {
       if var s = state { s.alreadyInitialized = true; return s }
       guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
       let err = validateExportUrl(config.exportUrl) ?? validateTraceRatio(config.traceRatio)
-      let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio)
+      let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
+                              ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls)
       if err == nil { instance = OtelCore(config: config, testMode: testMode, distroVersion: distroVersion) }
       state = result
       return result

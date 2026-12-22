@@ -31,12 +31,12 @@ namespace margelo::nitro::callstack::otel { struct SeamScope; }
 #include "SeamInitResult.hpp"
 #include "JSeamInitResult.hpp"
 #include <string>
+#include <vector>
 #include <optional>
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/JPromise.hpp>
 #include <NitroModules/JUnit.hpp>
 #include "SeamAttribute.hpp"
-#include <vector>
 #include "JSeamAttribute.hpp"
 #include <variant>
 #include "JAttrValue.hpp"

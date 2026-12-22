@@ -25,7 +25,9 @@ import nestRaf from './nest-raf';
 import nestTimersMicrotasks from './nest-timers-microtasks';
 import networkExportNotTraced from './network-export-not-traced';
 import networkFetchJs from './network-fetch-js';
+import networkIgnoredUrl from './network-ignored-url';
 import networkNoDoubleSpan from './network-no-double-span';
+import networkPropagationTarget from './network-propagation-target';
 import neverSettlingPromise from './never-settling-promise';
 import oddAttributes from './odd-attributes';
 import richSpan from './rich-span';
@@ -38,4 +40,4 @@ import sessionMaxLifetimeWeb from './session-max-lifetime-web';
 import sessionMaxLifetime from './session-max-lifetime';
 import sessionRotation from './session-rotation';
 
-export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, networkExportNotTraced, networkFetchJs, networkNoDoubleSpan, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, samplingOff, samplingParentCross, samplingRatio, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];
+export const allScenarios = (): Scenario[] => [asyncGenerator, backgroundFlush, batchingSharedQueue, capturedThen, collectorDown, concurrentInterleaved, crossJsToNative, crossNativeToJs, errorInCallback, eventEmitterListener, exportHeaders, fastRefreshIdempotent, flushAfterReload, globalAttributesAfterReload, globalAttributesNative, globalAttributes, handoffBasic, intervalNewRoot, nativeInitFailure, nestAfterAwait, nestPromiseAllRace, nestRaf, nestTimersMicrotasks, networkExportNotTraced, networkFetchJs, networkIgnoredUrl, networkNoDoubleSpan, networkPropagationTarget, neverSettlingPromise, oddAttributes, richSpan, rootNoLeak, samplingOff, samplingParentCross, samplingRatio, sessionAttribute, sessionMaxLifetimeWeb, sessionMaxLifetime, sessionRotation];

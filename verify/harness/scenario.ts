@@ -10,6 +10,7 @@ export type ScenarioCtx = {
   at(us: number): HrTime;
   native?: TestNative;
   echoUrl?: string;
+  crossOriginEchoUrl?: string;
   forceFlush?: () => Promise<void>;
   setGlobalAttributes?: (update: Record<string, AttributeValue | null>) => void;
   backgrounded?: () => Promise<void>;

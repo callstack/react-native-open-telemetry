@@ -1,7 +1,7 @@
 import {ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
-import type {Otel, SeamAttribute, SeamConfig, SeamSession, SeamSpan} from '../../native/Otel.nitro';
+import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamSession, SeamSpan} from '../../native/Otel.nitro';
 import {MARKER} from '../../context/patch';
 import {DEGRADED_ATTR, markDegraded} from '../../context/scope';
 import {getOtel} from '../../native/otel';
@@ -19,7 +19,10 @@ function fakeOtel({
   error,
   globals = {},
   traceRatio = 1,
-}: {initialized?: boolean; testMode?: boolean; error?: string; traceRatio?: number; globals?: Record<string, SeamAttribute['value']>} = {}) {
+  ignoreUrls = [],
+  propagateTraceHeaderCorsUrls = ['*'],
+}: Partial<SeamInitResult> & {initialized?: boolean; globals?: Record<string, SeamAttribute['value']>} = {}) {
+  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls};
   const calls: (SeamConfig | undefined)[] = [];
   const spans: SeamSpan[] = [];
   const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
@@ -27,11 +30,11 @@ function fakeOtel({
     getSession: jest.fn(() => ({...session})),
     initialize(cfg?: SeamConfig) {
       calls.push(cfg);
-      if (error) return {alreadyInitialized: initialized, testMode, traceRatio, error};
-      if (initialized) return {alreadyInitialized: true, testMode, traceRatio};
-      if (!cfg) return {alreadyInitialized: false, testMode, traceRatio, error: 'no config'};
+      if (error) return {alreadyInitialized: initialized, ...resolved, error};
+      if (initialized) return {alreadyInitialized: true, ...resolved};
+      if (!cfg) return {alreadyInitialized: false, ...resolved, error: 'no config'};
       initialized = true;
-      return {alreadyInitialized: false, testMode, traceRatio};
+      return {alreadyInitialized: false, ...resolved};
     },
     handOff: (s: SeamSpan[]) => spans.push(...s),
     flush: async () => {},
@@ -272,10 +275,12 @@ describe('network', () => {
     delete (globalThis as any).XMLHttpRequest;
   });
 
-  test.each([
+  const FETCHES = [
     ['native fetch', fakeFetch],
     ['fetch on top of XMLHttpRequest', fetchOnXhr],
-  ])('%s: one client span, its traceparent reaches any origin', async (_, impl) => {
+  ] as const;
+
+  test.each(FETCHES)('%s: one client span, its traceparent reaches any origin', async (_, impl) => {
     globalThis.fetch = impl as typeof fetch;
     const {spans} = fakeOtel({initialized: true});
     startReactNativeSdk();
@@ -284,19 +289,42 @@ describe('network', () => {
     expect(spanAttrs(spans[0]!)).toMatchObject({'http.request.method': 'GET', 'url.full': API, 'http.response.status_code': 200});
     expect(sent).toEqual([{url: API, traceparent: `00-${spans[0]!.context.traceId}-${spans[0]!.context.spanId}-01`}]);
   });
+
+  test.each(FETCHES)('%s: the URL lists native returns decide the span and the traceparent', async (_, impl) => {
+    globalThis.fetch = impl as typeof fetch;
+    const {spans} = fakeOtel({
+      initialized: true,
+      ignoreUrls: ['*/health?full', 'https://exact.example.com/a'],
+      propagateTraceHeaderCorsUrls: ['https://*.example.com/*'],
+    });
+    startReactNativeSdk({ignoreUrls: ['*'], propagateTraceHeaderCorsUrls: []});
+    const urls = [
+      'https://api.example.com/health?full',
+      'https://exact.example.com/a',
+      'https://exact.example.com/a/b',
+      'https://api.examplexcom/a',
+    ];
+    for (const url of urls) await fetch(url);
+    expect(spans.map(s => spanAttrs(s)['url.full'])).toEqual(urls.slice(2));
+    expect(sent.map(({traceparent}) => traceparent !== null)).toEqual([false, false, true, false]);
+  });
 });
 
-test('the sampling ratios reach native', () => {
+test('the sampling ratios and URL lists reach native', () => {
   const {calls} = fakeOtel();
-  startReactNativeSdk({...CONFIG, session: {sampleRatio: 0.25}, traceRatio: 0});
-  expect(calls[0]).toMatchObject({sampleRatio: 0.25, traceRatio: 0});
+  const lists = {ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: []};
+  startReactNativeSdk({...CONFIG, session: {sampleRatio: 0.25}, traceRatio: 0, ...lists});
+  expect(calls[0]).toMatchObject({sampleRatio: 0.25, traceRatio: 0, ...lists});
 });
 
-test('sampling ratios given after a native-first init are ignored with a warning', () => {
-  fakeOtel({initialized: true});
-  startReactNativeSdk({traceRatio: 0});
-  expect(warn).toHaveBeenCalledTimes(1);
-});
+test.each([{traceRatio: 0}, {ignoreUrls: ['*']}, {propagateTraceHeaderCorsUrls: []}])(
+  '%j given after a native-first init is ignored with a warning',
+  config => {
+    fakeOtel({initialized: true});
+    startReactNativeSdk(config);
+    expect(warn).toHaveBeenCalledTimes(1);
+  },
+);
 
 test.each([
   [true, false, ['stale_root', 'child_of_open', 'open']],

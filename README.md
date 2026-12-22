@@ -12,7 +12,7 @@ Best in class observability brought to React Native.
 * **One trace across JS and Native**, exported together
 * Context carried through `await`, promises and timers
 * **Sessions**: `session.id` and `session.previous_id` on every JS and native span
-* `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. `traceparent` goes to every URL on Android and iOS, and to the page's own origin on web
+* `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. [Choose](#network) which URLs are traced and which receive `traceparent`
 * **Sampling** by session and by trace, with the same decision in JS and native
 * **Web**, **Android** and **iOS** support
 
@@ -183,6 +183,24 @@ startReactNativeSdk({ session: { sampleRatio: 0.25 }, traceRatio: 0.1 });
 ```
 
 Child spans always follow their parent, across JS and native, so a trace that is open when the session changes is kept or dropped as a whole. On iOS, `traceRatio` always keeps a new native trace that links to a sampled span (opentelemetry-swift's own rule).
+
+### Network
+
+Requests to `ignoreUrls` create no span and carry no `traceparent`. `propagateTraceHeaderCorsUrls` lists the URLs that receive `traceparent`. Without it, every URL does on Android and iOS; list your own servers to keep trace IDs away from third parties. On web the page's own origin always receives it, and nothing else does unless listed. Set both where you init the SDK; JS follows native.
+
+```kt
+RNOtel.start(this) { ignoreUrls = listOf("*/health"); propagateTraceHeaderCorsUrls = listOf("https://api.my-app.com/*") }
+```
+
+```swift
+RNOtel.start { c in c.ignoreUrls = ["*/health"]; c.propagateTraceHeaderCorsUrls = ["https://api.my-app.com/*"] }
+```
+
+```js
+startReactNativeSdk({ ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: ['https://api.my-app.com/*'] });
+```
+
+An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URL is never traced. For now the lists apply to requests made from JS.
 
 ### 3. Connect JS and Native spans (optional)
 

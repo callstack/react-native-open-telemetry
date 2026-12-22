@@ -202,6 +202,19 @@ test('fetch: one client span per request, none for our own exports', async () =>
   expect(exporter.getFinishedSpans().map(s => s.attributes['url.full'])).toEqual(['https://api.example.com/orders']);
 });
 
+test('ignored URLs get no span; only propagation targets get a traceparent', async () => {
+  const h = startReactNativeSdk({
+    ...CONFIG,
+    ignoreUrls: ['https://ads.example.com/*'],
+    propagateTraceHeaderCorsUrls: ['https://api.example.com/*'],
+  });
+  const exported = jest.spyOn(h.tracerProvider.getTracer('t').constructor.prototype, 'startSpan');
+  for (const host of ['ads', 'api', 'cdn']) await fetch(`https://${host}.example.com/a`);
+  expect(exported).toHaveBeenCalledTimes(2);
+  expect(fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers).has('traceparent'))).toEqual([false, true, false]);
+  await h.shutdown();
+});
+
 test.each([{session: {sampleRatio: 0}}, {traceRatio: 0}])('%j exports nothing', sampling => {
   const exporter = new InMemorySpanExporter();
   const h = startReactNativeSdk({...CONFIG, ...sampling, spanProcessors: [new SimpleSpanProcessor({exporter})]});

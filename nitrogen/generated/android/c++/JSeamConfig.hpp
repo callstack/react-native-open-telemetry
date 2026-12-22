@@ -55,6 +55,10 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<jni::JDouble> sampleRatio = this->getFieldValue(fieldSampleRatio);
       static const auto fieldTraceRatio = clazz->getField<jni::JDouble>("traceRatio");
       jni::local_ref<jni::JDouble> traceRatio = this->getFieldValue(fieldTraceRatio);
+      static const auto fieldIgnoreUrls = clazz->getField<jni::JArrayClass<jni::JString>>("ignoreUrls");
+      jni::local_ref<jni::JArrayClass<jni::JString>> ignoreUrls = this->getFieldValue(fieldIgnoreUrls);
+      static const auto fieldPropagateTraceHeaderCorsUrls = clazz->getField<jni::JArrayClass<jni::JString>>("propagateTraceHeaderCorsUrls");
+      jni::local_ref<jni::JArrayClass<jni::JString>> propagateTraceHeaderCorsUrls = this->getFieldValue(fieldPropagateTraceHeaderCorsUrls);
       return SeamConfig(
         serviceName->toStdString(),
         serviceVersion != nullptr ? std::make_optional(serviceVersion->toStdString()) : std::nullopt,
@@ -82,7 +86,27 @@ namespace margelo::nitro::callstack::otel {
         backgroundInactivityTimeout != nullptr ? std::make_optional(backgroundInactivityTimeout->value()) : std::nullopt,
         maxLifetime != nullptr ? std::make_optional(maxLifetime->value()) : std::nullopt,
         sampleRatio != nullptr ? std::make_optional(sampleRatio->value()) : std::nullopt,
-        traceRatio != nullptr ? std::make_optional(traceRatio->value()) : std::nullopt
+        traceRatio != nullptr ? std::make_optional(traceRatio->value()) : std::nullopt,
+        ignoreUrls != nullptr ? std::make_optional([&](auto&& __input) {
+          size_t __size = __input->size();
+          std::vector<std::string> __vector;
+          __vector.reserve(__size);
+          for (size_t __i = 0; __i < __size; __i++) {
+            auto __element = __input->getElement(__i);
+            __vector.push_back(__element->toStdString());
+          }
+          return __vector;
+        }(ignoreUrls)) : std::nullopt,
+        propagateTraceHeaderCorsUrls != nullptr ? std::make_optional([&](auto&& __input) {
+          size_t __size = __input->size();
+          std::vector<std::string> __vector;
+          __vector.reserve(__size);
+          for (size_t __i = 0; __i < __size; __i++) {
+            auto __element = __input->getElement(__i);
+            __vector.push_back(__element->toStdString());
+          }
+          return __vector;
+        }(propagateTraceHeaderCorsUrls)) : std::nullopt
       );
     }
 
@@ -92,7 +116,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamConfig::javaobject> fromCpp(const SeamConfig& value) {
-      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>);
+      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -123,7 +147,27 @@ namespace margelo::nitro::callstack::otel {
         value.backgroundInactivityTimeout.has_value() ? jni::JDouble::valueOf(value.backgroundInactivityTimeout.value()) : nullptr,
         value.maxLifetime.has_value() ? jni::JDouble::valueOf(value.maxLifetime.value()) : nullptr,
         value.sampleRatio.has_value() ? jni::JDouble::valueOf(value.sampleRatio.value()) : nullptr,
-        value.traceRatio.has_value() ? jni::JDouble::valueOf(value.traceRatio.value()) : nullptr
+        value.traceRatio.has_value() ? jni::JDouble::valueOf(value.traceRatio.value()) : nullptr,
+        value.ignoreUrls.has_value() ? [&](auto&& __input) {
+          size_t __size = __input.size();
+          jni::local_ref<jni::JArrayClass<jni::JString>> __array = jni::JArrayClass<jni::JString>::newArray(__size);
+          for (size_t __i = 0; __i < __size; __i++) {
+            const auto& __element = __input[__i];
+            auto __elementJni = jni::make_jstring(__element);
+            __array->setElement(__i, *__elementJni);
+          }
+          return __array;
+        }(value.ignoreUrls.value()) : nullptr,
+        value.propagateTraceHeaderCorsUrls.has_value() ? [&](auto&& __input) {
+          size_t __size = __input.size();
+          jni::local_ref<jni::JArrayClass<jni::JString>> __array = jni::JArrayClass<jni::JString>::newArray(__size);
+          for (size_t __i = 0; __i < __size; __i++) {
+            const auto& __element = __input[__i];
+            auto __elementJni = jni::make_jstring(__element);
+            __array->setElement(__i, *__elementJni);
+          }
+          return __array;
+        }(value.propagateTraceHeaderCorsUrls.value()) : nullptr
       );
     }
   };

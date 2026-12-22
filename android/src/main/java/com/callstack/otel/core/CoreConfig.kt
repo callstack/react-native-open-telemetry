@@ -3,6 +3,8 @@ package com.callstack.otel.core
 import io.opentelemetry.api.common.Attributes
 import kotlin.time.Duration
 
+val EVERY_URL = listOf("*")
+
 data class CoreConfig(
   val serviceName: String,
   val serviceVersion: String? = null,
@@ -13,6 +15,8 @@ data class CoreConfig(
   val maxLifetime: Duration? = null,
   val sampleRatio: Double = 1.0,
   val traceRatio: Double = 1.0,
+  val ignoreUrls: List<String> = emptyList(),
+  val propagateTraceHeaderCorsUrls: List<String> = EVERY_URL,
 )
 
 data class InitResult(
@@ -20,6 +24,8 @@ data class InitResult(
   val testMode: Boolean,
   val error: String? = null,
   val traceRatio: Double = 1.0,
+  val ignoreUrls: List<String> = emptyList(),
+  val propagateTraceHeaderCorsUrls: List<String> = EVERY_URL,
 )
 
 fun validateTraceRatio(ratio: Double): String? =

@@ -8,6 +8,8 @@ internal fun Application.startOtel() {
   RNOtel.start(this) {
     serviceName = "verify"
     traceRatio = testOption("trace-ratio")?.toDouble() ?: 1.0
+    ignoreUrls = listOf("*/echo?ignored")
+    testOption("propagate-urls")?.let { propagateTraceHeaderCorsUrls = listOf(it) }
     session { sampleRatio = testOption("session-sample-ratio")?.toDouble() ?: 1.0 }
     export {
       url = testOption("export-url") ?: "http://10.0.2.2:4318/v1/traces"

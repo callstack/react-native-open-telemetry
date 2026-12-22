@@ -95,7 +95,7 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
       state?.let { return it.copy(alreadyInitialized = true) }
       if (config == null) return InitResult(false, testMode, "not initialized: no config")
       val err = validateExportUrl(config.exportUrl) ?: validateTraceRatio(config.traceRatio)
-      val result = InitResult(false, testMode, err, config.traceRatio)
+      val result = InitResult(false, testMode, err, config.traceRatio, config.ignoreUrls, config.propagateTraceHeaderCorsUrls)
       if (err == null) {
         try { instance = OtelCore(config, testMode, distroVersion) } catch (e: Exception) {
           return InitResult(false, testMode, "init failed: ${e.message}").also { state = it }

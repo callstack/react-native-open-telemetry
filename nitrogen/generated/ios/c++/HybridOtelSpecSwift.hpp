@@ -35,10 +35,10 @@ namespace margelo::nitro::callstack::otel { struct SeamSession; }
 
 #include "SeamInitResult.hpp"
 #include <string>
+#include <vector>
 #include <optional>
 #include "SeamConfig.hpp"
 #include "SeamAttribute.hpp"
-#include <vector>
 #include <variant>
 #include "SeamSpan.hpp"
 #include "SeamSpanContext.hpp"

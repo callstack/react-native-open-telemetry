@@ -108,6 +108,9 @@ would install the unpatched one. Drop the patch and the bundling, and make it a 
   times and host. It also merges the `/xhr` and `/fetch` scopes: bare React Native `fetch` runs on `XMLHttpRequest`.
 - **`traceparent`:** the collector's `POST /echo` returns the one it received. On web the harness routes the page's own
   `/echo` to it, because `traceparent` goes to the same origin only.
+- **URL lists:** every app ignores `*/echo?ignored`. `network-propagation-target` launches the bare apps with one native
+  target, so the other scenarios run on the native default (every URL); the Expo app sets the same target in JS. Both
+  scenarios cover JS requests only: native requests are not traced until #65 and #66.
 
 ## Expo app
 
@@ -313,6 +316,8 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `session-max-lifetime-web` | JS spans after the max lifetime carry the new `session.id` | #44 | e2e (web) | passing |
 | `network-fetch-js` | a JS `fetch` is one client span under the active span, and the server receives its `traceparent` | #64 | e2e | passing |
 | `network-no-double-span` | one `fetch` and one `XMLHttpRequest` are exactly one client span each | #64 | e2e | passing |
+| `network-ignored-url` | a JS request to an ignored URL creates no span and carries no `traceparent` | #46 | e2e | passing |
+| `network-propagation-target` | `traceparent` reaches only the URLs in `propagateTraceHeaderCorsUrls` | #46 | e2e | passing |
 | `network-export-not-traced` | OTLP exports create no spans | #64 | e2e | passing |
 | `sampling-off` | a ratio of 0, by session or by trace, exports no JS or native span | #45 | e2e (android-bare, ios-bare, web) | passing |
 | `sampling-ratio` | a trace ratio keeps exactly the expected traces | #45 | e2e (android-bare, ios-bare, web) | passing |
