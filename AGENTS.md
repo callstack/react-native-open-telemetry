@@ -16,7 +16,7 @@ sampler, an exporter, ID or time handling, or config parsing, find the upstream 
 | --- | --- |
 | JS and web | [opentelemetry-js](https://github.com/open-telemetry/opentelemetry-js), [-js-contrib](https://github.com/open-telemetry/opentelemetry-js-contrib), [-browser](https://github.com/open-telemetry/opentelemetry-browser) |
 | Android | [opentelemetry-java](https://github.com/open-telemetry/opentelemetry-java), [-java-instrumentation](https://github.com/open-telemetry/opentelemetry-java-instrumentation), [-java-contrib](https://github.com/open-telemetry/opentelemetry-java-contrib), [-android](https://github.com/open-telemetry/opentelemetry-android) |
-| iOS | [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift), [-swift-core](https://github.com/open-telemetry/opentelemetry-swift-core) |
+| iOS | [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift) |
 | Names, defaults, behaviour | [semantic-conventions](https://github.com/open-telemetry/semantic-conventions), [-specification](https://github.com/open-telemetry/opentelemetry-specification), [-configuration](https://github.com/open-telemetry/opentelemetry-configuration) |
 | What other React Native SDKs do | [Sentry](https://github.com/getsentry/sentry-react-native), [Embrace](https://github.com/embrace-io/embrace-react-native-sdk), [Datadog](https://github.com/DataDog/dd-sdk-reactnative) |
 

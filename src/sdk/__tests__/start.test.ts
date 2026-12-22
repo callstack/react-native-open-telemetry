@@ -342,6 +342,19 @@ describe('network', () => {
     expect(spans.map(s => spanAttrs(s)['url.full'])).toEqual(urls.slice(2));
     expect(sent.map(({traceparent}) => traceparent !== null)).toEqual([false, false, true, false]);
   });
+
+  test('every React Native XMLHttpRequest is labelled, ignored ones too, so native can tell it from its own', () => {
+    const labels: string[] = [];
+    Object.assign(XMLHttpRequest.prototype, {setTrackingName: (name: string) => labels.push(name)});
+    fakeOtel({initialized: true, ignoreUrls: ['*/health']});
+    startReactNativeSdk();
+    for (const url of [API, 'https://api.example.com/health']) {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', url);
+      xhr.send();
+    }
+    expect(labels).toEqual([API, 'https://api.example.com/health']);
+  });
 });
 
 test('the sampling ratios and URL lists reach native', () => {

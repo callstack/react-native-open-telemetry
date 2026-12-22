@@ -14,7 +14,13 @@ class HybridTestNative: HybridTestNativeSpec {
   }
 
   func request(url: String, traceparent: String) throws -> Promise<String> {
-    .rejected(withError: URLError(.unsupportedURL))
+    guard let url = URL(string: url) else { throw URLError(.badURL) }
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    let send = { [request] in String(decoding: try await URLSession.shared.data(for: request).0, as: UTF8.self) }
+    guard let parent = RNOtel.contextFrom(traceparent: traceparent) else { return .async { try await send() } }
+    let parentSpan = DefaultTracer.instance.spanBuilder(spanName: "").setParent(parent).startSpan()
+    return .async { try await OpenTelemetry.instance.contextProvider.withActiveSpan(parentSpan, send) }
   }
 
   func reload() throws {

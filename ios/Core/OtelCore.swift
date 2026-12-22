@@ -2,6 +2,7 @@ import Foundation
 import OpenTelemetryApi
 import OpenTelemetryProtocolExporterHttp
 import OpenTelemetrySdk
+import URLSessionInstrumentation
 
 final class SequentialIds: IdGenerator, @unchecked Sendable {
   private let prefix: String
@@ -39,6 +40,7 @@ private final class LazyExporter: SpanExporter, @unchecked Sendable {
 package final class OtelCore {
   package let resource: Resource
   let tracerProvider: TracerProviderSdk
+  private let network: URLSessionInstrumentation
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: LazyExporter)?
   private var logs: (processor: BatchLogRecordProcessor, exporter: OtlpHttpLogExporter)?
@@ -72,6 +74,7 @@ package final class OtelCore {
       .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions)
     if let spans { b = b.add(spanProcessor: spans.processor) }
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
+    network = traceNetwork(tracerProvider.get(instrumentationName: "NSURLSession", instrumentationVersion: "1.0.0"), config: config)
   }
 
   package func handOff(_ ended: [ReadableSpan]) {
