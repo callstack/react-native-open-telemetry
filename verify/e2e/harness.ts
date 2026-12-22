@@ -79,6 +79,12 @@ export type ScenarioSteps = {
   afterDone?: () => Promise<void>;
 };
 
+const restartOnResponsiveDevice = (app: App) =>
+  app.restart().catch(e => {
+    if (e.code !== 'ENGINE_FAILURE') throw e;
+    return app.restart();
+  });
+
 export async function expectScenario(
   name: string,
   target: string,
@@ -88,7 +94,7 @@ export async function expectScenario(
   const s = allScenarios().find(x => x.name === name);
   if (!s) throw new Error(`unknown scenario ${name}`);
   test.skip(!s.targets.includes(platformOf(target)) && !s.targets.includes(target as Target), `${name} does not run on ${target}`);
-  await (steps.launch ? steps.launch() : app.restart());
+  await (steps.launch ? steps.launch() : restartOnResponsiveDevice(app));
 
   collector.begin(name, platformOf(target));
   steps.afterBegin?.();
