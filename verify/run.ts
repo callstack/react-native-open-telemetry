@@ -54,7 +54,7 @@ for (const s of stages) {
   try {
     await s.run(ctx);
   } catch (e) {
-    console.error(`FAILED ${s.name}: ${(e as Error).message}`);
+    console.error(`${process.env.GITHUB_ACTIONS ? '::error::' : ''}FAILED ${s.name}: ${(e as Error).message}`);
     process.exit(1);
   }
 }
