@@ -78,7 +78,7 @@ The fake collector listens on port 4318; the app reaches it at `10.0.2.2` (Andro
   cannot compile the apps, and a booted simulator overloads the 3-core `macos-26` and `xcode-27` runners
   ([actions/runner-images#15553](https://github.com/actions/runner-images/issues/15553)).
 - **Infrastructure or test failure:** see the result table in [AGENTS.md](../AGENTS.md#checks).
-- **Caches** are written on `v0` only and read by every pull request.
+- **Caches** are written on `main` only and read by every pull request.
 
 ## Network
 

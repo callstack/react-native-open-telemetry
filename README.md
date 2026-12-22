@@ -1,5 +1,8 @@
 # react-native-open-telemetry
 
+> [!IMPORTANT]
+> `main` is the unreleased v1, and this page describes it. npm serves 0.2.0, which has a different API: see the [0.2.0 docs](https://github.com/callstack/react-native-open-telemetry/tree/v0.2.0#readme).
+
 Best in class observability brought to React Native.
 
 * **OpenTelemetry** is a collection of APIs, SDKs, and tools developed by [OpenTelemetry](https://github.com/open-telemetry) to instrument, generate, collect, and export telemetry data. See [What is OpenTelemetry](https://opentelemetry.io/docs/what-is-opentelemetry/) for more information.

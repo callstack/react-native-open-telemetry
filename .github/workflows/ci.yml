@@ -4,11 +4,9 @@ on:
   push:
     branches:
       - main
-      - v0
   pull_request:
     branches:
       - main
-      - v0
   workflow_dispatch:
   merge_group:
     types:
@@ -72,7 +70,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: gradle/actions/setup-gradle@v4
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/v0' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Enable the Gradle build cache (setup-gradle persists it)
         run: printf '\norg.gradle.caching=true\n' >> example/android/gradle.properties
       - name: Cache native build outputs
@@ -164,7 +162,7 @@ jobs:
         working-directory: example
         run: bun run build:e2e:ios
       - name: Save Pods, Swift packages and compilation cache
-        if: github.ref == 'refs/heads/v0' && steps.native-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
@@ -205,7 +203,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: gradle/actions/setup-gradle@v4
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/v0' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Enable the Gradle build cache (setup-gradle persists it)
         run: printf '\norg.gradle.caching=true\n' >> example-expo/android/gradle.properties
       - name: Cache native build outputs
@@ -300,7 +298,7 @@ jobs:
         working-directory: example-expo
         run: bun run build:e2e:ios
       - name: Save Pods, Swift packages and compilation cache
-        if: github.ref == 'refs/heads/v0' && steps.native-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
