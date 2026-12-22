@@ -35,7 +35,16 @@ const backgrounded = (onWait: (waiting: boolean) => void) => () =>
     });
   });
 
-async function runScenario(name: string, onWait: (waiting: boolean) => void, navigation: ScenarioNavigation) {
+function RenderCrash(): null {
+  throw new TypeError('render');
+}
+
+async function runScenario(
+  name: string,
+  onWait: (waiting: boolean) => void,
+  navigation: ScenarioNavigation,
+  renderCrash: () => void,
+) {
   const s = allScenarios().find(x => x.name === name)!;
   const sdk = startReactNativeSdk();
   await s.run({
@@ -49,6 +58,7 @@ async function runScenario(name: string, onWait: (waiting: boolean) => void, nav
     setGlobalAttributes,
     backgrounded: backgrounded(onWait),
     navigation,
+    renderCrash,
   });
   if (!NO_FLUSH.has(name)) await sdk.forceFlush();
 }
@@ -64,9 +74,10 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
 
   const [running, setRunning] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
+  const [crashing, setCrashing] = useState(false);
   useEffect(() => {
     if (!running) return;
-    runScenario(running, setWaiting, navigation).then(
+    runScenario(running, setWaiting, navigation, () => setCrashing(true)).then(
       () => setStatus('done'),
       e => setStatus(`error ${String(e)}`),
     ).finally(() => setRunning(null));
@@ -91,6 +102,7 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
     <ScrollView contentContainerStyle={styles.container}>
       <Text testID="native-test-mode">{testMode}</Text>
       {status === 'done' && <Text testID="scenario-done">done</Text>}
+      {crashing && <RenderCrash />}
       {waiting && <Text testID="waiting-background">waiting for background</Text>}
       {status.startsWith('error') && <Text testID="scenario-error">{status}</Text>}
       {TEST_MODE && (

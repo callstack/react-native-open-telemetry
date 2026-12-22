@@ -1,5 +1,6 @@
 import {emptyResource} from '@opentelemetry/resources';
 import {AppState} from 'react-native';
+import {LoggerProvider} from '@opentelemetry/sdk-logs';
 import {TracerProvider} from '@opentelemetry/sdk-trace';
 import '../setup';
 import {NativeHandOffProcessor} from '../handoff/NativeHandOffProcessor';
@@ -9,6 +10,7 @@ import type {Otel, SeamConfig, SeamSignal} from '../native/Otel.nitro';
 import {getOtel} from '../native/otel';
 import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
 import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
+import {reportErrors} from './errors';
 import {noopHandle} from './noop';
 import {sessionProcessor, sessionSampler, type Session} from './session';
 import {register, startOnce, TAG} from './shared';
@@ -30,6 +32,8 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
     ...(c.propagateTraceHeaderCorsUrls ? {propagateTraceHeaderCorsUrls: c.propagateTraceHeaderCorsUrls} : {}),
   };
 }
+
+const FATAL_FLUSH_TIMEOUT_MS = 2000;
 
 function nativeSession(native: Otel): () => Session {
   let s = native.getSession();
@@ -73,17 +77,26 @@ function start(config: SdkConfig | undefined): SdkHandle {
 
   attachGlobalAttributes(native);
   const session = nativeSession(native);
+  const stampSession = sessionProcessor(session);
+  const handOff = new NativeHandOffProcessor(native);
   const provider = new TracerProvider({
     resource: emptyResource(),
     sampler: sessionSampler(session, result.traceRatio),
     ...(result.testMode ? {idGenerator: sequentialIds('0a')} : {}),
     spanProcessors: [
       globalAttributesProcessor,
-      sessionProcessor(session),
+      stampSession,
       ...(config?.spanProcessors ?? []),
-      new NativeHandOffProcessor(native),
+      handOff,
     ],
   });
+  if (result.logs) {
+    const loggerProvider = new LoggerProvider({
+      resource: emptyResource(),
+      processors: [globalAttributesProcessor, stampSession, handOff],
+    });
+    reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
+  }
   return register(provider, result);
 }
 

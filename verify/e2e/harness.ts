@@ -112,6 +112,7 @@ export type ScenarioSteps = {
   launch?: () => Promise<void>;
   afterBegin?: () => void;
   afterTap?: () => Promise<void>;
+  crashes?: boolean;
   doneTimeout?: number;
   afterDone?: () => Promise<void>;
 };
@@ -139,7 +140,8 @@ export async function expectScenario(
   try {
     await screen.getByTestId(`scenario-${name}`).tap();
     await steps.afterTap?.();
-    await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});
+    if (steps.crashes) await until(() => collector.received() > 0, 15_000);
+    else await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});
     await steps.afterDone?.();
   } finally {
     actual = await collector.end();

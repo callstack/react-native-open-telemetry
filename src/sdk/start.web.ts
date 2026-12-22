@@ -1,10 +1,13 @@
 import '../setup';
+import {OTLPLogExporter} from '@opentelemetry/exporter-logs-otlp-proto';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
 import {resourceFromAttributes} from '@opentelemetry/resources';
+import {BatchLogRecordProcessor, LoggerProvider} from '@opentelemetry/sdk-logs';
 import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@opentelemetry/sdk-trace';
 import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
 import pkg from 'react-native-open-telemetry/package.json';
 import {signals, type SdkConfig, type SdkHandle} from './config';
+import {reportErrors} from './errors.web';
 import {globalAttributesProcessor} from './globalAttributes';
 import {noopHandle} from './noop';
 import {sessionProcessor, sessionSampler, webSession} from './session';
@@ -49,20 +52,32 @@ function start(config: SdkConfig | undefined): SdkHandle {
   });
   const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
   const current = webSession(backgroundInactivityTimeout, maxLifetime, session?.sampleRatio ?? 1, testMode ? sequentialSessionId : newSessionId);
-  return register(
+  const stampSession = sessionProcessor(current);
+  const loggerProvider = logs && new LoggerProvider({
+    resource,
+    processors: [globalAttributesProcessor, stampSession, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
+  });
+  const handle = register(
     new TracerProvider({
       resource,
       sampler: sessionSampler(current, traceRatio),
       ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
       spanProcessors: [
         globalAttributesProcessor,
-        sessionProcessor(current),
+        stampSession,
         ...spanProcessors,
         ...(traces ? [new BatchSpanProcessor({exporter: new OTLPTraceExporter(traces)})] : []),
       ],
     }),
     config,
   );
+  if (!loggerProvider) return handle;
+  reportErrors(loggerProvider);
+  return {
+    ...handle,
+    forceFlush: async () => void (await Promise.all([handle.forceFlush(), loggerProvider.forceFlush()])),
+    shutdown: async () => void (await Promise.all([handle.shutdown(), loggerProvider.shutdown()])),
+  };
 }
 
 export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);
