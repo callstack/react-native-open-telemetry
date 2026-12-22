@@ -195,6 +195,12 @@ jobs:
           xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5
           xcrun simctl bootstatus e2e -b
           xcrun simctl spawn e2e launchctl bootout user/foreground/com.apple.apsd
+      - name: Wait until the simulator launches apps quickly (its first minutes saturate the runner)
+        timeout-minutes: 10
+        run: |
+          for launch in 1 2 3; do
+            until perl -e 'alarm 3; exec @ARGV' xcrun simctl launch --terminate-running-process e2e com.apple.Preferences; do sleep 5; done
+          done
       - name: e2e (ios-bare)
         timeout-minutes: 30
         env:
@@ -379,6 +385,12 @@ jobs:
           xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-5
           xcrun simctl bootstatus e2e -b
           xcrun simctl spawn e2e launchctl bootout user/foreground/com.apple.apsd
+      - name: Wait until the simulator launches apps quickly (its first minutes saturate the runner)
+        timeout-minutes: 10
+        run: |
+          for launch in 1 2 3; do
+            until perl -e 'alarm 3; exec @ARGV' xcrun simctl launch --terminate-running-process e2e com.apple.Preferences; do sleep 5; done
+          done
       - name: e2e (ios-expo)
         timeout-minutes: 30
         env:
