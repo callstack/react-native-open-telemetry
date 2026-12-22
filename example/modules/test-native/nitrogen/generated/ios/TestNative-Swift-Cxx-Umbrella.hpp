@@ -13,6 +13,7 @@ namespace margelo::nitro::callstack::testnative { class HybridTestNativeSpec; }
 
 // Include C++ defined types
 #include "HybridTestNativeSpec.hpp"
+#include <NitroModules/Promise.hpp>
 #include <NitroModules/Result.hpp>
 #include <exception>
 #include <memory>

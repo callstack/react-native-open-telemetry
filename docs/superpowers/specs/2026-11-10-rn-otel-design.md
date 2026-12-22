@@ -360,6 +360,9 @@ OTel data model.
 - **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
   match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
   `initialize` returns them to JS. Unset, `traceparent` goes to every URL on mobile and to the own origin on web.
+- **Native requests are opt-in per client** (Android: `RNOtel.callFactory(client)` over upstream's `createCallFactory`).
+  The clients React Native and Expo own are never traced, so a JS request cannot get a second span: natively an
+  `expo/fetch` request looks like any other, so skipping JS requests would need a marker header.
 - Option names mirror upstream (`startBrowserSdk`, declarative config schema) wherever
   upstream has a name. Rejected: OTel declarative config YAML (not supported by
   opentelemetry-swift or opentelemetry-android); a build-time baked config file (sugar).

@@ -20,6 +20,8 @@ import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.Tracer
 import io.opentelemetry.context.Context as OtelContext
+import okhttp3.Call
+import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -76,6 +78,11 @@ object RNOtel {
   @JvmStatic
   fun removeGlobalAttributes(vararg keys: String) {
     GlobalAttributes.update(Attributes.empty(), keys.toList())
+  }
+
+  @JvmStatic
+  fun callFactory(client: OkHttpClient): Call.Factory = Call.Factory { request ->
+    (OtelCore.instance?.network?.callFactoryFor(request.url.toString(), client) ?: client).newCall(request)
   }
 
   @JvmStatic

@@ -13,6 +13,10 @@ class HybridTestNative: HybridTestNativeSpec {
     return RNOtel.traceparentOf(span)
   }
 
+  func request(url: String, traceparent: String) throws -> Promise<String> {
+    .rejected(withError: URLError(.unsupportedURL))
+  }
+
   func reload() throws {
     DispatchQueue.main.async { RCTTriggerReloadCommandListeners("verify") }
   }

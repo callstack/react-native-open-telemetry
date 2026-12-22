@@ -16,6 +16,7 @@ namespace TestNative { class HybridTestNativeSpec_cxx; }
 
 #include <string>
 #include <vector>
+#include <NitroModules/Promise.hpp>
 
 #include "TestNative-Swift-Cxx-Umbrella.hpp"
 
@@ -69,6 +70,14 @@ namespace margelo::nitro::callstack::testnative {
     // Methods
     inline std::string doWork(const std::string& traceparent, const std::vector<double>& start, const std::vector<double>& end) override {
       auto __result = _swiftPart.doWork(traceparent, start, end);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::shared_ptr<Promise<std::string>> request(const std::string& url, const std::string& traceparent) override {
+      auto __result = _swiftPart.request(url, traceparent);
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

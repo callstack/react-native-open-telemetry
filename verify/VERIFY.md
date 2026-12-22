@@ -92,8 +92,8 @@ would install the unpatched one. Drop the patch and the bundling, and make it a 
 - **`traceparent`:** the collector's `POST /echo` returns the one it received. On web the harness routes the page's own
   `/echo` to it, because `traceparent` goes to the same origin only.
 - **URL lists:** every app ignores `*/echo?ignored`. `network-propagation-target` launches the bare apps with one native
-  target, so the other scenarios run on the native default (every URL); the Expo app sets the same target in JS. Both
-  scenarios cover JS requests only: native requests are not traced until #65 and #66.
+  target, so the other scenarios run on the native default (every URL); the Expo app sets the same target in JS. The
+  `network-native*` scenarios repeat them for requests made by TestNative (Android; iOS is #66).
 
 ## Errors
 
@@ -326,6 +326,9 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `network-no-double-span` | one `fetch` and one `XMLHttpRequest` are exactly one client span each | #64 | e2e | passing |
 | `network-ignored-url` | a JS request to an ignored URL creates no span and carries no `traceparent` | #46 | e2e | passing |
 | `network-propagation-target` | `traceparent` reaches only the URLs in `propagateTraceHeaderCorsUrls` | #46 | e2e | passing |
+| `network-native` | a native request is one client span under the native span, and the server receives its `traceparent` | #65 | e2e (android) | passing |
+| `network-native-ignored-url` | a native request to an ignored URL creates no span and carries no `traceparent` | #65 | e2e (android) | passing |
+| `network-native-propagation-target` | native requests send `traceparent` only to the URLs in `propagateTraceHeaderCorsUrls` | #65 | e2e (android) | passing |
 | `network-export-not-traced` | OTLP exports create no spans | #64 | e2e | passing |
 | `sampling-off` | a ratio of 0, by session or by trace, exports no JS or native span | #45 | e2e (android-bare, ios-bare, web) | passing |
 | `sampling-ratio` | a trace ratio keeps exactly the expected traces | #45 | e2e (android-bare, ios-bare, web) | passing |

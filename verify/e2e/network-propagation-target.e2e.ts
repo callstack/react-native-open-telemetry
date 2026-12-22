@@ -1,5 +1,6 @@
 import {anyTargetWith, expectScenario} from './harness';
 
-anyTargetWith('network-propagation-target', {'propagate-urls': '*:4318/echo'}, async ({launch, target, ...fixtures}) => {
-  await expectScenario('network-propagation-target', target, fixtures, target.endsWith('-bare') ? {launch} : {});
-});
+for (const name of ['network-propagation-target', 'network-native-propagation-target'])
+  anyTargetWith(name, {'propagate-urls': '*:4318/echo'}, async ({launch, target, ...fixtures}) => {
+    await expectScenario(name, target, fixtures, target.endsWith('-bare') ? {launch} : {});
+  });

@@ -12,6 +12,7 @@ const OWN_FILE = new Set([
   'sampling-off',
   'sampling-ratio',
   'network-propagation-target',
+  'network-native-propagation-target',
   'js-error-uncaught',
   'js-error-render',
 ]);

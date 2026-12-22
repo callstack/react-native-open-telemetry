@@ -5,7 +5,15 @@ import com.callstack.otel.RNOtel
 import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.ReactApplication
 import com.margelo.nitro.NitroModules
+import com.margelo.nitro.core.Promise
+import java.io.IOException
 import java.util.concurrent.TimeUnit
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 
 @DoNotStrip
 @Keep
@@ -17,6 +25,21 @@ class HybridTestNative : HybridTestNativeSpec() {
       .startSpan()
     span.end(nanos(end), TimeUnit.NANOSECONDS)
     return RNOtel.traceparentOf(span)
+  }
+
+  private val http = RNOtel.callFactory(OkHttpClient())
+
+  override fun request(url: String, traceparent: String): Promise<String> {
+    val promise = Promise<String>()
+    val request = Request.Builder().url(url).post(ByteArray(0).toRequestBody()).build()
+    RNOtel.contextFrom(traceparent).makeCurrent().use {
+      http.newCall(request).enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) = promise.reject(e)
+
+        override fun onResponse(call: Call, response: Response) = response.use { promise.resolve(it.body!!.string()) }
+      })
+    }
+    return promise
   }
 
   override fun reload() {
