@@ -10,5 +10,5 @@ export default scenario(
     tracer.startSpan('server_received', {startTime: at(30), attributes: {traceparent}}).end(at(40));
     checkout.end(at(50));
   },
-  {runners: ['e2e'], targets: ['android']},
+  {runners: ['e2e'], targets: ['android', 'ios']},
 );

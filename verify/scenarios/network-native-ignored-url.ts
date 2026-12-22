@@ -7,5 +7,5 @@ export default scenario(
     const {traceparent = 'none'} = JSON.parse(await native.request(`${echoUrl}?ignored`, ''));
     tracer.startSpan('server_received', {startTime: at(0), attributes: {traceparent}}).end(at(10));
   },
-  {runners: ['e2e'], targets: ['android']},
+  {runners: ['e2e'], targets: ['android', 'ios']},
 );

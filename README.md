@@ -216,7 +216,17 @@ startReactNativeSdk({ ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: ['
 
 An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URL is never traced.
 
-**Requests made by native code** (Android only for now) are traced once you wrap the client. `RNOtel.callFactory` returns an OkHttp `Call.Factory`, which Retrofit accepts too:
+**Requests made by native code** are traced too. On iOS this is automatic for `URLSession`: nothing to wrap, and requests of third-party SDKs are included, so set the lists above if you don't want them. The request is a child of the active span:
+
+```swift
+try await RNOtel.tracer("payments").spanBuilder(spanName: "pay").withActiveSpan { _ in
+  try await URLSession.shared.data(for: request)
+}
+```
+
+For work started from JS, add `.setParent(context)` with the context from `RNOtel.contextFrom(traceparent:)`. `<Image>` loads are not traced, and a background `URLSession` transfer loses its span if the app is terminated before it finishes.
+
+On Android you wrap the client. `RNOtel.callFactory` returns an OkHttp `Call.Factory`, which Retrofit accepts too:
 
 ```kt
 val http = RNOtel.callFactory(OkHttpClient())

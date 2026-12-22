@@ -59,8 +59,8 @@ nesting**, to a collector — on iOS, Android and web.
 - Upstream versions at time of writing: `@opentelemetry/api` 1.10, OTel JS stable 3.1.x /
   experimental 0.301.x (`@opentelemetry/sdk-trace` replaced `sdk-trace-base`/`-web` in 3.0),
   `@opentelemetry/browser-sdk` (lives in `open-telemetry/opentelemetry-browser`, pre-1.0),
-  otel-java (stable), opentelemetry-swift 2.6.
-- Nitro Modules 0.37.x (pre-1.0). Requires Xcode ≥ 27.0 (the opentelemetry-swift 2.6 dependencies need Swift 6.4), NDK ≥ 27. Pin the supported range
+  otel-java (stable), opentelemetry-swift 3.0.
+- Nitro Modules 0.37.x (pre-1.0). Requires Xcode ≥ 27.0 (the opentelemetry-swift dependencies need Swift 6.4), NDK ≥ 27. Pin the supported range
   and document it; `react-native-nitro-modules` is a peer dependency the app installs.
 - Bare RN and Expo must both work. Expo config plugins only run in `expo prebuild`, so
   nothing essential may depend on a plugin.
@@ -360,7 +360,10 @@ OTel data model.
 - **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
   match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
   `initialize` returns them to JS. Unset, `traceparent` goes to every URL on mobile and to the own origin on web.
-- **Native requests are opt-in per client** (Android: `RNOtel.callFactory(client)` over upstream's `createCallFactory`).
+- **Native requests on iOS are traced automatically** by upstream's `URLSessionInstrumentation`, which swizzles `URLSession`.
+  Requests React Native and Expo make are skipped by a `URLProtocol` property, which is never sent: JS labels every
+  `XMLHttpRequest` with `setTrackingName`, and `expo/fetch` sets its own. `<Image>` loads are skipped too, as on Android.
+- **Native requests on Android are opt-in per client** (`RNOtel.callFactory(client)` over upstream's `createCallFactory`).
   The clients React Native and Expo own are never traced, so a JS request cannot get a second span: natively an
   `expo/fetch` request looks like any other, so skipping JS requests would need a marker header.
 - Option names mirror upstream (`startBrowserSdk`, declarative config schema) wherever
@@ -593,7 +596,8 @@ Both cores build it next to the tracer provider when `metrics.url` is set:
   the six `MetricData.create*` factories, the `SumData` / `GaugeData` / `HistogramData` /
   `SummaryData` / `ExponentialHistogramData` initializers, and the `LongPointData` /
   `DoublePointData` / `HistogramPointData` initializers become `public`. The podspec's
-  `spm_dependency` points at the fork's tag. No upstream PR for now; dropping the fork later
+  `spm_dependency` points at the fork's tag. (The SDK now pins opentelemetry-swift 3.0.0, which
+  absorbed the core repo and still has these `internal`, so the fork is of opentelemetry-swift.) No upstream PR for now; dropping the fork later
   is a URL change.
 - **Proof** (2026-11-30, the pinned versions): `sdk-metrics` with a hand-off exporter produced
   a counter, up-down counter, histogram with bucket advice, gauge and observable gauge in one
@@ -884,7 +888,7 @@ tests: they don't care about internals, so internals can be rewritten freely.
 - **Parity by construction**: every platform compares against the same file, so they agree
   with each other. Files are drafted with `--update` and reviewed (hand-writing
   30+ exact OTLP trees puts the bugs in the expected files). The one exception
-  is iOS, in a single function of the compare step: opentelemetry-swift 2.6 rounds times
+  is iOS, in a single function of the compare step: opentelemetry-swift 3.0 rounds times
   (above) and its OTLP encoder never writes span/link `flags`, span/link `traceState` or the
   scope `schemaUrl`, so those are not compared on iOS (no encoder reimplementation, see
   verify/VERIFY.md). iOS never writes the shared file.

@@ -17,7 +17,7 @@ The Kotlin and Swift cores have no host-side test runs: the `e2e` stage runs eve
 through the real seam and native core and compares against the scenario's one `<name>.otlp.json`.
 
 **One expected file per scenario.** JS, web, Android and iOS report the same OTLP, so each scenario has one
-`verify/expected/<name>.otlp.json`. iOS differs only by two opentelemetry-swift 2.6 gaps, which the compare step
+`verify/expected/<name>.otlp.json`. iOS differs only by two opentelemetry-swift 3.0 gaps, which the compare step
 (`iosView` in `harness/compare.ts`) accepts on `ios` and nowhere else:
 - **Times:** opentelemetry-swift keeps times as `Date` and exports `UInt64(timeIntervalSince1970 * 1e9)`, so
   whole-µs seam times come back rounded to a ~238–256 ns grid, either way (measured once over `at(0…10_000)` and
@@ -93,7 +93,11 @@ would install the unpatched one. Drop the patch and the bundling, and make it a 
   `/echo` to it, because `traceparent` goes to the same origin only.
 - **URL lists:** every app ignores `*/echo?ignored`. `network-propagation-target` launches the bare apps with one native
   target, so the other scenarios run on the native default (every URL); the Expo app sets the same target in JS. The
-  `network-native*` scenarios repeat them for requests made by TestNative (Android; iOS is #66).
+  `network-native*` scenarios repeat them for requests made by TestNative.
+- **Native requests on iOS** come from opentelemetry-swift's `URLSessionInstrumentation`, whose scope and optional attributes differ
+  from OkHttp's. `iosView` maps one to the other. React Native's and Expo's own requests are skipped by the `URLProtocol`
+  properties they carry: `trackingName` (set from `src/sdk/network.ts` for `XMLHttpRequest`, by React Native for images) and
+  Expo's `shouldFollowRedirects`. Those are internals; `network-no-double-span` fails when they change.
 
 ## Errors
 
@@ -212,7 +216,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
   `background-flush` and `flush-after-reload` would pass on the timer alone.
 - `collector-down`: `refuse(503, 3)` after `begin`, `scenario-done` within 2 s, then three `flush` taps (each
   resolves while the collector refuses); the span arrives once. Android: otel-java retries a 503 inside the export.
-  **iOS:** opentelemetry-swift 2.6's `OtlpHttpTraceExporter` does not retry; with its default
+  **iOS:** opentelemetry-swift 3.0's `OtlpHttpTraceExporter` does not retry; with its default
   `requeueOnFailure: true` it keeps a failed batch in memory and resends it on the next `export` or `flush` (our core
   flush calls both). So on iOS the span arrives on the first flush after the collector is back, not by itself; its
   batch processor never exports an empty queue. No exception needed, no hand-rolled retry.
@@ -326,9 +330,10 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `network-no-double-span` | one `fetch` and one `XMLHttpRequest` are exactly one client span each | #64 | e2e | passing |
 | `network-ignored-url` | a JS request to an ignored URL creates no span and carries no `traceparent` | #46 | e2e | passing |
 | `network-propagation-target` | `traceparent` reaches only the URLs in `propagateTraceHeaderCorsUrls` | #46 | e2e | passing |
-| `network-native` | a native request is one client span under the native span, and the server receives its `traceparent` | #65 | e2e (android) | passing |
-| `network-native-ignored-url` | a native request to an ignored URL creates no span and carries no `traceparent` | #65 | e2e (android) | passing |
-| `network-native-propagation-target` | native requests send `traceparent` only to the URLs in `propagateTraceHeaderCorsUrls` | #65 | e2e (android) | passing |
+| `network-native` | a native request is one client span under the native span, and the server receives its `traceparent` | #65, #66 | e2e (android, ios) | passing |
+| `network-native-ignored-url` | a native request to an ignored URL creates no span and carries no `traceparent` | #65, #66 | e2e (android, ios) | passing |
+| `network-native-propagation-target` | native requests send `traceparent` only to the URLs in `propagateTraceHeaderCorsUrls` | #65, #66 | e2e (android, ios) | passing |
+| `network-native-error` | a failed native request ends its span with an error and an `error.type` | #66 | e2e (ios) | passing |
 | `network-export-not-traced` | OTLP exports create no spans | #64 | e2e | passing |
 | `sampling-off` | a ratio of 0, by session or by trace, exports no JS or native span | #45 | e2e (android-bare, ios-bare, web) | passing |
 | `sampling-ratio` | a trace ratio keeps exactly the expected traces | #45 | e2e (android-bare, ios-bare, web) | passing |

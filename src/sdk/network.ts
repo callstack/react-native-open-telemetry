@@ -10,12 +10,15 @@ export type NetworkConfig = Pick<SdkConfig, 'ignoreUrls' | 'propagateTraceHeader
 const wildcardToRegExp = (pattern: string) =>
   new RegExp(`^${pattern.replace(/[\\^$.+?()[\]{}|]/g, '\\$&').replace(/\*/g, '.*')}$`);
 
+type ReactNativeXhr = {setTrackingName?(name: string): void};
+
 export function instrumentNetwork(tracerProvider: TracerProvider, {ignoreUrls = [], propagateTraceHeaderCorsUrls = []}: NetworkConfig): void {
   const config = {
     ignoreUrls: ignoreUrls.map(wildcardToRegExp),
     propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls.map(wildcardToRegExp),
   };
   propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+  (globalThis.XMLHttpRequest?.prototype as ReactNativeXhr | undefined)?.setTrackingName?.('XMLHttpRequest');
   new XhrInstrumentation(config).enable({tracerProvider});
   const fetchRunsOnXhr = 'polyfill' in fetch;
   if (!fetchRunsOnXhr) new FetchInstrumentation(config).enable({tracerProvider});

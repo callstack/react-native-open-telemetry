@@ -342,6 +342,13 @@ describe('network', () => {
     expect(spans.map(s => spanAttrs(s)['url.full'])).toEqual(urls.slice(2));
     expect(sent.map(({traceparent}) => traceparent !== null)).toEqual([false, false, true, false]);
   });
+
+  test('every React Native XMLHttpRequest is labelled, so native can tell it from its own', () => {
+    Object.assign(XMLHttpRequest.prototype, {setTrackingName(name: string) { Object.assign(this, {label: name}); }});
+    fakeOtel({initialized: true});
+    startReactNativeSdk();
+    expect(new XMLHttpRequest()).toHaveProperty('label', 'XMLHttpRequest');
+  });
 });
 
 test('the sampling ratios and URL lists reach native', () => {

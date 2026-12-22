@@ -64,6 +64,12 @@ const snapTime = (e: any, a: any, k: string) => {
 
 const IOS_SEVERITY_TEXT: Record<number, string> = {17: 'ERROR', 21: 'FATAL'};
 
+const OKHTTP = 'io.opentelemetry.okhttp-3.0';
+const URL_SESSION = {name: 'NSURLSession', version: '1.0.0'};
+const OKHTTP_ONLY = ['network.peer.address', 'network.peer.port', 'network.protocol.version'];
+const URL_SESSION_ONLY = ['http.request.body.size', 'http.response.body.size', 'network.connection.type', 'url.path', 'url.scheme'];
+const without = (keys: string[], attributes: any[]) => attributes.filter(({key}) => !keys.includes(key));
+
 function iosView(e: any, a: any): [any, any] {
   e = structuredClone(e);
   a = structuredClone(a);
@@ -72,6 +78,11 @@ function iosView(e: any, a: any): [any, any] {
     if (a.severityText === IOS_SEVERITY_TEXT[a.severityNumber]) delete a.severityText;
     return [e, a];
   }
+  if (e.scope.name === OKHTTP) {
+    e.scope = URL_SESSION;
+    e.attributes = without(OKHTTP_ONLY, e.attributes);
+  }
+  if (a.scope.name === URL_SESSION.name) a.attributes = without(URL_SESSION_ONLY, a.attributes);
   delete e.flags;
   delete e.traceState;
   for (const l of e.links ?? []) {
