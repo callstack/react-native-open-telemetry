@@ -3,12 +3,18 @@ import OpenTelemetryApi
 
 package let everyUrl = ["*"]
 
+package struct SignalExport {
+  let url: String
+  let headers: [String: String]
+  package init(url: String, headers: [String: String]) { self.url = url; self.headers = headers }
+}
+
 package struct CoreConfig {
   var serviceName: String
   var serviceVersion: String? = nil
   var resourceAttributes: [String: AttributeValue] = [:]
-  var exportUrl: String
-  var exportHeaders: [String: String] = [:]
+  var traces: SignalExport?
+  var logs: SignalExport?
   var backgroundInactivityTimeout: TimeInterval? = nil
   var maxLifetime: TimeInterval? = nil
   var sampleRatio = 1.0
@@ -16,12 +22,12 @@ package struct CoreConfig {
   var ignoreUrls: [String] = []
   var propagateTraceHeaderCorsUrls = everyUrl
   package init(serviceName: String, serviceVersion: String? = nil, resourceAttributes: [String: AttributeValue] = [:],
-               exportUrl: String, exportHeaders: [String: String] = [:],
+               traces: SignalExport? = nil, logs: SignalExport? = nil,
                backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil,
                sampleRatio: Double = 1, traceRatio: Double = 1,
                ignoreUrls: [String] = [], propagateTraceHeaderCorsUrls: [String] = everyUrl) {
     self.serviceName = serviceName; self.serviceVersion = serviceVersion; self.resourceAttributes = resourceAttributes
-    self.exportUrl = exportUrl; self.exportHeaders = exportHeaders
+    self.traces = traces; self.logs = logs
     self.backgroundInactivityTimeout = backgroundInactivityTimeout; self.maxLifetime = maxLifetime
     self.sampleRatio = sampleRatio; self.traceRatio = traceRatio
     self.ignoreUrls = ignoreUrls; self.propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls
@@ -35,6 +41,7 @@ package struct InitResult: Equatable {
   package var traceRatio = 1.0
   package var ignoreUrls: [String] = []
   package var propagateTraceHeaderCorsUrls = everyUrl
+  package var logs = false
 }
 
 func validateTraceRatio(_ ratio: Double) -> String? {

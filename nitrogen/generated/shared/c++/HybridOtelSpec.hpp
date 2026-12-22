@@ -19,6 +19,8 @@ namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
 namespace margelo::nitro::callstack::otel { struct SeamConfig; }
 // Forward declaration of `SeamSpan` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSpan; }
+// Forward declaration of `SeamLog` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamLog; }
 // Forward declaration of `SeamAttribute` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
 // Forward declaration of `SeamSession` to properly resolve imports.
@@ -29,6 +31,7 @@ namespace margelo::nitro::callstack::otel { struct SeamSession; }
 #include <optional>
 #include "SeamSpan.hpp"
 #include <vector>
+#include "SeamLog.hpp"
 #include <NitroModules/Promise.hpp>
 #include "SeamAttribute.hpp"
 #include <string>
@@ -67,7 +70,9 @@ namespace margelo::nitro::callstack::otel {
       // Methods
       virtual SeamInitResult initialize(const std::optional<SeamConfig>& config) = 0;
       virtual void handOff(const std::vector<SeamSpan>& spans) = 0;
+      virtual void handOffLogs(const std::vector<SeamLog>& logs) = 0;
       virtual std::shared_ptr<Promise<void>> flush(double timeoutMs) = 0;
+      virtual void flushSync(double timeoutMs) = 0;
       virtual std::vector<SeamAttribute> setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) = 0;
       virtual SeamSession getSession() = 0;
 

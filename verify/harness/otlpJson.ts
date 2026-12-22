@@ -1,19 +1,24 @@
 import path from 'path';
 import protobuf from 'protobufjs';
 
-export type OtlpJson = {resourceSpans?: any[]};
-export type ExportTraceServiceRequest = Record<string, any>;
+export type OtlpJson = {resourceSpans?: any[]; resourceLogs?: any[]};
+export type Signal = 'traces' | 'logs';
+type ExportServiceRequest = Record<string, any>;
 
 const root = new protobuf.Root();
 root.resolvePath = (_origin, target) =>
   path.isAbsolute(target) ? target : path.join(__dirname, 'proto', target);
-root.loadSync('opentelemetry/proto/collector/trace/v1/trace_service.proto');
-const Req = root.lookupType(
-  'opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest',
-);
+root.loadSync([
+  'opentelemetry/proto/collector/trace/v1/trace_service.proto',
+  'opentelemetry/proto/collector/logs/v1/logs_service.proto',
+]);
+const REQUESTS: Record<Signal, protobuf.Type> = {
+  traces: root.lookupType('opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest'),
+  logs: root.lookupType('opentelemetry.proto.collector.logs.v1.ExportLogsServiceRequest'),
+};
 
-export const decodeRequest = (buf: Uint8Array): ExportTraceServiceRequest =>
-  Req.decode(buf) as any;
+export const decodeRequest = (buf: Uint8Array, signal: Signal = 'traces'): ExportServiceRequest =>
+  REQUESTS[signal].decode(buf) as any;
 
 const ID_KEYS = ['traceId', 'spanId', 'parentSpanId'];
 
@@ -51,7 +56,8 @@ function format(v: any, key?: string): any {
   return v;
 }
 
-export function toOtlpJson(req: ExportTraceServiceRequest): OtlpJson {
+export function toOtlpJson(req: ExportServiceRequest, signal: Signal = 'traces'): OtlpJson {
+  const Req = REQUESTS[signal];
   const obj = Req.toObject(Req.fromObject(idsToBytes(req)), {
     longs: String,
     enums: Number,

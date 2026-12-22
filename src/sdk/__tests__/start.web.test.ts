@@ -6,7 +6,7 @@ import pkg from '../../../package.json';
 import {webSession} from '../session';
 import {startReactNativeSdk} from '../start.web';
 
-const CONFIG = {serviceName: 'shop', exportConfig: {url: 'https://c.example.com:4318/v1/traces', headers: {'x-api-key': 'k'}}};
+const CONFIG = {serviceName: 'shop', exportConfig: {traces: {url: 'https://c.example.com:4318/v1/traces'}, headers: {'x-api-key': 'k'}}};
 
 (globalThis as any).TextEncoder ??= require('util').TextEncoder;
 
@@ -46,7 +46,7 @@ test('exports to the url as given, with the headers', async () => {
   await h.forceFlush();
   expect(fetchMock).toHaveBeenCalledTimes(1);
   const [sent, init] = fetchMock.mock.calls[0];
-  expect(sent).toBe(CONFIG.exportConfig.url);
+  expect(sent).toBe(CONFIG.exportConfig.traces.url);
   expect(init.headers).toMatchObject({'x-api-key': 'k', 'Content-Type': 'application/x-protobuf'});
   await h.shutdown();
 });
@@ -60,10 +60,10 @@ test('missing exportConfig returns a no-op handle', () => {
 });
 
 test.each(['not a url', 'ftp://c.example.com', 'collector:4318'])('invalid url %s: one error and a no-op handle', url => {
-  const h = startReactNativeSdk({...CONFIG, exportConfig: {url}});
+  const h = startReactNativeSdk({...CONFIG, exportConfig: {traces: {url}}});
   expect(isNoop(h)).toBe(true);
   expect(err).toHaveBeenCalledTimes(1);
-  expect(String(err.mock.calls[0])).toMatch(/invalid exportConfig\.url/);
+  expect(String(err.mock.calls[0])).toMatch(/invalid export url/);
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
@@ -198,7 +198,7 @@ test('fetch: one client span per request, none for our own exports', async () =>
   const h = startReactNativeSdk({...CONFIG, spanProcessors: [new SimpleSpanProcessor({exporter})]});
   await fetch('https://api.example.com/orders');
   await h.forceFlush();
-  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://api.example.com/orders', CONFIG.exportConfig.url]);
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://api.example.com/orders', CONFIG.exportConfig.traces.url]);
   expect(exporter.getFinishedSpans().map(s => s.attributes['url.full'])).toEqual(['https://api.example.com/orders']);
 });
 

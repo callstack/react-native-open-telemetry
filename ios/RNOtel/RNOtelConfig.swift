@@ -7,13 +7,26 @@ public final class RNOtelConfig {
   public var traceRatio = 1.0
   public var ignoreUrls: [String] = []
   public var propagateTraceHeaderCorsUrls = everyUrl
-  public var export = Export(url: "")
+  public var export = Export()
   public var session = Session()
 
   public struct Export {
+    public var headers: [String: String]
+    public var traces: Signal?
+    public var logs: Signal?
+    public init(headers: [String: String] = [:], traces: Signal? = nil, logs: Signal? = nil) {
+      self.headers = headers; self.traces = traces; self.logs = logs
+    }
+  }
+
+  public struct Signal {
     public var url: String
     public var headers: [String: String]
     public init(url: String, headers: [String: String] = [:]) { self.url = url; self.headers = headers }
+
+    func toCore(shared: [String: String]) -> SignalExport? {
+      url.isEmpty ? nil : SignalExport(url: url, headers: shared.merging(headers) { _, own in own })
+    }
   }
 
   public struct Session {
@@ -31,7 +44,7 @@ public final class RNOtelConfig {
   func toCore() -> CoreConfig {
     CoreConfig(serviceName: serviceName, serviceVersion: serviceVersion,
                resourceAttributes: resourceAttributes.mapValues { .string($0) },
-               exportUrl: export.url, exportHeaders: export.headers,
+               traces: export.traces?.toCore(shared: export.headers), logs: export.logs?.toCore(shared: export.headers),
                backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime,
                sampleRatio: session.sampleRatio, traceRatio: traceRatio,
                ignoreUrls: ignoreUrls, propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls)

@@ -27,7 +27,7 @@ private fun traceState(s: String?): TraceState {
   return b.build()
 }
 
-private fun contextOf(c: SeamSpanContext): SpanContext =
+internal fun contextOf(c: SeamSpanContext): SpanContext =
   SpanContext.create(c.traceId, c.spanId, TraceFlags.fromByte(c.traceFlags.toInt().toByte()), traceState(c.traceState))
 
 class JsSpanData(private val span: SeamSpan, private val resource: Resource) : ReadableSpan, SpanData {

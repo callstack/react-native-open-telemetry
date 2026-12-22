@@ -89,8 +89,9 @@ class MainApplication : Application(), ReactApplication {
             serviceVersion = "1.0.0"
             resourceAttributes = mapOf("deployment.environment.name" to "production")
             export {
-                url = "https://my-collector.com:4318/v1/traces"
                 headers = mapOf("x-api-key" to KEY)
+                traces { url = "https://my-collector.com:4318/v1/traces" }
+                logs { url = "https://my-collector.com:4318/v1/logs" }
             }
         }
 
@@ -110,7 +111,9 @@ import ReactNativeOpenTelemetryCore
 RNOtel.start { c in
   c.serviceName = "my-app"
   c.serviceVersion = "1.0.0"
-  c.export = .init(url: "https://my-collector.com:4318/v1/traces", headers: ["x-api-key": KEY])
+  c.export = .init(headers: ["x-api-key": KEY],
+                   traces: .init(url: "https://my-collector.com:4318/v1/traces"),
+                   logs: .init(url: "https://my-collector.com:4318/v1/logs"))
 }
 ```
 
@@ -129,7 +132,11 @@ startReactNativeSdk({
   serviceName: 'my-app',
   serviceVersion: '1.0.0',
   resourceAttributes: { 'deployment.environment.name': 'production' },
-  exportConfig: { url: 'https://my-collector.com:4318/v1/traces', headers: { 'x-api-key': KEY } },
+  exportConfig: {
+    headers: { 'x-api-key': KEY },
+    traces: { url: 'https://my-collector.com:4318/v1/traces' },
+    logs: { url: 'https://my-collector.com:4318/v1/logs' },
+  },
 });
 
 // Use available APIs
@@ -147,7 +154,7 @@ function App() {
 }
 ```
 
-`url` is the OTLP/HTTP traces endpoint, used as given (no path is appended).
+Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. `traces` and `logs` also take their own `headers`, which win over the shared ones.
 
 ### Sessions
 

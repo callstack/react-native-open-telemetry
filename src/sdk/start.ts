@@ -5,22 +5,25 @@ import '../setup';
 import {NativeHandOffProcessor} from '../handoff/NativeHandOffProcessor';
 import {attrs} from '../handoff/toSeamSpan';
 import {sequentialIds} from '../internal/testMode';
-import type {Otel, SeamConfig} from '../native/Otel.nitro';
+import type {Otel, SeamConfig, SeamSignal} from '../native/Otel.nitro';
 import {getOtel} from '../native/otel';
 import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
-import type {SdkConfig, SdkHandle} from './config';
+import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
 import {noopHandle} from './noop';
 import {sessionProcessor, sessionSampler, type Session} from './session';
 import {register, startOnce, TAG} from './shared';
 
+const toSeamSignal = ({url, headers}: SignalExport): SeamSignal => ({url, headers: attrs(headers)});
+
 function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
-  if (!c.serviceName || !c.exportConfig?.url) return undefined;
+  const {traces, logs} = signals(c.exportConfig);
+  if (!c.serviceName || !(traces || logs)) return undefined;
   return {
     serviceName: c.serviceName,
     ...(c.serviceVersion ? {serviceVersion: c.serviceVersion} : {}),
     resourceAttributes: attrs(c.resourceAttributes),
-    exportUrl: c.exportConfig.url,
-    exportHeaders: attrs(c.exportConfig.headers),
+    ...(traces ? {traces: toSeamSignal(traces)} : {}),
+    ...(logs ? {logs: toSeamSignal(logs)} : {}),
     ...c.session,
     ...(c.traceRatio !== undefined ? {traceRatio: c.traceRatio} : {}),
     ...(c.ignoreUrls ? {ignoreUrls: c.ignoreUrls} : {}),
@@ -56,7 +59,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   if (result.error) {
     if (result.alreadyInitialized) return noopHandle();
     if (config && !seam) {
-      console.error(`${TAG} serviceName and exportConfig.url are required to initialize native; telemetry is off.`);
+      console.error(`${TAG} serviceName and exportConfig.traces.url or exportConfig.logs.url are required to initialize native; telemetry is off.`);
     } else {
       console.error(`${TAG} native init failed; telemetry is off: ${result.error}`);
     }

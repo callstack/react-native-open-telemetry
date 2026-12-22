@@ -67,21 +67,52 @@ const pinLiveClock = (s: any) => ({
   endTimeUnixNano: BigInt(s.endTimeUnixNano) > BigInt(s.startTimeUnixNano) ? '1000' : '0',
 });
 
+const pinClock = (time: string | undefined) => (Number(time) > 0 ? 'now' : time);
+
+const pinLog = (r: any) => ({
+  ...r,
+  timeUnixNano: pinClock(r.timeUnixNano),
+  observedTimeUnixNano: pinClock(r.observedTimeUnixNano),
+  attributes: r.attributes
+    ?.map((a: any) => (a.key === 'exception.stacktrace' && a.value.stringValue ? {...a, value: {stringValue: 'stack'}} : a))
+    .sort(by(a => [a.key])),
+});
+
+const SPANS = {
+  resources: 'resourceSpans',
+  scopes: 'scopeSpans',
+  items: 'spans',
+  tidy: (spans: any[], scope?: string) =>
+    (scope === LIVE_CLOCK_SCOPE ? spans.map(pinLiveClock) : spans).map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId])),
+} as const;
+const LOGS = {
+  resources: 'resourceLogs',
+  scopes: 'scopeLogs',
+  items: 'logRecords',
+  tidy: (logs: any[]) => [...logs].sort(by(x => [nano(x)])).map(pinLog),
+} as const;
+
 export function normalize(requests: OtlpJson[]): OtlpJson {
+  const resourceLogs = merge(requests, LOGS);
+  return {resourceSpans: merge(requests, SPANS), ...(resourceLogs.length ? {resourceLogs} : {})};
+}
+
+function merge(requests: OtlpJson[], signal: typeof SPANS | typeof LOGS): any[] {
+  const {scopes, items} = signal;
   const resources: any[] = [];
   for (const req of requests)
-    for (const rs of req.resourceSpans ?? []) {
+    for (const rs of req[signal.resources] ?? []) {
       let r = resources.find(
         x => eq(x.resource, rs.resource) && x.schemaUrl === rs.schemaUrl,
       );
-      if (!r) resources.push((r = {...rs, scopeSpans: []}));
-      for (const raw of rs.scopeSpans ?? []) {
+      if (!r) resources.push((r = {...rs, [scopes]: []}));
+      for (const raw of rs[scopes] ?? []) {
         const ss = {...raw, scope: pinHttpScope(raw.scope)};
-        let s = r.scopeSpans.find(
+        let s = r[scopes].find(
           (x: any) => eq(x.scope, ss.scope) && x.schemaUrl === ss.schemaUrl,
         );
-        if (!s) r.scopeSpans.push((s = {...ss, spans: []}));
-        s.spans.push(...(ss.spans ?? []));
+        if (!s) r[scopes].push((s = {...ss, [items]: []}));
+        s[items].push(...(ss[items] ?? []));
       }
     }
   for (const r of resources) {
@@ -90,15 +121,14 @@ export function normalize(requests: OtlpJson[]): OtlpJson {
         ...r.resource,
         attributes: [...r.resource.attributes].sort(by(a => [a.key])),
       };
-    for (const s of r.scopeSpans) {
+    for (const s of r[scopes]) {
       if (s.scope?.attributes)
         s.scope = {
           ...s.scope,
           attributes: [...s.scope.attributes].sort(by(a => [a.key])),
         };
-      if (s.scope?.name === LIVE_CLOCK_SCOPE) s.spans = s.spans.map(pinLiveClock);
-      s.spans = s.spans.map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId]));
+      s[items] = signal.tidy(s[items], s.scope?.name);
     }
   }
-  return {resourceSpans: resources};
+  return resources;
 }

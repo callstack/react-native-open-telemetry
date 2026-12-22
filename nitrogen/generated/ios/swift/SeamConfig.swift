@@ -18,7 +18,7 @@ public extension SeamConfig {
   /**
    * Create a new instance of `SeamConfig`.
    */
-  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], exportUrl: String, exportHeaders: [SeamAttribute], backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?) {
+  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?) {
     self.init(std.string(serviceName), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = serviceVersion {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -31,12 +31,18 @@ public extension SeamConfig {
         __vector.push_back(__item)
       }
       return __vector
-    }(), std.string(exportUrl), { () -> bridge.std__vector_SeamAttribute_ in
-      var __vector = bridge.create_std__vector_SeamAttribute_(exportHeaders.count)
-      for __item in exportHeaders {
-        __vector.push_back(__item)
+    }(), { () -> bridge.std__optional_SeamSignal_ in
+      if let __unwrappedValue = traces {
+        return bridge.create_std__optional_SeamSignal_(__unwrappedValue)
+      } else {
+        return .init()
       }
-      return __vector
+    }(), { () -> bridge.std__optional_SeamSignal_ in
+      if let __unwrappedValue = logs {
+        return bridge.create_std__optional_SeamSignal_(__unwrappedValue)
+      } else {
+        return .init()
+      }
     }(), { () -> bridge.std__optional_double_ in
       if let __unwrappedValue = backgroundInactivityTimeout {
         return bridge.create_std__optional_double_(__unwrappedValue)
@@ -111,13 +117,13 @@ public extension SeamConfig {
   }
   
   @inline(__always)
-  var exportUrl: String {
-    return String(self.__exportUrl)
+  var traces: SeamSignal? {
+    return self.__traces.value
   }
   
   @inline(__always)
-  var exportHeaders: [SeamAttribute] {
-    return self.__exportHeaders.map({ __item in __item })
+  var logs: SeamSignal? {
+    return self.__logs.value
   }
   
   @inline(__always)

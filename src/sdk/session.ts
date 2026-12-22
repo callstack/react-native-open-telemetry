@@ -1,19 +1,15 @@
 /// <reference lib="dom" />
-import {ParentBasedSampler, SamplingDecision, TraceIdRatioBasedSampler, type Sampler, type Span, type SpanProcessor} from '@opentelemetry/sdk-trace';
+import {ParentBasedSampler, SamplingDecision, TraceIdRatioBasedSampler, type Sampler} from '@opentelemetry/sdk-trace';
+import {stampProcessor} from './stampProcessor';
 
 export type Session = {id: string; previousId?: string; sampled: boolean};
 type StoredSession = Session & {startTime: number; hiddenAt?: number};
 
-export const sessionProcessor = (current: () => Session): SpanProcessor => ({
-  onStart: (span: Span) => {
+export const sessionProcessor = (current: () => Session) =>
+  stampProcessor(() => {
     const {id, previousId} = current();
-    span.setAttribute('session.id', id);
-    if (previousId) span.setAttribute('session.previous_id', previousId);
-  },
-  onEnd: () => {},
-  forceFlush: () => Promise.resolve(),
-  shutdown: () => Promise.resolve(),
-});
+    return {'session.id': id, ...(previousId ? {'session.previous_id': previousId} : {})};
+  });
 
 export function sessionSampler(current: () => Session, traceRatio: number): Sampler {
   const traces = new TraceIdRatioBasedSampler(traceRatio);

@@ -40,8 +40,8 @@ package final class OtelCore {
   package let resource: Resource
   let tracerProvider: TracerProviderSdk
   package let sessions: SessionTracker
-  private let bsp: BatchSpanProcessor
-  private let exporter: LazyExporter
+  private var spans: (processor: BatchSpanProcessor, exporter: LazyExporter)?
+  private var logs: (processor: BatchLogRecordProcessor, exporter: OtlpHttpLogExporter)?
 
   init(config: CoreConfig, testMode: Bool = false, distroVersion: String = "unknown") {
     var attrs = config.resourceAttributes
@@ -53,29 +53,43 @@ package final class OtelCore {
     }
     resource = testMode ? Resource(attributes: attrs) : Resource().merging(other: Resource(attributes: attrs))
 
-    exporter = LazyExporter {
-      URL(string: config.exportUrl).map {
-        OtlpHttpTraceExporter(endpoint: $0, envVarHeaders: config.exportHeaders.map { ($0.key, $0.value) })
+    let scheduleDelay: TimeInterval = testMode ? 120 : 5
+    if let traces = config.traces {
+      let exporter = LazyExporter {
+        URL(string: traces.url).map { OtlpHttpTraceExporter(endpoint: $0, envVarHeaders: traces.headers.map { ($0.key, $0.value) }) }
       }
+      spans = (BatchSpanProcessor(spanExporter: exporter, scheduleDelay: scheduleDelay), exporter)
     }
-    bsp = BatchSpanProcessor(spanExporter: exporter, scheduleDelay: testMode ? 120 : 5)
+    if let config = config.logs, let url = URL(string: config.url) {
+      let exporter = OtlpHttpLogExporter(endpoint: url, envVarHeaders: config.headers.map { ($0.key, $0.value) })
+      logs = (BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay), exporter)
+    }
     sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
                               maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60,
                               sampleRatio: config.sampleRatio, testMode: testMode)
-    let b = TracerProviderBuilder().with(resource: resource)
+    var b = TracerProviderBuilder().with(resource: resource)
       .with(sampler: Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio))))
-      .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions).add(spanProcessor: bsp)
+      .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions)
+    if let spans { b = b.add(spanProcessor: spans.processor) }
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
   }
 
-  package func handOff(_ spans: [ReadableSpan]) {
-    for s in spans { bsp.onEnd(span: s) }
+  package func handOff(_ ended: [ReadableSpan]) {
+    for s in ended { spans?.processor.onEnd(span: s) }
+  }
+
+  package func handOffLogs(_ records: [ReadableLogRecord]) {
+    for r in records { logs?.processor.onEmit(logRecord: r) }
   }
 
   package func flush(timeoutMs: Double) -> Bool {
     let deadline = Date().addingTimeInterval(timeoutMs / 1000)
-    bsp.forceFlush(timeout: timeoutMs / 1000)
-    return exporter.flush(explicitTimeout: max(deadline.timeIntervalSinceNow, 0.001)) == .success
+    func remaining() -> TimeInterval { max(deadline.timeIntervalSinceNow, 0.001) }
+    logs?.processor.forceFlush(timeout: remaining())
+    let logsFlushed = logs?.exporter.flush(explicitTimeout: remaining()) ?? .success
+    spans?.processor.forceFlush(timeout: remaining())
+    let spansFlushed = spans?.exporter.flush(explicitTimeout: remaining()) ?? .success
+    return logsFlushed == .success && spansFlushed == .success
   }
 
   private static let lock = NSLock()
@@ -87,9 +101,10 @@ package final class OtelCore {
     lock.withLock {
       if var s = state { s.alreadyInitialized = true; return s }
       guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
-      let err = validateExportUrl(config.exportUrl) ?? validateTraceRatio(config.traceRatio)
+      let err = validateExport(traces: config.traces, logs: config.logs) ?? validateTraceRatio(config.traceRatio)
       let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
-                              ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls)
+                              ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls,
+                              logs: config.logs != nil)
       if err == nil { instance = OtelCore(config: config, testMode: testMode, distroVersion: distroVersion) }
       state = result
       return result

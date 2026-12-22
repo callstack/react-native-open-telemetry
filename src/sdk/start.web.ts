@@ -4,7 +4,7 @@ import {resourceFromAttributes} from '@opentelemetry/resources';
 import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@opentelemetry/sdk-trace';
 import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
 import pkg from 'react-native-open-telemetry/package.json';
-import type {SdkConfig, SdkHandle} from './config';
+import {signals, type SdkConfig, type SdkHandle} from './config';
 import {globalAttributesProcessor} from './globalAttributes';
 import {noopHandle} from './noop';
 import {sessionProcessor, sessionSampler, webSession} from './session';
@@ -24,12 +24,14 @@ function isHttpUrl(url: string): boolean {
 }
 
 function start(config: SdkConfig | undefined): SdkHandle {
-  if (!config?.serviceName || !config.exportConfig?.url) {
-    console.error(`${TAG} serviceName and exportConfig.url are required on web; telemetry is off.`);
+  const {traces, logs} = signals(config?.exportConfig);
+  if (!config?.serviceName || !(traces || logs)) {
+    console.error(`${TAG} serviceName and exportConfig.traces.url or exportConfig.logs.url are required on web; telemetry is off.`);
     return noopHandle();
   }
-  if (!isHttpUrl(config.exportConfig.url)) {
-    console.error(`${TAG} invalid exportConfig.url "${config.exportConfig.url}": expected http(s)://host[:port]; telemetry is off.`);
+  const invalid = [traces, logs].find(signal => signal && !isHttpUrl(signal.url));
+  if (invalid) {
+    console.error(`${TAG} invalid export url "${invalid.url}": expected http(s)://host[:port]; telemetry is off.`);
     return noopHandle();
   }
   const {traceRatio = 1} = config;
@@ -38,14 +40,13 @@ function start(config: SdkConfig | undefined): SdkHandle {
     return noopHandle();
   }
   const testMode = isTestModeBuild();
-  const {serviceName, serviceVersion, resourceAttributes, exportConfig, spanProcessors = [], session} = config;
+  const {serviceName, serviceVersion, resourceAttributes, spanProcessors = [], session} = config;
   const resource = resourceFromAttributes({
     ...resourceAttributes,
     'service.name': serviceName,
     ...(serviceVersion ? {'service.version': serviceVersion} : {}),
     ...(testMode ? {} : {'telemetry.distro.name': 'react-native-open-telemetry', 'telemetry.distro.version': pkg.version}),
   });
-  const exporter = new OTLPTraceExporter({url: exportConfig.url, headers: exportConfig.headers});
   const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
   const current = webSession(backgroundInactivityTimeout, maxLifetime, session?.sampleRatio ?? 1, testMode ? sequentialSessionId : newSessionId);
   return register(
@@ -53,7 +54,12 @@ function start(config: SdkConfig | undefined): SdkHandle {
       resource,
       sampler: sessionSampler(current, traceRatio),
       ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
-      spanProcessors: [globalAttributesProcessor, sessionProcessor(current), ...spanProcessors, new BatchSpanProcessor({exporter})],
+      spanProcessors: [
+        globalAttributesProcessor,
+        sessionProcessor(current),
+        ...spanProcessors,
+        ...(traces ? [new BatchSpanProcessor({exporter: new OTLPTraceExporter(traces)})] : []),
+      ],
     }),
     config,
   );

@@ -15,7 +15,9 @@ public protocol HybridOtelSpec_protocol: HybridObject {
   // Methods
   func initialize(config: SeamConfig?) throws -> SeamInitResult
   func handOff(spans: [SeamSpan]) throws -> Void
+  func handOffLogs(logs: [SeamLog]) throws -> Void
   func flush(timeoutMs: Double) throws -> Promise<Void>
+  func flushSync(timeoutMs: Double) throws -> Void
   func setGlobalAttributes(set: [SeamAttribute], remove: [String]) throws -> [SeamAttribute]
   func getSession() throws -> SeamSession
 }

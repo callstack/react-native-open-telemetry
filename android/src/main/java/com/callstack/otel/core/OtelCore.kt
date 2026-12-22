@@ -1,10 +1,19 @@
 package com.callstack.otel.core
 
 import android.os.SystemClock
+import com.margelo.nitro.callstack.otel.SeamLog
 import com.margelo.nitro.callstack.otel.SeamSpan
+import io.opentelemetry.api.logs.Severity
+import io.opentelemetry.api.trace.Span
+import io.opentelemetry.context.Context
+import io.opentelemetry.exporter.otlp.http.logs.OtlpHttpLogRecordExporter
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter
 import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.common.CompletableResultCode
+import io.opentelemetry.sdk.logs.SdkLoggerProvider
+import io.opentelemetry.sdk.logs.data.LogRecordData
+import io.opentelemetry.sdk.logs.export.BatchLogRecordProcessor
+import io.opentelemetry.sdk.logs.export.LogRecordExporter
 import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SpanExporter
 import io.opentelemetry.sdk.resources.Resource
@@ -40,6 +49,15 @@ private class LazyExporter(private val build: () -> SpanExporter) : SpanExporter
   override fun shutdown(): CompletableResultCode = d.shutdown()
 }
 
+private class LazyLogExporter(private val build: () -> LogRecordExporter) : LogRecordExporter {
+  private val d by lazy(build)
+  override fun export(logs: Collection<LogRecordData>) = d.export(logs)
+  override fun flush(): CompletableResultCode = d.flush()
+  override fun shutdown(): CompletableResultCode = d.shutdown()
+}
+
+private const val TEST_SCHEDULE_DELAY_SECONDS = 120L
+
 class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: String = "unknown") {
   val resource: Resource = (if (testMode) Resource.empty() else Resource.getDefault()).merge(
     Resource.create(
@@ -56,12 +74,23 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     ),
   )
 
-  private val bsp = BatchSpanProcessor.builder(
-    LazyExporter {
-      OtlpHttpSpanExporter.builder().setEndpoint(config.exportUrl)
-        .apply { config.exportHeaders.forEach { (k, v) -> addHeader(k, v) } }.build()
-    },
-  ).apply { if (testMode) setScheduleDelay(120, TimeUnit.SECONDS) }.build()
+  private val bsp = config.traces?.let { traces ->
+    BatchSpanProcessor.builder(
+      LazyExporter {
+        OtlpHttpSpanExporter.builder().setEndpoint(traces.url).setHeaders { traces.headers }.build()
+      },
+    ).apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
+  }
+
+  private val loggerProvider: SdkLoggerProvider? = config.logs?.let { logs ->
+    SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(
+      BatchLogRecordProcessor.builder(
+        LazyLogExporter {
+          OtlpHttpLogRecordExporter.builder().setEndpoint(logs.url).setHeaders { logs.headers }.build()
+        },
+      ).apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
+    ).build()
+  }
 
   val sessions = SessionManager(
     clock = DeviceClock,
@@ -76,15 +105,39 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     .setSampler(Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio))))
     .addSpanProcessor(GlobalAttributes)
     .addSpanProcessor(sessions)
-    .addSpanProcessor(bsp)
+    .apply { bsp?.let(::addSpanProcessor) }
     .apply { if (testMode) setIdGenerator(SequentialIds("0b")) }
     .build()
 
   fun handOff(spans: Array<SeamSpan>) {
-    for (s in spans) bsp.onEnd(JsSpanData(s, resource))
+    bsp?.let { for (s in spans) it.onEnd(JsSpanData(s, resource)) }
   }
 
-  fun flush(timeoutMs: Long): Boolean = tracerProvider.forceFlush().join(timeoutMs, TimeUnit.MILLISECONDS).isSuccess
+  fun handOffLogs(logs: Array<SeamLog>) {
+    val provider = loggerProvider ?: return
+    for (log in logs) {
+      val scope = log.scope
+      provider.loggerBuilder(scope.name)
+        .apply { scope.version?.let(::setInstrumentationVersion) }
+        .apply { scope.schemaUrl?.let(::setSchemaUrl) }
+        .build().logRecordBuilder()
+        .setContext(log.context?.let { Context.root().with(Span.wrap(contextOf(it))) } ?: Context.root())
+        .setTimestamp(epochNanos(log.time), TimeUnit.NANOSECONDS)
+        .setObservedTimestamp(epochNanos(log.observedTime), TimeUnit.NANOSECONDS)
+        .setSeverity(severityOf(log.severity.toInt()))
+        .apply { log.eventName?.let(::setEventName) }
+        .setAllAttributes(attributesOf(log.attributes))
+        .emit()
+    }
+  }
+
+  private fun severityOf(number: Int) =
+    Severity.entries.firstOrNull { it.severityNumber == number } ?: Severity.UNDEFINED_SEVERITY_NUMBER
+
+  fun forceFlush(): CompletableResultCode =
+    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), loggerProvider?.forceFlush()))
+
+  fun flush(timeoutMs: Long): Boolean = forceFlush().join(timeoutMs, TimeUnit.MILLISECONDS).isSuccess
 
   companion object {
     private var state: InitResult? = null
@@ -94,8 +147,10 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     @Synchronized fun initialize(config: CoreConfig?, testMode: Boolean = false, distroVersion: String = "unknown"): InitResult {
       state?.let { return it.copy(alreadyInitialized = true) }
       if (config == null) return InitResult(false, testMode, "not initialized: no config")
-      val err = validateExportUrl(config.exportUrl) ?: validateTraceRatio(config.traceRatio)
-      val result = InitResult(false, testMode, err, config.traceRatio, config.ignoreUrls, config.propagateTraceHeaderCorsUrls)
+      val err = validateExport(config.traces, config.logs) ?: validateTraceRatio(config.traceRatio)
+      val result = InitResult(
+        false, testMode, err, config.traceRatio, config.ignoreUrls, config.propagateTraceHeaderCorsUrls, config.logs != null,
+      )
       if (err == null) {
         try { instance = OtelCore(config, testMode, distroVersion) } catch (e: Exception) {
           return InitResult(false, testMode, "init failed: ${e.message}").also { state = it }
