@@ -1,6 +1,6 @@
 import {anyTargetWith, appExit, expectScenario, MOBILE, test} from './harness';
 
-for (const name of ['js-error-uncaught', 'js-error-render'])
+for (const name of ['js-error-uncaught', 'js-error-render', 'press-throws'])
   test(name, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
     await expectScenario(name, target, {app, screen, collector}, {crashes: true, afterDone: () => appExit(device, target)});
   });

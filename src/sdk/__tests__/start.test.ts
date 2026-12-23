@@ -1,4 +1,4 @@
-import {context, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, ROOT_CONTEXT, trace, type ProxyTracerProvider, type SpanContext} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
@@ -445,6 +445,23 @@ describe('errors', () => {
     });
     expect(appHandler.mock.calls).toEqual([[error, true]]);
     expect(jest.mocked(otel.flushSync).mock.invocationCallOrder[0]).toBeLessThan(appHandler.mock.invocationCallOrder[0]!);
+  });
+
+  test('an uncaught error keeps the innermost span it was thrown in', () => {
+    const {records} = fakeOtel({initialized: true});
+    const tracer = startReactNativeSdk().tracerProvider.getTracer('t');
+    const error = new Error('boom');
+    let inner!: SpanContext;
+    const fail = () =>
+      tracer.startActiveSpan('outer', () =>
+        tracer.startActiveSpan('inner', span => {
+          inner = span.spanContext();
+          throw error;
+        }),
+      );
+    expect(fail).toThrow(error);
+    throwUncaught(error);
+    expect(records[0]).toMatchObject({context: {traceId: inner.traceId, spanId: inner.spanId}});
   });
 
   test('an uncaught render error is reported once, a caught one is not', () => {

@@ -1,4 +1,4 @@
-import {context, trace} from '@opentelemetry/api';
+import {context, SpanStatusCode, trace} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 
 const WIDGET_CLICK = 'app.widget.click';
@@ -51,6 +51,9 @@ export abstract class UserActionInstrumentationBase extends InstrumentationBase<
         if (!span) return handler(event);
         try {
           return context.with(trace.setSpan(context.active(), span), handler, undefined, event);
+        } catch (error) {
+          span.setStatus({code: SpanStatusCode.ERROR});
+          throw error;
         } finally {
           this._safeExecute('failed to end a press span', () => span.end());
         }

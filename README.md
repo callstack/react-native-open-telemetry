@@ -163,7 +163,7 @@ Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is ap
 
 ### Errors
 
-With a `logs` url set, uncaught JS errors, uncaught render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
+With a `logs` url set, uncaught JS errors, uncaught render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. An error thrown inside a span, including a press, carries that span's trace ID. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
 
 On Android and iOS an uncaught error closes the app, so it is [stored](#offline) and sent first, for up to 2 seconds. Without a connection in that time it is sent on the next launch. Hermes has a single rejection tracker: a library that calls `HermesInternal.enablePromiseRejectionTracker` later takes unhandled rejections over.
 
@@ -326,7 +326,7 @@ import { UserActionInstrumentation } from 'react-native-open-telemetry/user-acti
 startReactNativeSdk({ instrumentations: [new UserActionInstrumentation()] });
 ```
 
-The `app.widget.click` span starts when the finger leaves the screen, `app.widget.longpress` when the hold completes. Both end when the handler returns, so they also show how long a busy JS thread kept the user waiting. Work that the handler awaits is in its child spans.
+The `app.widget.click` span starts when the finger leaves the screen, `app.widget.longpress` when the hold completes. Both end when the handler returns, so they also show how long a busy JS thread kept the user waiting. Work that the handler awaits is in its child spans. When the handler throws, the span has the status `ERROR`. An `async` handler rejects after its span has ended, so that span keeps its status.
 
 `app.widget.id` is the `testID`. `app.widget.name` is the accessibility label. Components without one have no name, unless you also record their visible text:
 
