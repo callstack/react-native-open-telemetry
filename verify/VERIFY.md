@@ -124,12 +124,13 @@ deliver. A crash or a relaunch while refusing stands for "offline".
   process has session `0c…01` and version 2, so the file proves that stored items keep their own session and resource.
 - `disk-fatal-error-offline` compares with `js-error-uncaught`'s file.
 - `disk-buffering-off` turns buffering off for the first launch only, so anything it had stored would be sent by the second.
+- `disk-buffering-turned-off` compares with the same file: whatever the launch with buffering off sent or left behind fails it.
 - `disk-write-failure` (iOS) makes the buffer folders read-only, which stands for a full disk, and compares with
   `js-rejection-unhandled`'s file. A disk image that was really full was checked once on macOS, also with an empty file left behind.
 - Checked by breaking the change: without the buffer (and with opentelemetry-swift's own HTTP client) both offline tests fail on both
   platforms and `disk-rejected-batch` fails on iOS; with the switch ignored `disk-buffering-off` fails on both; with every error
   status retried `disk-rejected-batch` fails on Android. On the code before them,
-  `disk-write-failure` fails on iOS.
+  `disk-write-failure` fails on iOS and `disk-buffering-turned-off` on both platforms.
 
 ## Expo app
 
@@ -376,6 +377,7 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `disk-fatal-error-offline` | a fatal JS error that could not be sent arrives on the next launch | #52 | e2e (android, ios) | passing |
 | `disk-rejected-batch` | a 400 drops only its own batch | #52 | e2e (android, ios) | passing |
 | `disk-buffering-off` | nothing is stored when `diskBuffering` is off | #52 | e2e (android-bare, ios-bare) | passing |
+| `disk-buffering-turned-off` | what was stored before `diskBuffering` was turned off is deleted, not sent | #52 | e2e (android-bare, ios-bare) | passing |
 | `disk-write-failure` | a batch that cannot be written to disk is sent directly | #52 | e2e (ios) | passing |
 
 ### Adding a scenario

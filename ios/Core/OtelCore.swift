@@ -55,6 +55,7 @@ package final class OtelCore {
     }
     resource = testMode ? Resource(attributes: attrs) : Resource().merging(other: Resource(attributes: attrs))
 
+    if !config.diskBuffering { deleteBufferFolders() }
     let scheduleDelay: TimeInterval = testMode ? 120 : 5
     if let traces = config.traces {
       let folder = config.diskBuffering ? try? createBufferFolder("spans") : nil

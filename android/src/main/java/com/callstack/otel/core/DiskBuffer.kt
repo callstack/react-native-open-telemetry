@@ -16,12 +16,17 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 
 private const val FIRST_SEND_SECONDS = 1L
 private const val SEND_EVERY_SECONDS = 10L
 private const val SEND_TIMEOUT_SECONDS = 30L
 
 private val STORAGE = FileStorageConfiguration.builder().setDeleteItemsOnIteration(false).setMaxFileSize(4 * 1024 * 1024).build()
+
+internal fun deleteBuffers(dir: File) {
+  thread(name = "RNOtel disk buffer cleanup") { for (name in listOf("spans", "logs")) File(dir, name).deleteRecursively() }
+}
 
 private class DiskBuffer<T : Any>(
   private val openStorage: () -> SignalStorage<T>,

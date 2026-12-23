@@ -54,6 +54,19 @@ test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, 
   });
 });
 
+test('disk-buffering-turned-off', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
+  await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
+    afterBegin: () => collector.refuse(503, Infinity),
+    afterDone: async () => {
+      await withLaunchOptions(device, target, {'disk-buffering': 'off'}, launch => launch());
+      collector.refuse(503, 0);
+      await wait(DUPLICATE_OR_LEFTOVER_MS);
+      await app.restart();
+      await wait(DUPLICATE_OR_LEFTOVER_MS);
+    },
+  });
+});
+
 test('disk-write-failure', {platforms: ['ios']}, async ({app, screen, collector, device, target}) => {
   const container = execFileSync('xcrun', ['simctl', 'get_app_container', device.unstable_raw.deviceId, bundleIdOf(target), 'data'], {encoding: 'utf8'});
   const folders = ['spans', 'logs'].map(signal => path.join(container.trim(), 'Library/Caches/opentelemetry', signal));

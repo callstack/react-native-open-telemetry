@@ -75,7 +75,7 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     ),
   )
 
-  private val bufferDir = File(cacheDir, "opentelemetry")
+  private val bufferDir = File(cacheDir, "opentelemetry").also { if (!config.diskBuffering) deleteBuffers(it) }
 
   private val spanExporter = config.traces?.let { traces ->
     val http = LazyExporter {
