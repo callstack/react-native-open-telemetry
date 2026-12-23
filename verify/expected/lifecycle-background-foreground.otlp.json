@@ -1,0 +1,101 @@
+{
+  "resourceSpans": [],
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/lifecycle"
+          },
+          "logRecords": [
+            {
+              "attributes": [
+                {
+                  "key": "android.app.state",
+                  "value": {
+                    "stringValue": "foreground"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "timeUnixNano": "now",
+              "observedTimeUnixNano": "now",
+              "eventName": "device.app.lifecycle"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "android.app.state",
+                  "value": {
+                    "stringValue": "background"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
+                  "key": "user.tier",
+                  "value": {
+                    "stringValue": "pro"
+                  }
+                }
+              ],
+              "timeUnixNano": "now",
+              "observedTimeUnixNano": "now",
+              "eventName": "device.app.lifecycle"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "android.app.state",
+                  "value": {
+                    "stringValue": "foreground"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000002"
+                  }
+                },
+                {
+                  "key": "session.previous_id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
+                  "key": "user.tier",
+                  "value": {
+                    "stringValue": "pro"
+                  }
+                }
+              ],
+              "timeUnixNano": "now",
+              "observedTimeUnixNano": "now",
+              "eventName": "device.app.lifecycle"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -232,6 +232,13 @@ are in session 1 unless it rotates on purpose. `session-max-lifetime` waits 31 s
 - `session-attribute` and `session-max-lifetime` need TestNative, so web has its own `session-max-lifetime-web`; on web
   `session.id` is checked by every other scenario's file.
 
+## App lifecycle
+
+Every bare app sends lifecycle events in every scenario. The collector accepts them but doesn't count, refuse or keep them, unless the
+scenario names their scope in `automaticScopes`.
+
+- `lifecycle-background-foreground` compares the three events. iOS has them under `ios.app.state` (`iosView`).
+
 ## Sampling
 
 The ratios are fixed at init, so `sampling.e2e.ts` launches the app with them: the bare apps read launch options

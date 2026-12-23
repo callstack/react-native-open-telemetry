@@ -40,6 +40,7 @@ export type Scenario = {
   targets: Target[];
   taps: string[];
   longPresses: string[];
+  automaticScopes: string[];
   pending: boolean;
 };
 
@@ -64,7 +65,7 @@ export const at = (us: number): HrTime => [BASE_S + Math.floor(us / 1e6), (us % 
 export const scenario = (
   name: string,
   run: Scenario['run'],
-  opts: {runners?: Runner[]; targets?: Target[]; taps?: string[]; longPresses?: string[]; pending?: boolean} = {},
+  opts: {runners?: Runner[]; targets?: Target[]; taps?: string[]; longPresses?: string[]; automaticScopes?: string[]; pending?: boolean} = {},
 ): Scenario => ({
   name,
   run,
@@ -72,5 +73,6 @@ export const scenario = (
   targets: opts.targets ?? ['android', 'ios', 'web'],
   taps: opts.taps ?? [],
   longPresses: opts.longPresses ?? [],
+  automaticScopes: opts.automaticScopes ?? [],
   pending: !!opts.pending,
 });

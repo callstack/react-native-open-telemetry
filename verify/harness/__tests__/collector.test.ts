@@ -37,6 +37,18 @@ test('collector refuses then accepts', async () => {
   expect(fs.existsSync(path.join(dir, 'raw', 's.js', '0.traces.headers.json'))).toBe(true);
 });
 
+test('collector hides what the SDK records in every app, unless the scenario is about it', async () => {
+  const automatic = JSON.stringify({resourceSpans: [{scopeSpans: [{scope: {name: 'react-native-open-telemetry/lifecycle'}, spans: [{name: 'AppStart', attributes: []}]}]}]});
+  c.begin('s', 'js');
+  c.refuse(503, 1);
+  expect((await post(automatic)).status).toBe(200);
+  expect(c.received()).toBe(0);
+  expect((await post(body('own'))).status).toBe(503);
+  c.begin('s', 'js', ['react-native-open-telemetry/lifecycle']);
+  await post(automatic);
+  expect(c.received()).toBe(1);
+});
+
 test('collector answers CORS preflight', async () => {
   const r = await fetch(`${c.url}/v1/traces`, {
     method: 'OPTIONS',

@@ -185,6 +185,18 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     provider.forceFlush()
   }
 
+  fun emitAppState(state: String) {
+    val logger = loggerProvider?.get("$DISTRO_NAME/lifecycle") ?: return
+    logger.logRecordBuilder()
+      .setContext(Context.root())
+      .setTimestamp(DeviceClock.now(), TimeUnit.NANOSECONDS)
+      .setEventName("device.app.lifecycle")
+      .setAllAttributes(GlobalAttributes.current)
+      .setAllAttributes(sessions.current().attributes)
+      .setAttribute("android.app.state", state)
+      .emit()
+  }
+
   private fun severityOf(number: Int) =
     Severity.entries.firstOrNull { it.severityNumber == number } ?: Severity.UNDEFINED_SEVERITY_NUMBER
 

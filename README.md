@@ -211,6 +211,10 @@ A fatal JS error is exported once, as the `exception` record above. An app close
 
 It runs next to Sentry and Firebase Crashlytics: each gets its own report. Native crashes on Android are not reported yet.
 
+### Foreground and background
+
+With a `logs` url set, every change is a [`device.app.lifecycle`](https://github.com/open-telemetry/semantic-conventions-client-side) event on Android and iOS. `android.app.state` or `ios.app.state` is `foreground` or `background`, and the event carries the session and your global attributes. The first `foreground` is the start of the app.
+
 ### Sessions
 
 Every span carries `session.id`, and `session.previous_id` once a session has rotated. Native owns the session; JS reads it. A new session starts on cold launch (web: kept in `localStorage` across reloads), after the app was in the background (web: tab hidden) for `backgroundInactivityTimeout` (default 15 min), and when it is older than `maxLifetime` (default 4 h).

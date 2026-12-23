@@ -59,6 +59,9 @@ function pinHttpSpan(s: any) {
 const pinHttpScope = (scope: any) =>
   scope?.name ? {...scope, name: scope.name.replace(/(browser-instrumentation)\/(xhr|fetch)$/, '$1')} : scope;
 
+export const LIFECYCLE_EVENTS = 'react-native-open-telemetry/lifecycle';
+const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS];
+
 const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {
   'react-native-open-telemetry/navigation': 1n,
   'react-native-open-telemetry/user-action': 500_000_000n,
@@ -142,6 +145,18 @@ const METRICS = {
   items: 'metrics',
   tidy: (metrics: any[]) => mergeCopies(metrics).map(tidyMetric).sort(by(x => [x.name])),
 } as const;
+
+export function withoutAutomatic(request: OtlpJson, automaticScopes: string[] = []): OtlpJson | undefined {
+  const hidden = AUTOMATIC_SCOPES.filter(scope => !automaticScopes.includes(scope));
+  const shown: OtlpJson = {};
+  for (const {resources, scopes} of [SPANS, LOGS, METRICS]) {
+    const kept = request[resources]
+      ?.map((r: any) => ({...r, [scopes]: r[scopes].filter((s: any) => !hidden.includes(s.scope?.name))}))
+      .filter((r: any) => r[scopes].length);
+    if (kept?.length) shown[resources] = kept;
+  }
+  return Object.keys(shown).length ? shown : undefined;
+}
 
 export function normalize(requests: OtlpJson[]): OtlpJson {
   const resourceLogs = merge(requests, LOGS);

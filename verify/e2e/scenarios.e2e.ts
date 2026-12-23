@@ -10,6 +10,7 @@ const OWN_FILE = new Set([
   'metrics-off',
   'global-attributes-after-reload',
   'session-rotation',
+  'lifecycle-background-foreground',
   'sampling-off',
   'sampling-ratio',
   'network-propagation-target',
