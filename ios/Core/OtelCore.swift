@@ -40,6 +40,7 @@ private final class LazyExporter: SpanExporter, @unchecked Sendable {
 package final class OtelCore {
   package let resource: Resource
   let tracerProvider: TracerProviderSdk
+  package let appStart: AppStart
   private let network: URLSessionInstrumentation
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
@@ -90,11 +91,12 @@ package final class OtelCore {
     sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
                               maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60,
                               sampleRatio: config.sampleRatio, testMode: testMode)
-    var b = TracerProviderBuilder().with(resource: resource)
-      .with(sampler: Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio))))
+    let sampler = Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio)))
+    var b = TracerProviderBuilder().with(resource: resource).with(sampler: sampler)
       .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions)
     if let spans { b = b.add(spanProcessor: spans.processor) }
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
+    appStart = AppStart(provider: b, ids: testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator(), sampler: sampler)
     if config.diskBuffering, let logs, let folder = try? createBufferFolder("crashes") {
       CrashReporting.start(in: folder, processor: logs.processor, resource: resource, sessions: sessions)
     }

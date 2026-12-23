@@ -30,7 +30,8 @@ class SessionManager(
   private val newId: () -> String,
 ) : SpanProcessor, SessionProvider {
   private var session: LinkedSession? = null
-  private var foreground = true
+  @Volatile private var foreground = true
+  val inBackground get() = !foreground
   private var backgroundStartNanos = 0L
   private var expiredOnForeground = false
 

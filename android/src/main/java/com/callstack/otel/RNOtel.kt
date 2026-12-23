@@ -37,6 +37,7 @@ object RNOtel {
       if (processName() != app.packageName) return
       val r = initialize(app, RNOtelConfig().apply(block).toCore())
       if (r.error != null && !r.alreadyInitialized) Log.e(TAG, "init failed; telemetry is off: ${r.error}")
+      if (!r.alreadyInitialized) OtelCore.instance?.appStart?.install(app)
     } catch (e: Exception) {
       Log.e(TAG, "init failed; telemetry is off", e)
     }

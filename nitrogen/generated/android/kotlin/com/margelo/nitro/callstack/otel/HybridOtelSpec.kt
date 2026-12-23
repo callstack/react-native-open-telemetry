@@ -61,6 +61,10 @@ abstract class HybridOtelSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun getSession(): SeamSession
+  
+  @DoNotStrip
+  @Keep
+  abstract fun getAppStart(): SeamAppStart?
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

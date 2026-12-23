@@ -45,7 +45,7 @@ private class SequentialIds(private val prefix: String) : IdGenerator {
   override fun generateSpanId() = prefix + s.incrementAndGet().toString().padStart(14, '0')
 }
 
-private object DeviceClock : Clock {
+internal object DeviceClock : Clock {
   override fun now() = Clock.getDefault().now()
   override fun nanoTime() = SystemClock.elapsedRealtimeNanos()
 }
@@ -146,14 +146,20 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
 
-  val tracerProvider: SdkTracerProvider = SdkTracerProvider.builder()
+  private val sampler = Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio)))
+
+  private fun tracerProviderBuilder() = SdkTracerProvider.builder()
     .setResource(resource)
-    .setSampler(Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio))))
+    .setSampler(sampler)
     .addSpanProcessor(GlobalAttributes)
     .addSpanProcessor(sessions)
     .apply { bsp?.let(::addSpanProcessor) }
+
+  val tracerProvider: SdkTracerProvider = tracerProviderBuilder()
     .apply { if (testMode) setIdGenerator(SequentialIds("0b")) }
     .build()
+
+  val appStart = AppStart(tracerProviderBuilder(), if (testMode) SequentialIds("0d") else IdGenerator.random(), sampler, sessions)
 
   val network by lazy { NetworkTracing(tracerProvider, config.ignoreUrls, config.propagateTraceHeaderCorsUrls) }
 

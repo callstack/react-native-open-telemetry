@@ -18,6 +18,7 @@ Best in class observability brought to React Native.
 * **Sessions**: `session.id` and `session.previous_id` on every JS and native span
 * `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. [Choose](#network) which URLs are traced and which receive `traceparent`
 * **Sampling** by session and by trace, with the same decision in JS and native
+* **App start and lifecycle** on Android and iOS: how long the native start took, and when the app went to the background and came back. [Measure](#app-start) the whole wait until your first screen
 * **Navigation** (optional): a span per navigation and `app.screen.name` on every later span, for React Navigation and Expo Router
 * **User actions** (optional): a trace per press and long press, with everything its handler starts inside it
 * **Offline support** on Android and iOS: telemetry is stored on disk until it is sent, also across app launches
@@ -210,6 +211,72 @@ With a `logs` url set, a crash in native code (a signal, a Mach exception, or an
 A fatal JS error is exported once, as the `exception` record above. An app closed by the user or stopped by iOS, for example for using too much memory, is not a crash. The device keeps the last 5 crash reports until the next start, however old they are. They are part of what is stored [offline](#offline), so turning `diskBuffering` off also turns them off.
 
 It runs next to Sentry and Firebase Crashlytics: each gets its own report. Native crashes on Android are not reported yet.
+
+### App start
+
+How long do people wait for your app? The SDK measures the part that is the same in every app. Only you know when *your* app is ready, so you end the rest.
+
+| Span | Starts when | Ends when | You write |
+| --- | --- | --- | --- |
+| `app.start` (iOS) | the process starts | the first native frame is drawn | nothing |
+| `AppStart` (Android) | the SDK starts | the activity has resumed | nothing |
+| `js.bundle` | React Native starts running your JS bundle | all imports and top-level code have run once, **before** React renders anything | one line |
+| `home.first_layout`, the total | the process starts | your first screen is laid out, or any later moment you choose | one line |
+
+```
+app.start          ████████████████                 native, automatic
+js.bundle                         ██████████        your JS loads
+home.first_layout  ██████████████████████████████   the whole wait
+```
+
+For the native spans, [start the SDK in native code](#1-start-the-native-sdk-recommended). For the other two, add this to the first screen people see:
+
+```jsx
+import { useLayoutEffect } from 'react';
+import { trace } from '@opentelemetry/api';
+import { getAppStart } from 'react-native-open-telemetry';
+
+let measured = false;
+
+function measureAppStart() {
+  const appStart = measured ? undefined : getAppStart();
+  if (!appStart) return;
+  measured = true;
+
+  const { startTime, context } = appStart;
+  const tracer = trace.getTracer('my-app');
+  tracer.startSpan('home.first_layout', { startTime }, context).end();
+
+  const bundle = performance.rnStartupTiming; // Android and iOS only, not in React Native's TypeScript types
+  if (bundle) {
+    tracer.startSpan('js.bundle', { startTime: bundle.executeJavaScriptBundleEntryPointStart }, context).end(bundle.endTime);
+  }
+}
+
+function HomeScreen() {
+  useLayoutEffect(measureAppStart, []);
+  // ...
+}
+```
+
+`startTime` is when the process started, so the total covers native code, JS and React, although you create it at the end. `context` puts it in the same trace as the native span. If your screen is only useful once its data is there, call `measureAppStart()` then.
+
+`getAppStart()` returns `undefined` when nobody waited for the start: the app is in the background, it was started there (by a push notification, for example), or it started more than 60 seconds ago. On web, the start is the page load, and a tab opened in the background counts as started there.
+
+**Reading the numbers**
+
+* **Chart the total.** It means the same on Android and iOS. The native spans don't, because they end at different points.
+* **Use the other spans to see where the time went.** A gap in the trace is time too: before `js.bundle` React Native is starting its JS engine, after it React is rendering your screen.
+* **Don't add them up.** They overlap.
+
+`app.start` and `AppStart` are OpenTelemetry's names. `js.bundle` and `home.first_layout` are only our suggestions.
+
+**Cold and warm starts** are labelled by OpenTelemetry, and mean different things per platform:
+
+| | New process | Back from the background |
+| --- | --- | --- |
+| **Android** (`start.type`) | always `cold` | `AppStart` span, `hot`, or `warm` if Android had closed the activity |
+| **iOS** (`app.start.type`) | `cold` if the app's code had to be read from disk, otherwise `warm`; `prewarmed` if iOS started the app ahead of time | `app.resume` span |
 
 ### Foreground and background
 
@@ -417,6 +484,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 * `setInterval` ticks start a new trace.
 * **Expo Router** (SDK 58) queues navigations in React state and runs them later, so the active span is lost: the `navigation` span and the new screen's first spans start new traces, even when a press span opened the screen. To see one flow together, search by `session.id`; in a Grafana dashboard, query each trace in one Traces panel and add the Merge transformation. If you sample, use `session.sampleRatio` instead of `traceRatio`, so related traces are kept or dropped together.
 * **React Navigation**: when a screen is opened from inside an effect (such as a redirect in `useEffect`), spans started in the new screen's first effects still carry the previous `app.screen.name`. Opening it from a press or after an `await` is not affected.
+* **App start**: the native spans need the SDK to be started in native code. Started from JS, `getAppStart()` still returns the real start time, and your spans get their own trace. On Android it then can't tell that a push started the app shortly before someone opened it, so those starts look too long. On iOS, OpenTelemetry's app start uses the provider registered with `OpenTelemetry.registerTracerProvider`: the SDK registers itself, and with a provider of your own there are no native spans from this SDK.
 * **User actions**: `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced.
 * **Metrics**: on iOS, observable instruments created in native code export 0 when they record an `Int`; use `ofDoubles()`. On Android, a histogram whose `min` or `max` is 0 is exported without that field, unless `diskBuffering` is off.
 * **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).

@@ -9,3 +9,8 @@ test('lifecycle-background-foreground', {platforms: MOBILE}, async ({app, screen
       }),
   });
 });
+
+for (const name of ['app-start-cold', 'app-start-cold-ios'])
+  test(name, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
+    await expectScenario(name, target, {app, screen, collector}, {afterTap: () => goAwayAndBack(device, screen, target)});
+  });

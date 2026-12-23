@@ -21,6 +21,7 @@ public protocol HybridOtelSpec_protocol: HybridObject {
   func flushSync(timeoutMs: Double) throws -> Void
   func setGlobalAttributes(set: [SeamAttribute], remove: [String]) throws -> [SeamAttribute]
   func getSession() throws -> SeamSession
+  func getAppStart() throws -> SeamAppStart?
 }
 
 public extension HybridOtelSpec_protocol {

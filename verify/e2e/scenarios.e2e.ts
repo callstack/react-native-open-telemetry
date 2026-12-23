@@ -11,6 +11,8 @@ const OWN_FILE = new Set([
   'global-attributes-after-reload',
   'session-rotation',
   'lifecycle-background-foreground',
+  'app-start-cold',
+  'app-start-cold-ios',
   'sampling-off',
   'sampling-ratio',
   'network-propagation-target',

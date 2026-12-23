@@ -234,10 +234,15 @@ are in session 1 unless it rotates on purpose. `session-max-lifetime` waits 31 s
 
 ## App lifecycle
 
-Every bare app sends lifecycle events in every scenario. The collector accepts them but doesn't count, refuse or keep them, unless the
-scenario names their scope in `automaticScopes`.
+Every bare app records start spans and lifecycle events in every scenario. The collector accepts their two scopes but doesn't count, refuse or
+keep them, unless the scenario names them in `automaticScopes`. Their IDs start with `0d`, so no other expected file depends on them.
 
 - `lifecycle-background-foreground` compares the three events. iOS has them under `ios.app.state` (`iosView`).
+- `app-start-cold` (Android) and `app-start-cold-ios` have a file each, because upstream records different spans. The app comes back
+  from the background once, so they also cover `hot` and `app.resume`, and that upstream's other activity spans are dropped.
+- `app-start-cold-js-init` (Expo) proves that a JS init has no native span, and that `getAppStart()` still has the start time.
+- Times are pinned to whether the span lasted, and iOS launch measurements to `measured`. The scenario itself fails when the process did not start
+  before its JS.
 
 ## Sampling
 

@@ -10,6 +10,8 @@
 // Forward declarations of C++ defined types
 // Forward declaration of `HybridOtelSpec` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { class HybridOtelSpec; }
+// Forward declaration of `SeamAppStart` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamAppStart; }
 // Forward declaration of `SeamAttribute` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
 // Forward declaration of `SeamConfig` to properly resolve imports.
@@ -51,6 +53,7 @@ namespace ReactNativeOpenTelemetry { class HybridOtelSpec_cxx; }
 
 // Include C++ defined types
 #include "HybridOtelSpec.hpp"
+#include "SeamAppStart.hpp"
 #include "SeamAttribute.hpp"
 #include "SeamConfig.hpp"
 #include "SeamEvent.hpp"
@@ -449,6 +452,21 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
     return Func_void_std__exception_ptr_Wrapper(std::move(value));
   }
   
+  // pragma MARK: std::optional<SeamAppStart>
+  /**
+   * Specialized version of `std::optional<SeamAppStart>`.
+   */
+  using std__optional_SeamAppStart_ = std::optional<SeamAppStart>;
+  inline std::optional<SeamAppStart> create_std__optional_SeamAppStart_(const SeamAppStart& value) noexcept {
+    return std::optional<SeamAppStart>(value);
+  }
+  inline bool has_value_std__optional_SeamAppStart_(const std::optional<SeamAppStart>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline SeamAppStart get_std__optional_SeamAppStart_(const std::optional<SeamAppStart>& optional) noexcept {
+    return optional.value();
+  }
+  
   // pragma MARK: std::shared_ptr<HybridOtelSpec>
   /**
    * Specialized version of `std::shared_ptr<HybridOtelSpec>`.
@@ -504,6 +522,15 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
   }
   inline Result_SeamSession_ create_Result_SeamSession_(const std::exception_ptr& error) noexcept {
     return Result<SeamSession>::withError(error);
+  }
+  
+  // pragma MARK: Result<std::optional<SeamAppStart>>
+  using Result_std__optional_SeamAppStart__ = Result<std::optional<SeamAppStart>>;
+  inline Result_std__optional_SeamAppStart__ create_Result_std__optional_SeamAppStart__(const std::optional<SeamAppStart>& value) noexcept {
+    return Result<std::optional<SeamAppStart>>::withValue(value);
+  }
+  inline Result_std__optional_SeamAppStart__ create_Result_std__optional_SeamAppStart__(const std::exception_ptr& error) noexcept {
+    return Result<std::optional<SeamAppStart>>::withError(error);
   }
 
 } // namespace margelo::nitro::callstack::otel::bridge::swift

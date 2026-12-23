@@ -8,6 +8,7 @@ import reactNativeRejectionTracking from 'react-native/Libraries/promiseRejectio
 import {MARKER} from '../../context/patch';
 import {DEGRADED_ATTR, markDegraded} from '../../context/scope';
 import {getOtel} from '../../native/otel';
+import {getAppStart} from '../appStart';
 import {setGlobalAttributes} from '../globalAttributes';
 import {startReactNativeSdk} from '../start';
 
@@ -39,6 +40,7 @@ function fakeOtel({
   const handedMetrics: SeamScopeMetrics[] = [];
   const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
   const otel = {
+    getAppStart: jest.fn(() => ({startTime: Date.now() - 2_000, spanContext: {traceId: '0d'.repeat(16), spanId: '0d'.repeat(8), traceFlags: 1}})),
     getSession: jest.fn(() => ({...session})),
     initialize(cfg?: SeamConfig) {
       calls.push(cfg);
@@ -541,4 +543,25 @@ describe('errors', () => {
     expect(ExceptionsManager.handleException).toBe(reactNativeHandler);
     expect(rejectionTracking).toBeUndefined();
   });
+});
+
+test('getAppStart lets a span cover the whole start as a child of the native start span', () => {
+  const {spans, otel} = fakeOtel();
+  startReactNativeSdk(CONFIG);
+  const {startTime, context: parent} = getAppStart()!;
+  trace.getTracer('t').startSpan('home.first_layout', {startTime}, parent).end();
+  const [{context: {traceId}, parentSpanId, start, end}] = spans as [SeamSpan];
+  expect([traceId, parentSpanId]).toEqual(['0d'.repeat(16), '0d'.repeat(8)]);
+  expect(end[0]! - start[0]!).toBeGreaterThanOrEqual(1);
+  jest.mocked(otel.getAppStart).mockReturnValue({startTime: Date.now()});
+  expect(getAppStart()!.context).toBe(ROOT_CONTEXT);
+});
+
+test('getAppStart is undefined when nobody waited for the start', () => {
+  const {otel} = fakeOtel();
+  startReactNativeSdk(CONFIG);
+  jest.mocked(otel.getAppStart).mockReturnValue({startTime: Date.now() - 61_000});
+  expect(getAppStart()).toBeUndefined();
+  jest.mocked(otel.getAppStart).mockReturnValue(undefined);
+  expect(getAppStart()).toBeUndefined();
 });

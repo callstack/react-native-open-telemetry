@@ -2,6 +2,7 @@ package com.margelo.nitro.callstack.otel
 
 import androidx.annotation.Keep
 import com.callstack.otel.RNOtel
+import com.callstack.otel.core.AppStart
 import com.callstack.otel.core.CoreConfig
 import com.callstack.otel.core.EVERY_URL
 import com.callstack.otel.core.GlobalAttributes
@@ -75,6 +76,15 @@ class HybridOtel : HybridOtelSpec() {
 
   override fun setGlobalAttributes(set: Array<SeamAttribute>, remove: Array<String>): Array<SeamAttribute> =
     seamAttributesOf(GlobalAttributes.update(attributesOf(set), remove.toList()))
+
+  override fun getAppStart(): SeamAppStart? {
+    val core = OtelCore.instance ?: return null
+    if (AppStart.startedInBackground || core.sessions.inBackground) return null
+    return SeamAppStart(
+      AppStart.processStartMillis().toDouble(),
+      core.appStart.spanContext?.let { SeamSpanContext(it.traceId, it.spanId, it.traceFlags.asByte().toDouble(), null) },
+    )
+  }
 
   override fun getSession(): SeamSession {
     val sessions = checkNotNull(OtelCore.instance) { "not initialized" }.sessions

@@ -13,6 +13,7 @@ public enum RNOtel {
     configure(c)
     let r = initialize(c.toCore())
     if let err = r.error, !r.alreadyInitialized { NSLog("RNOtel init failed; telemetry is off: %@", err) }
+    if !r.alreadyInitialized, let core = OtelCore.instance { core.appStart.install(appTracerProvider: core.tracerProvider) }
   }
 
   package static func initialize(_ config: CoreConfig?) -> InitResult {

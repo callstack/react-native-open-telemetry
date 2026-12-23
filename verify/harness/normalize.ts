@@ -60,11 +60,15 @@ const pinHttpScope = (scope: any) =>
   scope?.name ? {...scope, name: scope.name.replace(/(browser-instrumentation)\/(xhr|fetch)$/, '$1')} : scope;
 
 export const LIFECYCLE_EVENTS = 'react-native-open-telemetry/lifecycle';
-const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS];
+export const START_SPANS = 'io.opentelemetry.lifecycle';
+export const APP_START = 'app-start';
+const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS, START_SPANS];
 
 const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {
   'react-native-open-telemetry/navigation': 1n,
   'react-native-open-telemetry/user-action': 500_000_000n,
+  [APP_START]: 1n,
+  [START_SPANS]: 1n,
 };
 
 const pinLiveClock = (scope = '') => (s: any) => {
@@ -73,6 +77,17 @@ const pinLiveClock = (scope = '') => (s: any) => {
   const lasted = BigInt(s.endTimeUnixNano) - BigInt(s.startTimeUnixNano) >= minNanos;
   return {...s, startTimeUnixNano: '0', endTimeUnixNano: lasted ? '1000' : '0'};
 };
+
+const pinStart = (scope = '') => (s: any) =>
+  scope !== START_SPANS
+    ? s
+    : {
+        ...s,
+        attributes: s.attributes.map((a: any) =>
+          /^app\.(start|resume)\.(?!outcome$)/.test(a.key) ? {...a, value: {stringValue: 'measured'}} : a,
+        ),
+        ...(s.events ? {events: s.events.map((e: any, i: number) => ({...e, timeUnixNano: String(i)}))} : {}),
+      };
 
 const pinClock = (time: string | undefined) => (Number(time) > 0 ? 'now' : time);
 
@@ -130,7 +145,7 @@ const SPANS = {
   scopes: 'scopeSpans',
   items: 'spans',
   tidy: (spans: any[], scope?: string) =>
-    spans.map(pinLiveClock(scope)).map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId])),
+    spans.map(pinStart(scope)).map(pinLiveClock(scope)).map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId])),
 } as const;
 const LOGS = {
   resources: 'resourceLogs',

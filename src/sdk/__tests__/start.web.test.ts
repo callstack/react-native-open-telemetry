@@ -4,6 +4,7 @@ import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trac
 import {MARKER} from '../../context/patch';
 import {contextManager} from '../../setup';
 import pkg from '../../../package.json';
+import {getAppStart} from '../appStart.web';
 import {webSession} from '../session';
 import {startReactNativeSdk} from '../start.web';
 
@@ -280,4 +281,22 @@ test.each([NaN, -0.1, 1.5])('invalid traceRatio %s: one error and a no-op handle
   expect(isNoop(startReactNativeSdk({...CONFIG, traceRatio}))).toBe(true);
   expect(err).toHaveBeenCalledTimes(1);
   expect(String(err.mock.calls[0])).toMatch(/invalid traceRatio/);
+});
+
+test('getAppStart is the page load, unless the page is hidden or loaded long ago', () => {
+  const page = ((globalThis as any).document = {visibilityState: 'visible'});
+  expect(getAppStart()).toEqual({startTime: performance.timeOrigin, context: ROOT_CONTEXT});
+  page.visibilityState = 'hidden';
+  expect(getAppStart()).toBeUndefined();
+  page.visibilityState = 'visible';
+  jest.spyOn(Date, 'now').mockReturnValue(performance.timeOrigin + 61_000);
+  expect(getAppStart()).toBeUndefined();
+  jest.restoreAllMocks();
+  page.visibilityState = 'hidden';
+  jest.isolateModules(() => {
+    const openedInBackground = require('../appStart.web');
+    page.visibilityState = 'visible';
+    expect(openedInBackground.getAppStart()).toBeUndefined();
+  });
+  delete (globalThis as any).document;
 });

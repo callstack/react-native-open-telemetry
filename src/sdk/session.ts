@@ -31,7 +31,7 @@ function load(): StoredSession | undefined {
   }
 }
 
-const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+export const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 export function webSession(
   backgroundInactivityTimeout: number,

@@ -46,6 +46,8 @@ namespace margelo::nitro::callstack::otel { struct SeamPoint; }
 namespace margelo::nitro::callstack::otel { struct SeamHistogram; }
 // Forward declaration of `SeamSession` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSession; }
+// Forward declaration of `SeamAppStart` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamAppStart; }
 
 #include "SeamInitResult.hpp"
 #include <string>
@@ -69,6 +71,7 @@ namespace margelo::nitro::callstack::otel { struct SeamSession; }
 #include "SeamHistogram.hpp"
 #include <NitroModules/Promise.hpp>
 #include "SeamSession.hpp"
+#include "SeamAppStart.hpp"
 
 #include "ReactNativeOpenTelemetry-Swift-Cxx-Umbrella.hpp"
 
@@ -170,6 +173,14 @@ namespace margelo::nitro::callstack::otel {
     }
     inline SeamSession getSession() override {
       auto __result = _swiftPart.getSession();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::optional<SeamAppStart> getAppStart() override {
+      auto __result = _swiftPart.getAppStart();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

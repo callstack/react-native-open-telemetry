@@ -40,6 +40,8 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
     testIds = testMode ? [:] : nil
   }
 
+  package var inBackground: Bool { lock.withLock { backgroundedAt != nil } }
+
   func onBackground() {
     lock.withLock { backgroundedAt = Date() }
   }

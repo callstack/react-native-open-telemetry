@@ -38,13 +38,13 @@ test('collector refuses then accepts', async () => {
 });
 
 test('collector hides what the SDK records in every app, unless the scenario is about it', async () => {
-  const automatic = JSON.stringify({resourceSpans: [{scopeSpans: [{scope: {name: 'react-native-open-telemetry/lifecycle'}, spans: [{name: 'AppStart', attributes: []}]}]}]});
+  const automatic = JSON.stringify({resourceSpans: [{scopeSpans: [{scope: {name: 'io.opentelemetry.lifecycle'}, spans: [{name: 'AppStart', attributes: []}]}]}]});
   c.begin('s', 'js');
   c.refuse(503, 1);
   expect((await post(automatic)).status).toBe(200);
   expect(c.received()).toBe(0);
   expect((await post(body('own'))).status).toBe(503);
-  c.begin('s', 'js', ['react-native-open-telemetry/lifecycle']);
+  c.begin('s', 'js', ['io.opentelemetry.lifecycle']);
   await post(automatic);
   expect(c.received()).toBe(1);
 });

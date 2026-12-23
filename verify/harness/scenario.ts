@@ -1,4 +1,4 @@
-import type {AttributeValue, HrTime, Meter, Span, SpanContext, Tracer, TracerOptions} from '@opentelemetry/api';
+import type {AttributeValue, Context, HrTime, Meter, Span, SpanContext, Tracer, TracerOptions} from '@opentelemetry/api';
 import type {UserActionInstrumentationConfig} from '../../src/user-action/UserActionInstrumentationBase';
 
 export interface TestNative {
@@ -28,6 +28,7 @@ export type ScenarioCtx = {
   forceFlush?: () => Promise<void>;
   setGlobalAttributes?: (update: Record<string, AttributeValue | null>) => void;
   backgrounded?: () => Promise<void>;
+  getAppStart?: () => {startTime: number; context: Context} | undefined;
   navigation?: ScenarioNavigation;
   pressed?: (targets: PressTargets, config?: UserActionInstrumentationConfig) => Promise<void>;
 };
