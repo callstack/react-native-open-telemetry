@@ -112,6 +112,8 @@ Log records are compared like spans. `harness/normalize.ts` pins their times and
 - **Web has its own files** (`*-web`): upstream's instrumentation has another scope, reports everything as ERROR, and the
   browser's rejection event carries no trace context.
 - `js-error-uncaught` also runs with each sampling ratio at 0, against the same file.
+- On Android and iOS each crash test waits until the app has exited. Stopping it between the server's answer and the deletion from
+  disk sends the error again on the next launch, into the next test. An app that crashes by itself waits for the deletion.
 
 ## Disk buffering
 

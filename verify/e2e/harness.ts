@@ -98,9 +98,9 @@ export function anyTarget(title: string, body: (f: Fixtures) => Promise<void>) {
   );
 }
 
-export function anyTargetWith(title: string, options: LaunchOptions, body: (f: Fixtures & {launch: () => Promise<void>}) => Promise<void>) {
+export function anyTargetWith(title: string, options: LaunchOptions, body: (f: Fixtures & {device?: Device; launch: () => Promise<void>}) => Promise<void>) {
   test(title, {platforms: MOBILE}, ({app, screen, collector, target, device}) =>
-    withLaunchOptions(device, target, options, launch => body({app, screen, collector, target, launch})),
+    withLaunchOptions(device, target, options, launch => body({app, screen, collector, target, device, launch})),
   );
   describe('web', {platforms: ['web']}, () =>
     webTest(title, async ({app, screen, collector, target, browser}) => {
@@ -160,7 +160,7 @@ export async function tapFlush(screen: Screen, n: number, timeout = 10_000) {
 }
 
 const AWAY_MS = TEST_SESSION_TIMEOUTS.backgroundInactivityTimeout + 2_000;
-export const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 export const away = () => wait(AWAY_MS);
 
 export async function goAwayAndBack(device: Device, screen: Screen, target: string) {
@@ -175,6 +175,15 @@ export async function until(ok: () => boolean, timeoutMs: number): Promise<boole
   const end = Date.now() + timeoutMs;
   while (!ok() && Date.now() < end) await new Promise(r => setTimeout(r, 250));
   return ok();
+}
+
+export async function appExit(device: Device, target: string) {
+  const {deviceId} = device.unstable_raw;
+  const processes = () =>
+    platformOf(target) === 'android'
+      ? execFileSync('adb', ['-s', deviceId, 'shell', 'ps -A -o NAME'], {encoding: 'utf8'})
+      : execFileSync('xcrun', ['simctl', 'spawn', deviceId, 'launchctl', 'list'], {encoding: 'utf8'});
+  await until(() => !processes().split(/[\s:[]+/).includes(bundleIdOf(target)), 15_000);
 }
 
 const iosStreams = new Map<string, {lines: string[]}>();

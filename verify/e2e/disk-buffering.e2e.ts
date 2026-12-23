@@ -29,6 +29,7 @@ test('disk-fatal-error-offline', {platforms: MOBILE}, async ({app, screen, colle
       collector.refuse(503, 0);
     },
     crashes: true,
+    afterDone: () => wait(DUPLICATE_OR_LEFTOVER_MS),
   });
 });
 
