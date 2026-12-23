@@ -308,12 +308,12 @@ jobs:
         with:
           name: app-${{ matrix.target }}
       - run: tar -xf ${{ matrix.target }}.tar
-      - name: Boot the simulator without its push daemon (apsd floods the log and holds a CPU core)
+      - name: Boot the simulator without its push daemon (floods the log and holds a CPU core), widgets and wallpapers (fill the runner's memory)
         timeout-minutes: 10
         run: |
           xcrun simctl create e2e 'iPhone 17' com.apple.CoreSimulator.SimRuntime.iOS-26-2
           xcrun simctl bootstatus e2e -b
-          xcrun simctl spawn e2e launchctl bootout user/foreground/com.apple.apsd
+          for job in apsd chronod PosterBoard; do xcrun simctl spawn e2e launchctl bootout user/foreground/com.apple.$job; done
       - name: Wait until the simulator launches apps quickly (its first minutes saturate the runner)
         timeout-minutes: 10
         run: |
