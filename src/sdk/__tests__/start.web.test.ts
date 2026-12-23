@@ -1,4 +1,5 @@
 import {context, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {MARKER} from '../../context/patch';
 import {contextManager} from '../../setup';
@@ -66,6 +67,22 @@ test('with only a logs url, errors are exported and spans are not', async () => 
   delete (globalThis as any).window;
   expect(fetchMock.mock.calls.map(([sent]) => sent)).toEqual([url]);
   expect(fetchMock.mock.calls[0][1].headers).toMatchObject({'x-api-key': 'k'});
+});
+
+test('instrumentations send spans and logs through this SDK', async () => {
+  class Pings extends InstrumentationBase {
+    protected override _onEnable() {
+      this.tracer.startSpan('span').end();
+      this.logger.emit({body: 'log'});
+    }
+  }
+  const h = startReactNativeSdk({
+    serviceName: 'shop',
+    exportConfig: {traces: {url: 'https://c.example.com/v1/traces'}, logs: {url: 'https://c.example.com/v1/logs'}},
+    instrumentations: [new Pings('pings', '', {})],
+  });
+  await h.forceFlush();
+  expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual(['https://c.example.com/v1/logs', 'https://c.example.com/v1/traces']);
 });
 
 test('missing exportConfig returns a no-op handle', () => {

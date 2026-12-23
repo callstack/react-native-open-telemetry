@@ -1,4 +1,5 @@
 import {context, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
 import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamSession, SeamSpan} from '../../native/Otel.nitro';
@@ -196,6 +197,22 @@ test('user span processors still see spans', () => {
   h.tracerProvider.getTracer('t').startSpan('s').end();
   expect(exporter.getFinishedSpans().map(s => s.name)).toEqual(['s']);
   expect(spans).toHaveLength(1);
+});
+
+class Pings extends InstrumentationBase {
+  protected override _onEnable() {
+    this.tracer.startSpan('span').end();
+    this.logger.emit({body: 'log'});
+  }
+}
+
+test('instrumentations send spans and logs through this SDK until shutdown', async () => {
+  const {spans, records} = fakeOtel({initialized: true});
+  const pings = new Pings('pings', '', {});
+  const h = startReactNativeSdk({instrumentations: [pings]});
+  expect([spans.length, records.length]).toEqual([1, 1]);
+  await h.shutdown();
+  expect(pings.isEnabled()).toBe(false);
 });
 
 test('test-mode native gives 0a ids', () => {

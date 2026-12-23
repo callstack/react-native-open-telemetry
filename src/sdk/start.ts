@@ -90,14 +90,15 @@ function start(config: SdkConfig | undefined): SdkHandle {
       handOff,
     ],
   });
+  let loggerProvider: LoggerProvider | undefined;
   if (result.logs) {
-    const loggerProvider = new LoggerProvider({
+    loggerProvider = new LoggerProvider({
       resource: emptyResource(),
       processors: [globalAttributesProcessor, stampSession, handOff],
     });
     reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
   }
-  return register(provider, result);
+  return register(provider, result, config?.instrumentations, loggerProvider);
 }
 
 export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);

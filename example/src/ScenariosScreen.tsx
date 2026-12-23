@@ -1,10 +1,11 @@
-import {useEffect, useState} from 'react';
-import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {useEffect, useState, type Dispatch, type SetStateAction} from 'react';
+import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
-import {setGlobalAttributes, startReactNativeSdk} from 'react-native-open-telemetry';
+import {setGlobalAttributes} from 'react-native-open-telemetry';
 import {getOtel} from '../../src/native/otel';
-import {at, type ScenarioNavigation} from '../../verify/harness/scenario';
+import {at, type PressTargets, type ScenarioNavigation} from '../../verify/harness/scenario';
 import {allScenarios} from '../../verify/scenarios';
+import {startSdk, userActionInstrumentation} from './instrumentations';
 import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
 
 const NO_FLUSH = new Set(['collector-down', 'flush-after-reload', 'background-flush']);
@@ -35,6 +36,28 @@ const backgrounded = (onWait: (waiting: boolean) => void) => () =>
     });
   });
 
+const NATIVE_TOUCH_LAG_MS = 1000;
+
+function blockJs() {
+  const end = performance.now() + NATIVE_TOUCH_LAG_MS;
+  while (performance.now() < end);
+}
+
+const blockJsBeforePress = () =>
+  Platform.OS === 'web' ? window.addEventListener('click', blockJs, {capture: true, once: true}) : blockJs();
+
+const pressed = (show: Dispatch<SetStateAction<PressTargets>>) => async (targets: PressTargets) => {
+  userActionInstrumentation.enable();
+  await Promise.all(
+    Object.entries(targets).map(
+      ([id, target]) =>
+        new Promise<void>(resolve =>
+          show(shown => ({...shown, [id]: {...target, onPress: () => target.onPress().then(resolve)}})),
+        ),
+    ),
+  );
+};
+
 function RenderCrash(): null {
   throw new TypeError('render');
 }
@@ -44,9 +67,10 @@ async function runScenario(
   onWait: (waiting: boolean) => void,
   navigation: ScenarioNavigation,
   renderCrash: () => void,
+  showPressTargets: Dispatch<SetStateAction<PressTargets>>,
 ) {
   const s = allScenarios().find(x => x.name === name)!;
-  const sdk = startReactNativeSdk();
+  const sdk = startSdk();
   await s.run({
     tracer: sdk.tracerProvider.getTracer('verify'),
     getTracer: (n, v, o) => sdk.tracerProvider.getTracer(n, v, o),
@@ -59,6 +83,7 @@ async function runScenario(
     backgrounded: backgrounded(onWait),
     navigation,
     renderCrash,
+    pressed: pressed(showPressTargets),
   });
   if (!NO_FLUSH.has(name)) await sdk.forceFlush();
 }
@@ -75,9 +100,10 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
   const [running, setRunning] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [crashing, setCrashing] = useState(false);
+  const [pressTargets, setPressTargets] = useState<PressTargets>({});
   useEffect(() => {
     if (!running) return;
-    runScenario(running, setWaiting, navigation, () => setCrashing(true)).then(
+    runScenario(running, setWaiting, navigation, () => setCrashing(true), setPressTargets).then(
       () => setStatus('done'),
       e => setStatus(`error ${String(e)}`),
     ).finally(() => setRunning(null));
@@ -85,13 +111,13 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
 
   const [globalSet, setGlobalSet] = useState(false);
   const setGlobal = () => {
-    startReactNativeSdk();
+    startSdk();
     setGlobalAttributes({'user.tier': 'pro'});
     setGlobalSet(true);
   };
 
   const [flushes, setFlushes] = useState(0);
-  const flush = () => startReactNativeSdk().forceFlush().then(() => setFlushes(n => n + 1));
+  const flush = () => startSdk().forceFlush().then(() => setFlushes(n => n + 1));
 
   const press = (name: string) => () => {
     setStatus(`running ${name}`);
@@ -103,6 +129,21 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
       <Text testID="native-test-mode">{testMode}</Text>
       {status === 'done' && <Text testID="scenario-done">done</Text>}
       {crashing && <RenderCrash />}
+      {Object.entries(pressTargets).map(([id, {label, long, input, onPress}]) => input ? (
+        <TextInput key={id} testID={id} onPress={onPress} style={styles.button}>
+          <Text>typed text</Text>
+        </TextInput>
+      ) : (
+        <Pressable
+          key={id}
+          testID={id}
+          accessibilityLabel={label}
+          {...(long ? {onPressIn: blockJs, onLongPress: onPress} : {onPressIn: blockJsBeforePress, onPress})}
+          style={styles.button}
+        >
+          <Text>Tap {id}</Text>
+        </Pressable>
+      ))}
       {waiting && <Text testID="waiting-background">waiting for background</Text>}
       {status.startsWith('error') && <Text testID="scenario-error">{status}</Text>}
       {TEST_MODE && (

@@ -1,5 +1,6 @@
-import {trackNavigation, type NavigationRef} from 'react-native-open-telemetry/navigation';
+import type {NavigationRef} from 'react-native-open-telemetry/navigation';
 import type {ScenarioNavigation} from '../../verify/harness/scenario';
+import {navigationInstrumentation} from './instrumentations';
 
 const SETTLE_MS = 500;
 
@@ -13,7 +14,7 @@ export function scenarioNavigation(ref: NavigationRef, open: () => void, back: (
       setTimeout(navigate);
     });
   return {
-    track: () => void trackNavigation(ref),
+    track: () => void navigationInstrumentation.registerNavigationContainer(ref),
     open: () => settled(open),
     back: () => settled(back),
   };

@@ -1,4 +1,5 @@
 import type {Attributes, TracerProvider} from '@opentelemetry/api';
+import type {Instrumentation} from '@opentelemetry/browser-api';
 import type {SpanProcessor} from '@opentelemetry/sdk-trace';
 
 export interface SignalExport {
@@ -27,6 +28,7 @@ export interface SdkConfig {
   ignoreUrls?: string[];
   propagateTraceHeaderCorsUrls?: string[];
   spanProcessors?: SpanProcessor[];
+  instrumentations?: Instrumentation[];
 }
 
 export interface SdkHandle {

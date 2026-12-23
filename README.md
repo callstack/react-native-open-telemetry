@@ -18,6 +18,7 @@ Best in class observability brought to React Native.
 * `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. [Choose](#network) which URLs are traced and which receive `traceparent`
 * **Sampling** by session and by trace, with the same decision in JS and native
 * **Navigation** (optional): a span per navigation and `app.screen.name` on every later span, for React Navigation and Expo Router
+* **User actions** (optional): a trace per press and long press, with everything its handler starts inside it
 * **Web**, **Android** and **iOS** support
 
 ## Platform support
@@ -238,24 +239,39 @@ http.newCall(request).enqueue(callback)
 
 The request is a child of the span that is current where `newCall` runs. For work started from JS, make its context current with `RNOtel.contextFrom(traceparent).makeCurrent().use { … }`. React Native's and Expo's own clients are left alone: their JS requests are already traced, and their images and WebSockets are not.
 
+### Instrumentations (optional)
+
+`instrumentations` takes any instrumentation built on [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser), the same contract as OpenTelemetry's browser SDK. The SDK enables them with its own tracer and logger, and disables them on `shutdown()`. User actions and navigation below are two of them; `fetch`, `XMLHttpRequest` and errors are always on.
+
 ### Navigation (optional)
 
-`trackNavigation` records a `navigation` span each time the focused screen changes, from the navigation action to the new screen being rendered and focused (transition animations are not included). It also sets `app.screen.name` as a global attribute, so every later JS and native span carries the current screen. The previous screen is in `com.callstack.navigation.previous_screen`.
+`NavigationInstrumentation` records a `navigation` span each time the focused screen changes, from the navigation action to the new screen being rendered and focused (transition animations are not included). It also sets `app.screen.name` as a global attribute, so every later JS and native span carries the current screen. The previous screen is in `com.callstack.navigation.previous_screen`.
 
 Like any OpenTelemetry span, it is a child of the active span: with React Navigation, open a screen from inside a press span and both are in one trace. With no active span, it starts its own trace. Expo Router (SDK 58) always starts a new trace, see [Known limitations](#known-limitations).
 
-It works on the navigation ref you pass in. Apps that don't import `react-native-open-telemetry/navigation` bundle none of it, and it never imports a navigation library.
+Add it to `instrumentations`, then register the navigation container's ref:
+
+```js
+// telemetry.js, imported first in index.js
+import { startReactNativeSdk } from 'react-native-open-telemetry';
+import { NavigationInstrumentation } from 'react-native-open-telemetry/navigation';
+
+export const navigation = new NavigationInstrumentation();
+startReactNativeSdk({ instrumentations: [navigation] });
+```
+
+Apps that don't import `react-native-open-telemetry/navigation` bundle none of it, and it never imports a navigation library.
 
 **React Navigation**
 
 ```jsx
 import { useEffect } from 'react';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
-import { trackNavigation } from 'react-native-open-telemetry/navigation';
+import { navigation } from './telemetry';
 
 function App() {
   const ref = useNavigationContainerRef();
-  useEffect(() => trackNavigation(ref), [ref]);
+  useEffect(() => navigation.registerNavigationContainer(ref), [ref]);
   return <NavigationContainer ref={ref}>{/* navigators */}</NavigationContainer>;
 }
 ```
@@ -265,13 +281,13 @@ function App() {
 ```jsx
 import { useEffect } from 'react';
 import { Stack, unstable_enablePerformanceIntegration, useNavigationContainerRef } from 'expo-router';
-import { trackNavigation } from 'react-native-open-telemetry/navigation';
+import { navigation } from '../telemetry';
 
 unstable_enablePerformanceIntegration();
 
 export default function Layout() {
   const ref = useNavigationContainerRef();
-  useEffect(() => trackNavigation(ref), [ref]);
+  useEffect(() => navigation.registerNavigationContainer(ref), [ref]);
   return <Stack />;
 }
 ```
@@ -279,6 +295,23 @@ export default function Layout() {
 From SDK 58, Expo Router reports when a navigation started only through this experimental integration. Without it, navigation spans have no duration.
 
 The screen name is the path of route names, never param values: `Details`, `Main/Details`, `users/[id]`.
+
+### User actions (optional)
+
+`UserActionInstrumentation` starts a trace for every press and long press. Requests, navigations and spans started by `onPress` or `onLongPress`, also after an `await`, are part of it. Components rendered before the SDK starts are not covered.
+
+```js
+import { startReactNativeSdk } from 'react-native-open-telemetry';
+import { UserActionInstrumentation } from 'react-native-open-telemetry/user-action';
+
+startReactNativeSdk({ instrumentations: [new UserActionInstrumentation()] });
+```
+
+The `app.widget.click` span starts when the finger leaves the screen, `app.widget.longpress` when the hold completes. Both end when the handler returns, so they also show how long a busy JS thread kept the user waiting. Work that the handler awaits is in its child spans.
+
+`app.widget.id` is the `testID`. `app.widget.name` is the accessibility label, or else the visible text, which can contain personal data (a row with a person's name): give such a component an accessibility label, or turn names off with `new UserActionInstrumentation({ captureWidgetName: false })`.
+
+It covers `Pressable`, `Button`, the `Touchable*` components and `Text`, also inside libraries that use them. Taps that focus a `TextInput` are not recorded.
 
 ### 3. Connect JS and Native spans (optional)
 
@@ -309,6 +342,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 * `setInterval` ticks start a new trace.
 * **Expo Router** (SDK 58) queues navigations in React state and runs them later, so the active span is lost: the `navigation` span and the new screen's first spans start new traces, even when a press span opened the screen. To see one flow together, search by `session.id`; in a Grafana dashboard, query each trace in one Traces panel and add the Merge transformation. If you sample, use `session.sampleRatio` instead of `traceRatio`, so related traces are kept or dropped together.
 * **React Navigation**: when a screen is opened from inside an effect (such as a redirect in `useEffect`), spans started in the new screen's first effects still carry the previous `app.screen.name`. Opening it from a press or after an `await` is not affected.
+* **User actions**: `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced.
 * **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 
 ## Contributing
