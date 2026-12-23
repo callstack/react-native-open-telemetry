@@ -1,7 +1,7 @@
 import PressResponder from 'react-native-web/dist/modules/usePressEvents/PressResponder';
-import {PressInstrumentationBase} from './PressInstrumentationBase';
+import {UserActionInstrumentationBase} from './UserActionInstrumentationBase';
 
-export class PressInstrumentation extends PressInstrumentationBase {
+export class UserActionInstrumentation extends UserActionInstrumentationBase {
   constructor() {
     super(PressResponder.prototype, ({timeStamp, currentTarget, target}) => {
       const isKeyPress = currentTarget === document;

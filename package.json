@@ -43,10 +43,10 @@
       "types": "./lib/typescript/src/navigation/NavigationInstrumentation.d.ts",
       "default": "./lib/module/navigation/NavigationInstrumentation.js"
     },
-    "./press": {
-      "types": "./lib/typescript/src/press/PressInstrumentation.d.ts",
-      "browser": "./lib/module/press/PressInstrumentation.web.js",
-      "default": "./lib/module/press/PressInstrumentation.js"
+    "./user-action": {
+      "types": "./lib/typescript/src/user-action/UserActionInstrumentation.d.ts",
+      "browser": "./lib/module/user-action/UserActionInstrumentation.web.js",
+      "default": "./lib/module/user-action/UserActionInstrumentation.js"
     },
     "./package.json": "./package.json"
   },

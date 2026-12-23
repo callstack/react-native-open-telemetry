@@ -18,7 +18,7 @@ Best in class observability brought to React Native.
 * `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. [Choose](#network) which URLs are traced and which receive `traceparent`
 * **Sampling** by session and by trace, with the same decision in JS and native
 * **Navigation** (optional): a span per navigation and `app.screen.name` on every later span, for React Navigation and Expo Router
-* **Presses** (optional): a trace per press, with everything its handler starts inside it
+* **User actions** (optional): a trace per press, with everything its handler starts inside it
 * **Web**, **Android** and **iOS** support
 
 ## Platform support
@@ -241,7 +241,7 @@ The request is a child of the span that is current where `newCall` runs. For wor
 
 ### Instrumentations (optional)
 
-`instrumentations` takes any instrumentation built on [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser), the same contract as OpenTelemetry's browser SDK. The SDK enables them with its own tracer and logger, and disables them on `shutdown()`. Presses and navigation below are two of them; `fetch`, `XMLHttpRequest` and errors are always on.
+`instrumentations` takes any instrumentation built on [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser), the same contract as OpenTelemetry's browser SDK. The SDK enables them with its own tracer and logger, and disables them on `shutdown()`. User actions and navigation below are two of them; `fetch`, `XMLHttpRequest` and errors are always on.
 
 ### Navigation (optional)
 
@@ -296,15 +296,15 @@ From SDK 58, Expo Router reports when a navigation started only through this exp
 
 The screen name is the path of route names, never param values: `Details`, `Main/Details`, `users/[id]`.
 
-### Presses (optional)
+### User actions (optional)
 
-`PressInstrumentation` starts a trace for every press. Requests, navigations and spans started by `onPress`, also after an `await`, are part of it. Components rendered before the SDK starts are not covered.
+`UserActionInstrumentation` starts a trace for every press, the only user action recorded so far. Requests, navigations and spans started by `onPress`, also after an `await`, are part of it. Components rendered before the SDK starts are not covered.
 
 ```js
 import { startReactNativeSdk } from 'react-native-open-telemetry';
-import { PressInstrumentation } from 'react-native-open-telemetry/press';
+import { UserActionInstrumentation } from 'react-native-open-telemetry/user-action';
 
-startReactNativeSdk({ instrumentations: [new PressInstrumentation()] });
+startReactNativeSdk({ instrumentations: [new UserActionInstrumentation()] });
 ```
 
 The `app.widget.click` span starts when the finger leaves the screen and ends when `onPress` returns, so it also shows how long a busy JS thread kept the user waiting. Work that `onPress` awaits is in its child spans.
@@ -342,7 +342,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 * `setInterval` ticks start a new trace.
 * **Expo Router** (SDK 58) queues navigations in React state and runs them later, so the active span is lost: the `navigation` span and the new screen's first spans start new traces, even when a press span opened the screen. To see one flow together, search by `session.id`; in a Grafana dashboard, query each trace in one Traces panel and add the Merge transformation. If you sample, use `session.sampleRatio` instead of `traceRatio`, so related traces are kept or dropped together.
 * **React Navigation**: when a screen is opened from inside an effect (such as a redirect in `useEffect`), spans started in the new screen's first effects still carry the previous `app.screen.name`. Opening it from a press or after an `await` is not affected.
-* **Presses**: `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced. Long presses are not traced.
+* **User actions**: `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced. Long presses are not traced.
 * **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 
 ## Contributing

@@ -5,7 +5,7 @@ import {setGlobalAttributes} from 'react-native-open-telemetry';
 import {getOtel} from '../../src/native/otel';
 import {at, type PressTargets, type ScenarioNavigation} from '../../verify/harness/scenario';
 import {allScenarios} from '../../verify/scenarios';
-import {pressInstrumentation, startSdk} from './instrumentations';
+import {startSdk, userActionInstrumentation} from './instrumentations';
 import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
 
 const NO_FLUSH = new Set(['collector-down', 'flush-after-reload', 'background-flush']);
@@ -47,7 +47,7 @@ const blockJsBeforePress = () =>
   Platform.OS === 'web' ? window.addEventListener('click', blockJs, {capture: true, once: true}) : blockJs();
 
 const pressed = (show: Dispatch<SetStateAction<PressTargets>>) => async (targets: PressTargets) => {
-  pressInstrumentation.enable();
+  userActionInstrumentation.enable();
   await Promise.all(
     Object.entries(targets).map(
       ([id, target]) =>

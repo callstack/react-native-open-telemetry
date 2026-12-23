@@ -15,12 +15,12 @@ declare module 'react-native/Libraries/promiseRejectionTrackingOptions' {
 }
 
 declare module 'react-native/Libraries/Pressability/Pressability' {
-  const Pressability: {prototype: import('../press/PressInstrumentationBase').PressHandling};
+  const Pressability: {prototype: import('../user-action/UserActionInstrumentationBase').PressHandling};
   export default Pressability;
 }
 
 declare module 'react-native-web/dist/modules/usePressEvents/PressResponder' {
-  const PressResponder: {prototype: import('../press/PressInstrumentationBase').PressHandling};
+  const PressResponder: {prototype: import('../user-action/UserActionInstrumentationBase').PressHandling};
   export default PressResponder;
 }
 

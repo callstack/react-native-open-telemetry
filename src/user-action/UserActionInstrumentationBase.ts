@@ -10,12 +10,12 @@ type Press = {startTime?: TimeInput; id?: string | null; label?: string | null};
 
 export type PressHandling = {configure(config: {onPress?: OnPress | null}): void};
 
-export abstract class PressInstrumentationBase extends InstrumentationBase {
+export abstract class UserActionInstrumentationBase extends InstrumentationBase {
   constructor(
     private readonly handling: PressHandling,
     private readonly describe: (event: any) => Press,
   ) {
-    super('react-native-open-telemetry/press', '', {});
+    super('react-native-open-telemetry/user-action', '', {});
   }
 
   protected override _init(): void {

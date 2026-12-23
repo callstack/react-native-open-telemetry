@@ -61,7 +61,7 @@ const pinHttpScope = (scope: any) =>
 
 const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {
   'react-native-open-telemetry/navigation': 1n,
-  'react-native-open-telemetry/press': 500_000_000n,
+  'react-native-open-telemetry/user-action': 500_000_000n,
 };
 
 const pinLiveClock = (scope = '') => (s: any) => {

@@ -2,7 +2,7 @@
 import {trace} from '@opentelemetry/api';
 import {InMemorySpanExporter, SimpleSpanProcessor, TracerProvider} from '@opentelemetry/sdk-trace';
 import PressResponder from 'react-native-web/dist/modules/usePressEvents/PressResponder';
-import {PressInstrumentation} from '../PressInstrumentation.web';
+import {UserActionInstrumentation} from '../UserActionInstrumentation.web';
 
 jest.mock(
   'react-native-web/dist/modules/usePressEvents/PressResponder',
@@ -21,7 +21,7 @@ jest.mock(
 test('a key press, whose currentTarget is the document, is one span labelled by the focused element until disabled', () => {
   const exporter = new InMemorySpanExporter();
   trace.setGlobalTracerProvider(new TracerProvider({spanProcessors: [new SimpleSpanProcessor({exporter})]}));
-  const instrumentation = new PressInstrumentation();
+  const instrumentation = new UserActionInstrumentation();
   instrumentation.enable();
   const target = document.createElement('div');
   target.setAttribute('data-testid', 'save');

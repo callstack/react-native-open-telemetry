@@ -77,7 +77,7 @@
         },
         {
           "scope": {
-            "name": "react-native-open-telemetry/press"
+            "name": "react-native-open-telemetry/user-action"
           },
           "spans": [
             {

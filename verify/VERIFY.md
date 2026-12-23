@@ -208,7 +208,7 @@ known limitations; seen on android-bare).
 ## Presses
 
 `ScenariosScreen` shows press targets while a `press-*` scenario runs, and the harness taps the ones in the scenario's `taps`. Only these scenarios enable
-`PressInstrumentation`, so the tap that starts every other scenario is not a span. Each target blocks JS for 1 s between the native touch and `onPress`, and
+`UserActionInstrumentation`, so the tap that starts every other scenario is not a span. Each target blocks JS for 1 s between the native touch and `onPress`, and
 `harness/normalize.ts` pins the press span to a duration only when it lasted 500 ms: a span that starts in JS instead of at the native
 touch time fails.
 
