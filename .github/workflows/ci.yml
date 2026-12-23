@@ -108,9 +108,8 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            adb shell settings put global hide_error_dialogs 1
-            bun verify --e2e e2e
+          pre-emulator-launch-script: until adb shell settings put global hide_error_dialogs 1; do sleep 1; done > /dev/null 2>&1 &
+          script: bun verify --e2e e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -229,9 +228,8 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            adb shell settings put global hide_error_dialogs 1
-            bun verify --e2e e2e
+          pre-emulator-launch-script: until adb shell settings put global hide_error_dialogs 1; do sleep 1; done > /dev/null 2>&1 &
+          script: bun verify --e2e e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
