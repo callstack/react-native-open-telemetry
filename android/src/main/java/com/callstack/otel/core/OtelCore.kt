@@ -21,6 +21,7 @@ import io.opentelemetry.sdk.trace.IdGenerator
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor
 import io.opentelemetry.sdk.trace.samplers.Sampler
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -58,7 +59,7 @@ private class LazyLogExporter(private val build: () -> LogRecordExporter) : LogR
 
 private const val TEST_SCHEDULE_DELAY_SECONDS = 120L
 
-class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: String = "unknown") {
+class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
   val resource: Resource = (if (testMode) Resource.empty() else Resource.getDefault()).merge(
     Resource.create(
       config.resourceAttributes.toBuilder()
@@ -74,21 +75,31 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
     ),
   )
 
-  private val bsp = config.traces?.let { traces ->
-    BatchSpanProcessor.builder(
-      LazyExporter {
-        OtlpHttpSpanExporter.builder().setEndpoint(traces.url).setHeaders { traces.headers }.build()
-      },
-    ).apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
+  private val bufferDir = File(cacheDir, "opentelemetry")
+
+  private val spanExporter = config.traces?.let { traces ->
+    val http = LazyExporter {
+      OtlpHttpSpanExporter.builder().setEndpoint(traces.url).setHeaders { traces.headers }.build()
+    }
+    if (config.diskBuffering) BufferedSpanExporter(bufferDir, http) else http
   }
 
-  private val loggerProvider: SdkLoggerProvider? = config.logs?.let { logs ->
+  private val logExporter = config.logs?.let { logs ->
+    val http = LazyLogExporter {
+      OtlpHttpLogRecordExporter.builder().setEndpoint(logs.url).setHeaders { logs.headers }.build()
+    }
+    if (config.diskBuffering) BufferedLogExporter(bufferDir, http) else http
+  }
+
+  private val bsp = spanExporter?.let {
+    BatchSpanProcessor.builder(it)
+      .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
+  }
+
+  private val loggerProvider: SdkLoggerProvider? = logExporter?.let {
     SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(
-      BatchLogRecordProcessor.builder(
-        LazyLogExporter {
-          OtlpHttpLogRecordExporter.builder().setEndpoint(logs.url).setHeaders { logs.headers }.build()
-        },
-      ).apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
+      BatchLogRecordProcessor.builder(it)
+        .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
     ).build()
   }
 
@@ -139,14 +150,24 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
   fun forceFlush(): CompletableResultCode =
     CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), loggerProvider?.forceFlush()))
 
-  fun flush(timeoutMs: Long): Boolean = forceFlush().join(timeoutMs, TimeUnit.MILLISECONDS).isSuccess
+  fun flush(timeoutMs: Long) {
+    val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+    forceFlush().join(timeoutMs, TimeUnit.MILLISECONDS)
+    CompletableResultCode.ofAll(listOfNotNull(spanExporter?.flush(), logExporter?.flush()))
+      .join(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
+  }
 
   companion object {
     private var state: InitResult? = null
     @Volatile var instance: OtelCore? = null
       private set
 
-    @Synchronized fun initialize(config: CoreConfig?, testMode: Boolean = false, distroVersion: String = "unknown"): InitResult {
+    @Synchronized fun initialize(
+      config: CoreConfig?,
+      cacheDir: File,
+      testMode: Boolean = false,
+      distroVersion: String = "unknown",
+    ): InitResult {
       state?.let { return it.copy(alreadyInitialized = true) }
       if (config == null) return InitResult(false, testMode, "not initialized: no config")
       val err = validateExport(config.traces, config.logs) ?: validateTraceRatio(config.traceRatio)
@@ -154,7 +175,7 @@ class OtelCore(config: CoreConfig, testMode: Boolean = false, distroVersion: Str
         false, testMode, err, config.traceRatio, config.ignoreUrls, config.propagateTraceHeaderCorsUrls, config.logs != null,
       )
       if (err == null) {
-        try { instance = OtelCore(config, testMode, distroVersion) } catch (e: Exception) {
+        try { instance = OtelCore(config, cacheDir, testMode, distroVersion) } catch (e: Exception) {
           return InitResult(false, testMode, "init failed: ${e.message}").also { state = it }
         }
       }

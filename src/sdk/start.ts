@@ -30,6 +30,7 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
     ...(c.traceRatio !== undefined ? {traceRatio: c.traceRatio} : {}),
     ...(c.ignoreUrls ? {ignoreUrls: c.ignoreUrls} : {}),
     ...(c.propagateTraceHeaderCorsUrls ? {propagateTraceHeaderCorsUrls: c.propagateTraceHeaderCorsUrls} : {}),
+    ...(c.diskBuffering?.enabled !== undefined ? {diskBuffering: c.diskBuffering.enabled} : {}),
   };
 }
 
@@ -69,7 +70,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     }
     return noopHandle();
   }
-  const ignored = (['exportConfig', 'session', 'traceRatio', 'ignoreUrls', 'propagateTraceHeaderCorsUrls'] as const)
+  const ignored = (['exportConfig', 'session', 'traceRatio', 'ignoreUrls', 'propagateTraceHeaderCorsUrls', 'diskBuffering'] as const)
     .filter(key => config?.[key] !== undefined);
   if (result.alreadyInitialized && ignored.length > 0) {
     console.warn(`${TAG} native was initialized first; ignored from JS: ${ignored.join(', ')}.`);

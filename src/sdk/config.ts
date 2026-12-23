@@ -27,6 +27,7 @@ export interface SdkConfig {
   traceRatio?: number;
   ignoreUrls?: string[];
   propagateTraceHeaderCorsUrls?: string[];
+  diskBuffering?: {enabled?: boolean};
   spanProcessors?: SpanProcessor[];
   instrumentations?: Instrumentation[];
 }

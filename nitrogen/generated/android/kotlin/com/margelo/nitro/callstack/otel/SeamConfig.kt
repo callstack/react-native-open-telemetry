@@ -50,7 +50,10 @@ data class SeamConfig(
   val ignoreUrls: Array<String>?,
   @DoNotStrip
   @Keep
-  val propagateTraceHeaderCorsUrls: Array<String>?
+  val propagateTraceHeaderCorsUrls: Array<String>?,
+  @DoNotStrip
+  @Keep
+  val diskBuffering: Boolean?
 ) {
   /* primary constructor */
 
@@ -68,6 +71,7 @@ data class SeamConfig(
       && Objects.deepEquals(this.traceRatio, other.traceRatio)
       && Objects.deepEquals(this.ignoreUrls, other.ignoreUrls)
       && Objects.deepEquals(this.propagateTraceHeaderCorsUrls, other.propagateTraceHeaderCorsUrls)
+      && Objects.deepEquals(this.diskBuffering, other.diskBuffering)
   }
 
   override fun hashCode(): Int {
@@ -82,7 +86,8 @@ data class SeamConfig(
       sampleRatio,
       traceRatio,
       ignoreUrls,
-      propagateTraceHeaderCorsUrls
+      propagateTraceHeaderCorsUrls,
+      diskBuffering
     ).contentDeepHashCode()
   }
 
@@ -94,8 +99,8 @@ data class SeamConfig(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, traces: SeamSignal?, logs: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: Array<String>?, propagateTraceHeaderCorsUrls: Array<String>?): SeamConfig {
-      return SeamConfig(serviceName, serviceVersion, resourceAttributes, traces, logs, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls)
+    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, traces: SeamSignal?, logs: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: Array<String>?, propagateTraceHeaderCorsUrls: Array<String>?, diskBuffering: Boolean?): SeamConfig {
+      return SeamConfig(serviceName, serviceVersion, resourceAttributes, traces, logs, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, diskBuffering)
     }
   }
 }

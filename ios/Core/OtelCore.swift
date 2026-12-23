@@ -42,8 +42,8 @@ package final class OtelCore {
   let tracerProvider: TracerProviderSdk
   private let network: URLSessionInstrumentation
   package let sessions: SessionTracker
-  private var spans: (processor: BatchSpanProcessor, exporter: LazyExporter)?
-  private var logs: (processor: BatchLogRecordProcessor, exporter: OtlpHttpLogExporter)?
+  private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
+  private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter)?
 
   init(config: CoreConfig, testMode: Bool = false, distroVersion: String = "unknown") {
     var attrs = config.resourceAttributes
@@ -57,13 +57,21 @@ package final class OtelCore {
 
     let scheduleDelay: TimeInterval = testMode ? 120 : 5
     if let traces = config.traces {
-      let exporter = LazyExporter {
-        URL(string: traces.url).map { OtlpHttpTraceExporter(endpoint: $0, envVarHeaders: traces.headers.map { ($0.key, $0.value) }) }
+      let folder = config.diskBuffering ? try? createBufferFolder("spans") : nil
+      let http = LazyExporter {
+        URL(string: traces.url).map {
+          OtlpHttpTraceExporter(endpoint: $0, httpClient: OtlpClient(), envVarHeaders: traces.headers.map { ($0.key, $0.value) },
+                                requeueOnFailure: folder == nil)
+        }
       }
+      let exporter: SpanExporter = folder.map { BufferedSpanExporter(folder: $0, http: http) } ?? http
       spans = (BatchSpanProcessor(spanExporter: exporter, scheduleDelay: scheduleDelay), exporter)
     }
-    if let config = config.logs, let url = URL(string: config.url) {
-      let exporter = OtlpHttpLogExporter(endpoint: url, envVarHeaders: config.headers.map { ($0.key, $0.value) })
+    if let export = config.logs, let url = URL(string: export.url) {
+      let folder = config.diskBuffering ? try? createBufferFolder("logs") : nil
+      let http = OtlpHttpLogExporter(endpoint: url, httpClient: OtlpClient(), envVarHeaders: export.headers.map { ($0.key, $0.value) },
+                                     requeueOnFailure: folder == nil)
+      let exporter: LogRecordExporter = folder.map { BufferedLogExporter(folder: $0, http: http) } ?? http
       logs = (BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay), exporter)
     }
     sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
@@ -85,14 +93,18 @@ package final class OtelCore {
     for r in records { logs?.processor.onEmit(logRecord: r) }
   }
 
-  package func flush(timeoutMs: Double) -> Bool {
+  package func flush(timeoutMs: Double) {
     let deadline = Date().addingTimeInterval(timeoutMs / 1000)
     func remaining() -> TimeInterval { max(deadline.timeIntervalSinceNow, 0.001) }
-    logs?.processor.forceFlush(timeout: remaining())
-    let logsFlushed = logs?.exporter.flush(explicitTimeout: remaining()) ?? .success
-    spans?.processor.forceFlush(timeout: remaining())
-    let spansFlushed = spans?.exporter.flush(explicitTimeout: remaining()) ?? .success
-    return logsFlushed == .success && spansFlushed == .success
+    let flushed = DispatchSemaphore(value: 0)
+    DispatchQueue.global(qos: .userInitiated).async { [logs, spans] in
+      logs?.processor.forceFlush(timeout: remaining())
+      spans?.processor.forceFlush(timeout: remaining())
+      _ = logs?.exporter.forceFlush(explicitTimeout: remaining())
+      _ = spans?.exporter.flush(explicitTimeout: remaining())
+      flushed.signal()
+    }
+    _ = flushed.wait(timeout: .now() + remaining())
   }
 
   private static let lock = NSLock()

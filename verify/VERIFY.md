@@ -112,6 +112,21 @@ Log records are compared like spans. `harness/normalize.ts` pins their times and
 - **Web has its own files** (`*-web`): upstream's instrumentation has another scope, reports everything as ERROR, and the
   browser's rejection event carries no trace context.
 - `js-error-uncaught` also runs with each sampling ratio at 0, against the same file.
+- On Android and iOS each crash test waits until the app has exited. Stopping it between the server's answer and the deletion from
+  disk sends the error again on the next launch, into the next test. An app that crashes by itself waits for the deletion.
+
+## Disk buffering
+
+`disk-buffering.e2e.ts` keeps the collector refusing with 503 until the app has been relaunched, so only the new process can
+deliver. A crash or a relaunch while refusing stands for "offline".
+
+- `disk-offline-relaunch` rotates the session first and relaunches the bare apps with another `service.version`: the new
+  process has session `0c…01` and version 2, so the file proves that stored items keep their own session and resource.
+- `disk-fatal-error-offline` compares with `js-error-uncaught`'s file.
+- `disk-buffering-off` turns buffering off for the first launch only, so anything it had stored would be sent by the second.
+- Checked by breaking the change: without the buffer (and with opentelemetry-swift's own HTTP client) both offline tests fail on both
+  platforms and `disk-rejected-batch` fails on iOS; with the switch ignored `disk-buffering-off` fails on both; with every error
+  status retried `disk-rejected-batch` fails on Android.
 
 ## Expo app
 
@@ -225,10 +240,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
   `background-flush` and `flush-after-reload` would pass on the timer alone.
 - `collector-down`: `refuse(503, 3)` after `begin`, `scenario-done` within 2 s, then three `flush` taps (each
   resolves while the collector refuses); the span arrives once. Android: otel-java retries a 503 inside the export.
-  **iOS:** opentelemetry-swift 3.0's `OtlpHttpTraceExporter` does not retry; with its default
-  `requeueOnFailure: true` it keeps a failed batch in memory and resends it on the next `export` or `flush` (our core
-  flush calls both). So on iOS the span arrives on the first flush after the collector is back, not by itself; its
-  batch processor never exports an empty queue. No exception needed, no hand-rolled retry.
+  **iOS:** the batch stays on disk, and each flush tries it again.
 - `native-init-failure`: the example's native init gets `exportUrl = "not a url"`, in test-mode builds only.
   iOS: launch argument `--otel-export-url=not a url` (AppDelegate, `#if OTEL_TEST_MODE`; the Podfile adds the
   condition to the app target). Android: `Application.onCreate` cannot see launch arguments (they reach the
@@ -357,6 +369,10 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled | #67 | e2e (android, ios; web) | passing |
 | `js-error-render` | an uncaught render error is reported exactly once | #67 | e2e (android, ios) | passing |
 | `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in | #67 | e2e (android, ios; web) | passing |
+| `disk-offline-relaunch` | a span and a log recorded offline arrive once after a kill and relaunch, with their own session and resource | #52 | e2e (android, ios) | passing |
+| `disk-fatal-error-offline` | a fatal JS error that could not be sent arrives on the next launch | #52 | e2e (android, ios) | passing |
+| `disk-rejected-batch` | a 400 drops only its own batch | #52 | e2e (android, ios) | passing |
+| `disk-buffering-off` | nothing is stored when `diskBuffering` is off | #52 | e2e (android-bare, ios-bare) | passing |
 
 ### Adding a scenario
 

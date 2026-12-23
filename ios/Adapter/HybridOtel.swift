@@ -15,7 +15,8 @@ class HybridOtel: HybridOtelSpec {
                  backgroundInactivityTimeout: $0.backgroundInactivityTimeout.map { $0 / 1000 },
                  maxLifetime: $0.maxLifetime.map { $0 / 1000 },
                  sampleRatio: $0.sampleRatio ?? 1, traceRatio: $0.traceRatio ?? 1,
-                 ignoreUrls: $0.ignoreUrls ?? [], propagateTraceHeaderCorsUrls: $0.propagateTraceHeaderCorsUrls ?? everyUrl)
+                 ignoreUrls: $0.ignoreUrls ?? [], propagateTraceHeaderCorsUrls: $0.propagateTraceHeaderCorsUrls ?? everyUrl,
+                 diskBuffering: $0.diskBuffering ?? true)
     })
     return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: r.traceRatio,
                           ignoreUrls: r.ignoreUrls, propagateTraceHeaderCorsUrls: r.propagateTraceHeaderCorsUrls,
@@ -33,12 +34,7 @@ class HybridOtel: HybridOtelSpec {
   }
 
   func flushSync(timeoutMs: Double) throws {
-    let flushed = DispatchSemaphore(value: 0)
-    DispatchQueue.global(qos: .userInitiated).async {
-      _ = OtelCore.instance?.flush(timeoutMs: timeoutMs)
-      flushed.signal()
-    }
-    _ = flushed.wait(timeout: .now() + timeoutMs / 1000)
+    OtelCore.instance?.flush(timeoutMs: timeoutMs)
   }
 
   func setGlobalAttributes(set: [SeamAttribute], remove: [String]) throws -> [SeamAttribute] {
@@ -54,6 +50,6 @@ class HybridOtel: HybridOtelSpec {
   }
 
   func flush(timeoutMs: Double) throws -> Promise<Void> {
-    Promise.parallel { _ = OtelCore.instance?.flush(timeoutMs: timeoutMs) }
+    Promise.parallel { OtelCore.instance?.flush(timeoutMs: timeoutMs) }
   }
 }

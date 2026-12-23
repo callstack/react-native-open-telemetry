@@ -34,15 +34,15 @@ object RNOtel {
     try {
       val app = context.applicationContext
       if (processName() != app.packageName) return
-      val r = initialize(RNOtelConfig().apply(block).toCore())
+      val r = initialize(app, RNOtelConfig().apply(block).toCore())
       if (r.error != null && !r.alreadyInitialized) Log.e(TAG, "init failed; telemetry is off: ${r.error}")
     } catch (e: Exception) {
       Log.e(TAG, "init failed; telemetry is off", e)
     }
   }
 
-  internal fun initialize(config: CoreConfig?): InitResult {
-    val r = OtelCore.initialize(config, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
+  internal fun initialize(context: Context, config: CoreConfig?): InitResult {
+    val r = OtelCore.initialize(config, context.cacheDir, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
     if (OtelCore.instance != null && observing.compareAndSet(false, true)) {
       Handler(Looper.getMainLooper()).post {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

@@ -15,6 +15,9 @@ const OWN_FILE = new Set([
   'network-native-propagation-target',
   'js-error-uncaught',
   'js-error-render',
+  'disk-offline-relaunch',
+  'disk-rejected-batch',
+  'disk-buffering-off',
 ]);
 
 for (const s of allScenarios().filter(s => s.runners.includes('e2e') && !s.pending && !OWN_FILE.has(s.name))) {

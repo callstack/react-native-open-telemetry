@@ -15,6 +15,7 @@ class RNOtelConfig {
   var propagateTraceHeaderCorsUrls: List<String> = EVERY_URL
   private var export = Export()
   private var session = Session()
+  private var diskBuffering = DiskBuffering()
 
   class Export {
     var headers: Map<String, String> = emptyMap()
@@ -45,12 +46,20 @@ class RNOtelConfig {
     var sampleRatio: Double = 1.0
   }
 
+  class DiskBuffering {
+    var enabled: Boolean = true
+  }
+
   fun export(block: Export.() -> Unit) {
     export = Export().apply(block)
   }
 
   fun session(block: Session.() -> Unit) {
     session = Session().apply(block)
+  }
+
+  fun diskBuffering(block: DiskBuffering.() -> Unit) {
+    diskBuffering = DiskBuffering().apply(block)
   }
 
   internal fun toCore() = CoreConfig(
@@ -65,5 +74,6 @@ class RNOtelConfig {
     traceRatio = traceRatio,
     ignoreUrls = ignoreUrls,
     propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls,
+    diskBuffering = diskBuffering.enabled,
   )
 }

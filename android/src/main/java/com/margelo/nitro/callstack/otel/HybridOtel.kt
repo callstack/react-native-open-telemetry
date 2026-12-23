@@ -10,6 +10,7 @@ import com.callstack.otel.core.SignalExport
 import com.callstack.otel.core.attributesOf
 import com.callstack.otel.core.seamAttributesOf
 import com.facebook.proguard.annotations.DoNotStrip
+import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Promise
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +20,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Keep
 class HybridOtel : HybridOtelSpec() {
   override fun initialize(config: SeamConfig?): SeamInitResult {
-    val r = RNOtel.initialize(config?.let {
+    val r = RNOtel.initialize(checkNotNull(NitroModules.applicationContext), config?.let {
       CoreConfig(
         serviceName = it.serviceName,
         serviceVersion = it.serviceVersion,
@@ -32,6 +33,7 @@ class HybridOtel : HybridOtelSpec() {
         traceRatio = it.traceRatio ?: 1.0,
         ignoreUrls = it.ignoreUrls?.toList().orEmpty(),
         propagateTraceHeaderCorsUrls = it.propagateTraceHeaderCorsUrls?.toList() ?: EVERY_URL,
+        diskBuffering = it.diskBuffering ?: true,
       )
     })
     return SeamInitResult(
