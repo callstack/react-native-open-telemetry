@@ -1,4 +1,7 @@
-import {expectScenario, goAwayAndBack, MOBILE, test, until, wait, withLaunchOptions} from './harness';
+import {execFileSync} from 'node:child_process';
+import {chmodSync, mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {bundleIdOf, expectScenario, goAwayAndBack, MOBILE, test, until, wait, withLaunchOptions} from './harness';
 
 const FATAL_CRASH_MS = 4_000;
 const DUPLICATE_OR_LEFTOVER_MS = 5_000;
@@ -49,4 +52,17 @@ test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, 
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });
+});
+
+test('disk-write-failure', {platforms: ['ios']}, async ({app, screen, collector, device, target}) => {
+  const container = execFileSync('xcrun', ['simctl', 'get_app_container', device.unstable_raw.deviceId, bundleIdOf(target), 'data'], {encoding: 'utf8'});
+  const folders = ['spans', 'logs'].map(signal => path.join(container.trim(), 'Library/Caches/opentelemetry', signal));
+  for (const folder of folders) mkdirSync(folder, {recursive: true});
+  try {
+    await expectScenario('js-rejection-unhandled', target, {app, screen, collector}, {
+      afterBegin: () => folders.forEach(folder => chmodSync(folder, 0o555)),
+    });
+  } finally {
+    folders.forEach(folder => chmodSync(folder, 0o755));
+  }
 });
