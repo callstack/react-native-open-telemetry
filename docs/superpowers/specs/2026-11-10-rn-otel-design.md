@@ -186,9 +186,8 @@ class NativeHandOffProcessor implements SpanProcessor {
     depends on it. Autolinking links one podspec per package, so apps add `pod 'ReactNativeOpenTelemetryCore',
     :path => '../node_modules/react-native-open-telemetry'` to their Podfile.)*
 - **v0 uses otel-java directly, not opentelemetry-android**: otel-java is
-  stable; opentelemetry-android is alpha, adds desugaring/AGP constraints, and v0 needs none
-  of its instrumentation. Add it with v1 lifecycle work. Watch OkHttp version alignment
-  with RN's own OkHttp.
+  stable; opentelemetry-android is alpha, and v0 needs none of its instrumentation. App lifecycle (4.7)
+  takes single instrumentations from it. Watch OkHttp version alignment with RN's own OkHttp.
 - The **Nitro spec uses only OTel-neutral shapes**: `SpanContext`
   `{traceId, spanId, traceFlags, traceState}`, span kind, status, typed attribute values,
   times, events, links, instrumentation scope (name, version, `schemaUrl`). No Java/Swift types.
@@ -571,6 +570,43 @@ opentelemetry-swift's `any Meter`, which app code uses without casts.
   need calls from native to JS.
 - **iOS conversion through `MetricData`'s `Codable` decoder.** It works on 2.6.0, but builds SDK objects from JSON with undocumented keys.
 - **A fork of opentelemetry-swift** with public constructors: upstream has them now.
+
+### 4.7 App lifecycle
+
+A start has parts that are the same in every app and an end that only the app knows. The SDK records the first and gives the app what it
+needs to measure the second.
+
+| Part of a start | Covered by | Written by |
+|---|---|---|
+| native boot: process start, native startup code, native UI | `app.start` with its phases (iOS), `AppStart` (Android) | upstream, automatic |
+| React Native boot: JS engine created, bundle loaded | no span | |
+| JS bundle: imports and top-level code run once | `js.bundle` | the app, from `performance.rnStartupTiming` |
+| first render and layout of the first screen | no span | |
+| all of the above | `home.first_layout` or any name | the app, from `getAppStart()` |
+
+- **Native spans are upstream's.** `MincoreLaunchInstrumentation` (opentelemetry-swift 3.0.0) and `ActivityLifecycleInstrumentation`
+  (opentelemetry-android 1.9.0-alpha), with their names and labels. They end when the native side is up: at the first native frame on iOS, when
+  the activity has resumed on Android. With 1 s of extra JS both ended about 1 s before React content (release builds,
+  5 cold launches each), and neither end can be configured. Ending them at React content ourselves was rejected: when an app is
+  started depends on its navigation library and its data, so the app decides.
+- **Labels differ per platform and stay as upstream has them.** Android: every new process is `cold`, a return from the background is
+  `hot`. iOS: a new process is `cold` only when its code had to be read from disk, else `warm`; a return is an `app.resume` span.
+- **Only a native init records them.** Started from JS, or late in native code, the activity has already resumed, and upstream's Android timer would report a
+  start that ends when the app leaves the screen.
+- **`getAppStart()`** returns `{startTime, context}`: when the process started, and the native start span as a parent.
+  iOS creates that span only at the first frame, which can be after React's first layout, so the lifecycle spans have their own tracer provider whose
+  first trace and span ID are known up front. It returns `undefined` when nobody waited for the start: the app is in the background, the process
+  was started there, or the start is more than 60 s ago (upstream's own limit). Android decides by the importance of the process at init, iOS by
+  upstream's own flag. Upstream's Android timer has no such check, so we give it a no-op tracer for that first start.
+- **Prewarmed launches (iOS)** start before the user opens the app. Upstream times them from the first app code, and `startTime` uses the same
+  time from its `AppLaunchEnvironment` module. The simulator can't produce a prewarmed launch, so this is untested.
+- **iOS global provider.** The Swift instrumentation takes its tracer from `OpenTelemetry.instance`, so the SDK registers itself there unless the app
+  already registered a provider. If the app replaces it later, `getAppStart()` gives no parent.
+- **Activity spans are dropped (Android).** Upstream also records `Created`, `Paused`, `Stopped` and more per activity. React Native apps have one
+  activity, so they repeat the lifecycle events. `setTracerCustomizer` keeps only `AppStart`.
+- **Foreground and background** are `device.app.lifecycle` log events with `android.app.state` or `ios.app.state`, as semconv defines them.
+  Neither upstream SDK emits them, so the core does, with the session and global attributes. The core sends the first `foreground` too, and only changes.
+  iOS flushes at `didEnterBackground` as well as `willResignActive`; before that the `background` event stayed behind in 4 of 5 launches.
 
 ## 5. Trace model
 
@@ -987,7 +1023,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
   the JS→native carrier), navigation (built, #39: `NavigationInstrumentation` in the optional
   `/navigation` subpath, its ref registered later because Expo Router only gives it from a hook, no navigation library imported; `@embrace-io/react-native-navigation`
   8.0.0 was tried and measures time on a screen, not a navigation), lifecycle
-  (opentelemetry-android; ~50 lines on iOS), render (Profiler + links), long tasks.
+  (built, #40: 4.7), render (Profiler + links), long tasks.
 - React API: `trace()`, hooks, possibly a `'use trace'` directive.
 - Sessions (`session.id` read per span or on change — native rotates it), sampling
   (done: 4.3), propagation targets and
