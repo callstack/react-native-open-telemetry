@@ -245,6 +245,7 @@ OTel data model.
   - **Android:** `opentelemetry-disk-buffering` stores, and we send (upstream has no sender). Every batch gets its own storage
     instance, closed at once: an open file cannot be read until its 30 s write window ends. Its files are named by
     millisecond, so the writer waits 1 ms. Opening a storage promotes temporary files, so opening and writing share a lock.
+    It evicts once the folder plus one file of the maximum size is over its limit, so that limit is 14 MB to evict above 10 MB.
   - **iOS:** opentelemetry-swift's `PersistenceExporter` stores and sends. Its default preset loses data: a batch over 256 KB
     is dropped, and a file still being appended to can be sent and deleted. Hence one file per batch and 4 MB. It stores JSON, which
     has no NaN or Infinity: a span with one is sent directly. It ignores flush timeouts, so the core waits with its own.

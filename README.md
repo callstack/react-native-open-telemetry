@@ -219,7 +219,7 @@ RNOtel.start { c in c.diskBuffering = .init(enabled: false) }
 startReactNativeSdk({ diskBuffering: { enabled: false } }); // no effect on web
 ```
 
-Each signal keeps up to 10 MB for up to 18 hours, oldest dropped first, unencrypted in the app's cache folder. What cannot be stored, for example on a full disk, is sent directly, and lost if that fails. A launch with `diskBuffering` off deletes what earlier launches stored, without sending it.
+Each signal keeps about 10 MB for up to 18 hours, unencrypted in the app's cache folder: once it holds more, a new batch (4 MB at most) replaces the oldest. What cannot be stored, for example on a full disk, is sent directly, and lost if that fails. A launch with `diskBuffering` off deletes what earlier launches stored, without sending it.
 
 Spans and logs reach the disk within 5 seconds, or at once when the app goes to the background: what is newer is lost if the app is killed. If the app is killed between a send and its answer, that batch is sent twice.
 

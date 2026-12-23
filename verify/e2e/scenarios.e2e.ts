@@ -18,6 +18,7 @@ const OWN_FILE = new Set([
   'disk-offline-relaunch',
   'disk-rejected-batch',
   'disk-buffering-off',
+  'disk-size-limit',
 ]);
 
 for (const s of allScenarios().filter(s => s.runners.includes('e2e') && !s.pending && !OWN_FILE.has(s.name))) {

@@ -79,3 +79,15 @@ test('disk-write-failure', {platforms: ['ios']}, async ({app, screen, collector,
     folders.forEach(folder => chmodSync(folder, 0o755));
   }
 });
+
+test('disk-size-limit', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
+  await expectScenario('disk-size-limit', target, {app, screen, collector}, {
+    afterBegin: () => collector.refuse(503, Infinity),
+    afterDone: async () => {
+      await app.restart();
+      collector.refuse(503, 0);
+      await until(() => collector.received() >= 4, 30_000);
+      await wait(DUPLICATE_OR_LEFTOVER_MS);
+    },
+  });
+});
