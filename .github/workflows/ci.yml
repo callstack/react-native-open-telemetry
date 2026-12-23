@@ -87,9 +87,8 @@ jobs:
       - name: Build release APK (test mode)
         working-directory: example
         run: bun run build:e2e:android -PreactNativeArchitectures=x86_64
-      - name: Cache AVD snapshot, emulator and system image
+      - name: Cache AVD, emulator and system image
         uses: actions/cache@v4
-        id: avd-cache
         with:
           path: |
             ~/.android/avd/*
@@ -97,17 +96,6 @@ jobs:
             /usr/local/lib/android/sdk/emulator
             /usr/local/lib/android/sdk/system-images
           key: avd-35-x86_64-google_apis-with-sdk
-      - name: Create AVD snapshot
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: echo "AVD snapshot created"
       - name: e2e (android-bare)
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
@@ -118,7 +106,7 @@ jobs:
           arch: x86_64
           target: google_apis
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
             adb shell settings put global hide_error_dialogs 1
@@ -220,9 +208,8 @@ jobs:
       - name: Build release APK (test mode)
         working-directory: example-expo
         run: bun run build:e2e:android -PreactNativeArchitectures=x86_64
-      - name: Cache AVD snapshot, emulator and system image
+      - name: Cache AVD, emulator and system image
         uses: actions/cache@v4
-        id: avd-cache
         with:
           path: |
             ~/.android/avd/*
@@ -230,17 +217,6 @@ jobs:
             /usr/local/lib/android/sdk/emulator
             /usr/local/lib/android/sdk/system-images
           key: avd-35-x86_64-google_apis-with-sdk
-      - name: Create AVD snapshot
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: echo "AVD snapshot created"
       - name: e2e (android-expo)
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
@@ -251,7 +227,7 @@ jobs:
           arch: x86_64
           target: google_apis
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
             adb shell settings put global hide_error_dialogs 1
