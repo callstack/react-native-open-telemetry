@@ -116,6 +116,7 @@ package final class OtelCore {
     lock.withLock {
       if var s = state { s.alreadyInitialized = true; return s }
       guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
+      if !config.diskBuffering { deleteBufferFolders() }
       let err = validateExport(traces: config.traces, logs: config.logs) ?? validateTraceRatio(config.traceRatio)
       let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
                               ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls,

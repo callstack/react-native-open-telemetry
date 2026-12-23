@@ -174,7 +174,7 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
       )}
       {/* compact chips: everything the e2e runner taps must fit one small CI screen, no scrolling */}
       <View style={styles.chips}>
-        {allScenarios().map(s => (
+        {allScenarios().filter(s => s.targets.some(t => t.startsWith(Platform.OS))).map(s => (
           <Pressable key={s.name} testID={`scenario-${s.name}`} onPress={press(s.name)} style={styles.button}>
             <Text style={styles.chipText}>{s.name}</Text>
           </Pressable>

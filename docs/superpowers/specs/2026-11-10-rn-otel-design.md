@@ -239,13 +239,18 @@ OTel data model.
 - **Telemetry goes to disk first, then to the server** (`diskBuffering`, #52), in the export step of both batch processors. A
   batch is deleted after the server's answer, so a kill in between sends it twice: a duplicate is better than a loss. Network
   errors and the statuses OTLP calls retryable (429, 502, 503, 504) keep it; any other status drops only that batch.
+  A batch that cannot be stored is sent directly. With the option off, `initialize` deletes the buffers of earlier launches, also when the export config is invalid, and sends nothing:
+  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans` and `logs`
+  are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
   - **Android:** `opentelemetry-disk-buffering` stores, and we send (upstream has no sender). Every batch gets its own storage
     instance, closed at once: an open file cannot be read until its 30 s write window ends. Its files are named by
     millisecond, so the writer waits 1 ms. Opening a storage promotes temporary files, so opening and writing share a lock.
+    It evicts once the folder plus one file of the maximum size is over its limit, so that limit is 14 MB to evict above 10 MB.
   - **iOS:** opentelemetry-swift's `PersistenceExporter` stores and sends. Its default preset loses data: a batch over 256 KB
     is dropped, and a file still being appended to can be sent and deleted. Hence one file per batch and 4 MB. It stores JSON, which
     has no NaN or Infinity: a span with one is sent directly. It ignores flush timeouts, so the core waits with its own.
-    `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one.
+    It reports success when a write fails (`FileWriter` has an empty `catch`), so the core checks that the file is there and
+    complete. `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one.
   - **Not on web:** no upstream exporter stores telemetry, and an uncaught error does not close the page.
 - `flush()` — Promise; flushes JS processors, then native export, with a timeout. Must never
   block the main thread; must resolve safely after a JS runtime reload.

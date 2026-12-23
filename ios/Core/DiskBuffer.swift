@@ -8,26 +8,55 @@ private let oneFilePerBatch = PersistencePerformancePreset(
   maxFileAgeForRead: 18 * 60 * 60, maxObjectsInFile: 500, maxObjectSize: 4 * megabyte, synchronousWrite: true,
   initialExportDelay: 1, defaultExportDelay: 5, minExportDelay: 1, maxExportDelay: 20, exportDelayChangeRate: 0.1)
 
-func createBufferFolder(_ name: String) throws -> URL {
-  let url = try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+private func bufferFolder(_ name: String) throws -> URL {
+  try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
     .appendingPathComponent("opentelemetry/\(name)", isDirectory: true)
+}
+
+func deleteBufferFolders() {
+  DispatchQueue.global(qos: .utility).async {
+    for name in ["spans", "logs"] { try? FileManager.default.removeItem(at: bufferFolder(name)) }
+  }
+}
+
+func createBufferFolder(_ name: String) throws -> URL {
+  let url = try bufferFolder(name)
   try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
   return url
 }
 
+private func jsonSize(_ items: [some Encodable]) -> Int? { try? JSONEncoder().encode(items).count }
+
+private func leftToSend<Item: Encodable>(_ batch: [Item], in folder: URL, store: ([Item]) -> Void) -> [Item] {
+  guard !batch.isEmpty else { return [] }
+  guard let size = jsonSize(batch) else {
+    let byEncodable = Dictionary(grouping: batch) { jsonSize([$0]) != nil }
+    return byEncodable[false, default: []] + leftToSend(byEncodable[true, default: []], in: folder, store: store)
+  }
+  let start = Date()
+  store(batch)
+  let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+  let isStored = files.contains {
+    let file = try? $0.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+    return (file?.contentModificationDate ?? .distantPast) >= start && (file?.fileSize ?? 0) >= size
+  }
+  return isStored ? [] : batch
+}
+
 final class BufferedSpanExporter: SpanExporter, @unchecked Sendable {
+  private let folder: URL
   private let http: SpanExporter
   private let disk: PersistenceSpanExporterDecorator
 
   init(folder: URL, http: SpanExporter) {
+    self.folder = folder
     self.http = http
     disk = PersistenceSpanExporterDecorator(spanExporter: http, storageURL: folder, performancePreset: oneFilePerBatch)
   }
 
   func export(spans: [SpanData], explicitTimeout: TimeInterval?) -> SpanExporterResultCode {
-    if disk.export(spans: spans, explicitTimeout: explicitTimeout) == .success { return .success }
-    let notEncodable = spans.filter { disk.export(spans: [$0], explicitTimeout: explicitTimeout) == .failure }
-    return http.export(spans: notEncodable, explicitTimeout: explicitTimeout)
+    let unstored = leftToSend(spans, in: folder) { _ = disk.export(spans: $0, explicitTimeout: explicitTimeout) }
+    return unstored.isEmpty ? .success : http.export(spans: unstored, explicitTimeout: explicitTimeout)
   }
 
   func flush(explicitTimeout: TimeInterval?) -> SpanExporterResultCode { disk.flush(explicitTimeout: explicitTimeout) }
@@ -35,18 +64,19 @@ final class BufferedSpanExporter: SpanExporter, @unchecked Sendable {
 }
 
 final class BufferedLogExporter: LogRecordExporter, @unchecked Sendable {
+  private let folder: URL
   private let http: LogRecordExporter
   private let disk: PersistenceLogExporterDecorator
 
   init(folder: URL, http: LogRecordExporter) {
+    self.folder = folder
     self.http = http
     disk = PersistenceLogExporterDecorator(logRecordExporter: http, storageURL: folder, performancePreset: oneFilePerBatch)
   }
 
   func export(logRecords: [ReadableLogRecord], explicitTimeout: TimeInterval?) -> ExportResult {
-    if disk.export(logRecords: logRecords, explicitTimeout: explicitTimeout) == .success { return .success }
-    let notEncodable = logRecords.filter { disk.export(logRecords: [$0], explicitTimeout: explicitTimeout) == .failure }
-    return http.export(logRecords: notEncodable, explicitTimeout: explicitTimeout)
+    let unstored = leftToSend(logRecords, in: folder) { _ = disk.export(logRecords: $0, explicitTimeout: explicitTimeout) }
+    return unstored.isEmpty ? .success : http.export(logRecords: unstored, explicitTimeout: explicitTimeout)
   }
 
   func forceFlush(explicitTimeout: TimeInterval?) -> ExportResult { disk.forceFlush(explicitTimeout: explicitTimeout) }

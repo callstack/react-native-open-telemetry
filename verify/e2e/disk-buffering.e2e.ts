@@ -1,4 +1,7 @@
-import {expectScenario, goAwayAndBack, MOBILE, test, until, wait, withLaunchOptions} from './harness';
+import {execFileSync} from 'node:child_process';
+import {chmodSync, mkdirSync} from 'node:fs';
+import path from 'node:path';
+import {bundleIdOf, expectScenario, goAwayAndBack, MOBILE, test, until, wait, withLaunchOptions} from './harness';
 
 const FATAL_CRASH_MS = 4_000;
 const DUPLICATE_OR_LEFTOVER_MS = 5_000;
@@ -46,6 +49,45 @@ test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, 
     afterDone: async () => {
       await app.restart();
       collector.refuse(503, 0);
+      await wait(DUPLICATE_OR_LEFTOVER_MS);
+    },
+  });
+});
+
+for (const [title, exportUrl] of [['disk-buffering-turned-off', {}], ['disk-buffering-turned-off-without-export', {'export-url': 'not a url'}]] as const)
+  test(title, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
+    await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
+      afterBegin: () => collector.refuse(503, Infinity),
+      afterDone: async () => {
+        await withLaunchOptions(device, target, {'disk-buffering': 'off', ...exportUrl}, launch => launch());
+        collector.refuse(503, 0);
+        await wait(DUPLICATE_OR_LEFTOVER_MS);
+        await app.restart();
+        await wait(DUPLICATE_OR_LEFTOVER_MS);
+      },
+    });
+  });
+
+test('disk-write-failure', {platforms: ['ios']}, async ({app, screen, collector, device, target}) => {
+  const container = execFileSync('xcrun', ['simctl', 'get_app_container', device.unstable_raw.deviceId, bundleIdOf(target), 'data'], {encoding: 'utf8'});
+  const folders = ['spans', 'logs'].map(signal => path.join(container.trim(), 'Library/Caches/opentelemetry', signal));
+  for (const folder of folders) mkdirSync(folder, {recursive: true});
+  try {
+    await expectScenario('js-rejection-unhandled', target, {app, screen, collector}, {
+      afterBegin: () => folders.forEach(folder => chmodSync(folder, 0o555)),
+    });
+  } finally {
+    folders.forEach(folder => chmodSync(folder, 0o755));
+  }
+});
+
+test('disk-size-limit', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
+  await expectScenario('disk-size-limit', target, {app, screen, collector}, {
+    afterBegin: () => collector.refuse(503, Infinity),
+    afterDone: async () => {
+      await app.restart();
+      collector.refuse(503, 0);
+      await until(() => collector.received() >= 4, 30_000);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });

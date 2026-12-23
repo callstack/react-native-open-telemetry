@@ -124,9 +124,16 @@ deliver. A crash or a relaunch while refusing stands for "offline".
   process has session `0c…01` and version 2, so the file proves that stored items keep their own session and resource.
 - `disk-fatal-error-offline` compares with `js-error-uncaught`'s file.
 - `disk-buffering-off` turns buffering off for the first launch only, so anything it had stored would be sent by the second.
+- `disk-buffering-turned-off` compares with the same file: whatever the launch with buffering off sent or left behind fails it.
+  `-without-export` gives that launch an invalid url, so telemetry is off and the buffers still have to go.
+- `disk-write-failure` (iOS) makes the buffer folders read-only, which stands for a full disk, and compares with
+  `js-rejection-unhandled`'s file. A disk image that was really full was checked once on macOS, also with an empty file left behind.
+- `disk-size-limit` stores five 3.2 MB batches offline: 9.2 MB before the fourth evicts nothing, 12.2 MB before the fifth evicts the
+  first. The bulk is in the stack trace, which `normalize.ts` pins.
 - Checked by breaking the change: without the buffer (and with opentelemetry-swift's own HTTP client) both offline tests fail on both
   platforms and `disk-rejected-batch` fails on iOS; with the switch ignored `disk-buffering-off` fails on both; with every error
-  status retried `disk-rejected-batch` fails on Android.
+  status retried `disk-rejected-batch` fails on Android. On the code before the three checks above, `disk-buffering-turned-off` fails on
+  both platforms, `disk-write-failure` on iOS and `disk-size-limit` on Android.
 
 ## Expo app
 
@@ -377,6 +384,9 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `disk-fatal-error-offline` | a fatal JS error that could not be sent arrives on the next launch | #52 | e2e (android, ios) | passing |
 | `disk-rejected-batch` | a 400 drops only its own batch | #52 | e2e (android, ios) | passing |
 | `disk-buffering-off` | nothing is stored when `diskBuffering` is off | #52 | e2e (android-bare, ios-bare) | passing |
+| `disk-buffering-turned-off`, `disk-buffering-turned-off-without-export` | what was stored before `diskBuffering` was turned off is deleted, not sent, also when the export url is invalid | #52 | e2e (android-bare, ios-bare) | passing |
+| `disk-write-failure` | a batch that cannot be written to disk is sent directly | #52 | e2e (ios) | passing |
+| `disk-size-limit` | each signal keeps 10 MB before the oldest batch is dropped | #52 | e2e (android-bare, ios-bare) | passing |
 
 ### Adding a scenario
 
