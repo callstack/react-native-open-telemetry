@@ -23,13 +23,21 @@ export function register(
     console.error(`${TAG} another tracer provider is already registered; trace.getTracer() will not reach this SDK.`);
   }
   instrumentNetwork(provider, network);
-  for (const instrumentation of instrumentations) instrumentation.enable({tracerProvider: provider, loggerProvider});
+  const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {
+    for (const instrumentation of instrumentations)
+      try {
+        call(instrumentation);
+      } catch (e) {
+        console.error(`${TAG} failed to ${action} instrumentation ${instrumentation.instrumentationName}.`, e);
+      }
+  };
+  forEachInstrumentation('enable', i => i.enable({tracerProvider: provider, loggerProvider}));
   probeAsyncContext().catch(() => {});
   return {
     tracerProvider: provider,
     forceFlush: () => provider.forceFlush(),
     shutdown: () => {
-      for (const instrumentation of instrumentations) instrumentation.disable();
+      forEachInstrumentation('disable', i => i.disable());
       return provider.shutdown();
     },
   };
