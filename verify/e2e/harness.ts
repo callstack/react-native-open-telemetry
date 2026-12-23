@@ -140,7 +140,10 @@ export async function expectScenario(
   steps.afterBegin?.();
   let actual;
   try {
-    await screen.getByTestId(`scenario-${name}`).tap();
+    const button = screen.getByTestId(`scenario-${name}`);
+    await screen.getByTestId('flush').waitFor();
+    await screen.scrollUntilVisible(button);
+    await button.tap();
     for (const id of s.taps) await screen.getByTestId(id).tap();
     for (const id of s.longPresses) await screen.getByTestId(id).longPress({duration: LONG_PRESS_MS});
     await steps.afterTap?.();

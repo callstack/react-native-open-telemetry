@@ -1,4 +1,4 @@
-import {useEffect, useState, type Dispatch, type SetStateAction} from 'react';
+import {useEffect, useRef, useState, type Dispatch, type SetStateAction} from 'react';
 import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
 import {setGlobalAttributes} from 'react-native-open-telemetry';
@@ -142,13 +142,15 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
   const [flushes, setFlushes] = useState(0);
   const flush = () => startSdk().forceFlush().then(() => setFlushes(n => n + 1));
 
+  const scrollView = useRef<ScrollView>(null);
   const press = (name: string) => () => {
+    scrollView.current?.scrollTo({y: 0, animated: false});
     setStatus(`running ${name}`);
     setRunning(name);
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView ref={scrollView} contentContainerStyle={styles.container}>
       <Text testID="native-test-mode">{testMode}</Text>
       {status === 'done' && <Text testID="scenario-done">done</Text>}
       {crashing && <RenderCrash />}
@@ -172,7 +174,6 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
           <Text testID="patch-identity">{patchIdentity()}</Text>
         </View>
       )}
-      {/* compact chips: everything the e2e runner taps must fit one small CI screen, no scrolling */}
       <View style={styles.chips}>
         {allScenarios().filter(s => s.targets.some(t => t.startsWith(Platform.OS))).map(s => (
           <Pressable key={s.name} testID={`scenario-${s.name}`} onPress={press(s.name)} style={styles.button}>

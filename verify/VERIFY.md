@@ -32,7 +32,8 @@ construction and makes it the parent of every root span, even with `setNoParent(
 it (Xcode scheme, `SIMCTL_CHILD_TRACEPARENT`).
 
 `verify/e2e/scenarios.e2e.ts` runs one test per scenario with runner `e2e`, not `pending`, on each target it lists,
-except the scenarios with their own e2e file. Each test cold-starts the app. e2e is compare-only;
+except the scenarios with their own e2e file. Each test cold-starts the app and scrolls to the scenario's button, so the list may be
+longer than the screen; starting a scenario scrolls back to the top, where its status and press targets are. e2e is compare-only;
 On web, `forceFlush` latency follows the OTLP exporter's own retries (about 10 s worst case), not a native flush timeout; `collector-down` allows 10 s there.
 
 `VERIFY_E2E_DRAFT=1` writes a **missing** `<name>.otlp.json` from the run (never from iOS) and still fails the test
