@@ -14,6 +14,11 @@ declare module 'react-native/Libraries/promiseRejectionTrackingOptions' {
   export default options;
 }
 
+declare module 'react-native/Libraries/Components/TextInput/TextInputState' {
+  const TextInputState: {isTextInput(element: unknown): boolean};
+  export default TextInputState;
+}
+
 declare module 'react-native/Libraries/Pressability/Pressability' {
   const Pressability: {prototype: import('../user-action/UserActionInstrumentationBase').PressHandling};
   export default Pressability;

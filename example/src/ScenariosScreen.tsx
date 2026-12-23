@@ -1,5 +1,5 @@
 import {useEffect, useState, type Dispatch, type SetStateAction} from 'react';
-import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
 import {setGlobalAttributes} from 'react-native-open-telemetry';
 import {getOtel} from '../../src/native/otel';
@@ -129,7 +129,11 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
       <Text testID="native-test-mode">{testMode}</Text>
       {status === 'done' && <Text testID="scenario-done">done</Text>}
       {crashing && <RenderCrash />}
-      {Object.entries(pressTargets).map(([id, {label, long, onPress}]) => (
+      {Object.entries(pressTargets).map(([id, {label, long, input, onPress}]) => input ? (
+        <TextInput key={id} testID={id} onPress={onPress} style={styles.button}>
+          <Text>typed text</Text>
+        </TextInput>
+      ) : (
         <Pressable
           key={id}
           testID={id}

@@ -311,7 +311,7 @@ The `app.widget.click` span starts when the finger leaves the screen, `app.widge
 
 `app.widget.id` is the `testID`. `app.widget.name` is the accessibility label, or else the visible text, which can contain personal data (a row with a person's name): give such a component an accessibility label, or turn names off with `new UserActionInstrumentation({ captureWidgetName: false })`.
 
-It covers `Pressable`, `Button`, the `Touchable*` components and `Text`, also inside libraries that use them.
+It covers `Pressable`, `Button`, the `Touchable*` components and `Text`, also inside libraries that use them. Taps that focus a `TextInput` are not recorded.
 
 ### 3. Connect JS and Native spans (optional)
 

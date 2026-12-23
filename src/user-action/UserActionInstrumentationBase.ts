@@ -24,7 +24,7 @@ export abstract class UserActionInstrumentationBase extends InstrumentationBase<
   constructor(
     private readonly handling: PressHandling,
     private readonly holdMs: (config: PressConfig) => number,
-    private readonly describe: (event: any, handling: any) => Press,
+    private readonly describe: (event: any, handling: any) => Press | undefined,
     config: UserActionInstrumentationConfig = {},
   ) {
     super('react-native-open-telemetry/user-action', '', config);
@@ -34,8 +34,9 @@ export abstract class UserActionInstrumentationBase extends InstrumentationBase<
     const traced = (handling: PressHandling, name: string, handler: OnPress | null | undefined, holdMs: number) =>
       handler &&
       ((event: any) => {
-        if (!this.isEnabled()) return handler(event);
-        const {startTime, id, label} = this.describe(event, handling);
+        const press = this.isEnabled() && this.describe(event, handling);
+        if (!press) return handler(event);
+        const {startTime, id, label} = press;
         const span = this.tracer.startSpan(name, {
           root: true,
           startTime: startTime && startTime + holdMs,

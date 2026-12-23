@@ -352,6 +352,7 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `navigation-native-span` | a native span after navigating carries `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
 | `press-root` | a press is a root span from the native touch time; spans in its handler, also after `await`, are its children | #37 | e2e | passing |
 | `press-long` | a long press is a root span named by the visible text; spans in its handler are its children | #37 | e2e | passing |
+| `press-text-input` | a tap that focuses a text field is not a press span | #37 | e2e (android, ios) | passing |
 | `press-no-leak` | two presses with overlapping async work are two traces that share nothing | #37 | e2e | passing |
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled | #67 | e2e (android, ios; web) | passing |
 | `js-error-render` | an uncaught render error is reported exactly once | #67 | e2e (android, ios) | passing |
