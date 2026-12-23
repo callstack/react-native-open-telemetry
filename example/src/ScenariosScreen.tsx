@@ -175,6 +175,7 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
         </View>
       )}
       <View style={styles.chips}>
+        {Array.from({length: 40}, (_, i) => <Text key={i} style={styles.button}>filler-button-{i}</Text>)}
         {allScenarios().filter(s => s.targets.some(t => t.startsWith(Platform.OS))).map(s => (
           <Pressable key={s.name} testID={`scenario-${s.name}`} onPress={press(s.name)} style={styles.button}>
             <Text style={styles.chipText}>{s.name}</Text>
