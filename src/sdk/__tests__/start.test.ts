@@ -110,6 +110,7 @@ test('initializes native when it is not', () => {
       traces: {url: 'https://collector.example.com:4318/v1/traces'},
       logs: {url: 'https://collector.example.com:4318/v1/logs', headers: {'x-dataset': 'errors'}},
     },
+    diskBuffering: {enabled: false},
   });
   expect(calls).toEqual([
     {
@@ -127,6 +128,7 @@ test('initializes native when it is not', () => {
         url: 'https://collector.example.com:4318/v1/logs',
         headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'errors'}],
       },
+      diskBuffering: false,
     },
   ]);
   expect(warn).not.toHaveBeenCalled();

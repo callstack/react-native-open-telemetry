@@ -7,10 +7,12 @@ import java.io.File
 internal fun Application.startOtel() {
   RNOtel.start(this) {
     serviceName = "verify"
+    serviceVersion = testOption("service-version")
     traceRatio = testOption("trace-ratio")?.toDouble() ?: 1.0
     ignoreUrls = listOf("*/echo?ignored")
     testOption("propagate-urls")?.let { propagateTraceHeaderCorsUrls = listOf(it) }
     session { sampleRatio = testOption("session-sample-ratio")?.toDouble() ?: 1.0 }
+    diskBuffering { enabled = testOption("disk-buffering") != "off" }
     export {
       headers = mapOf("x-api-key" to "test")
       traces { url = testOption("export-url") ?: "http://10.0.2.2:4318/v1/traces" }

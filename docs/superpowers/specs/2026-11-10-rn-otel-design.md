@@ -235,7 +235,18 @@ OTel data model.
 - **Errors are log records, not span events** (semconv: exceptions in logs are stable, on spans deprecated). JS uses the
   stock `sdk-logs`; `handOffLogs` passes each record to the native logger and OTLP log exporter. Trace and session
   sampling don't apply to them. A fatal error is flushed with `flushSync` before the previous handler runs, because
-  the process dies right after it.
+  the process dies right after it; what is not sent by then is on disk.
+- **Telemetry goes to disk first, then to the server** (`diskBuffering`, #52), in the export step of both batch processors. A
+  batch is deleted after the server's answer, so a kill in between sends it twice: a duplicate is better than a loss. Network
+  errors and the statuses OTLP calls retryable (429, 502, 503, 504) keep it; any other status drops only that batch.
+  - **Android:** `opentelemetry-disk-buffering` stores, and we send (upstream has no sender). Every batch gets its own storage
+    instance, closed at once: an open file cannot be read until its 30 s write window ends. Its files are named by
+    millisecond, so the writer waits 1 ms. Opening a storage promotes temporary files, so opening and writing share a lock.
+  - **iOS:** opentelemetry-swift's `PersistenceExporter` stores and sends. Its default preset loses data: a batch over 256 KB
+    is dropped, and a file still being appended to can be sent and deleted. Hence one file per batch and 4 MB. It stores JSON, which
+    has no NaN or Infinity: a span with one is sent directly. It ignores flush timeouts, so the core waits with its own.
+    `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one.
+  - **Not on web:** no upstream exporter stores telemetry, and an uncaught error does not close the page.
 - `flush()` — Promise; flushes JS processors, then native export, with a timeout. Must never
   block the main thread; must resolve safely after a JS runtime reload.
 - **Background flush:** native flushes when the app goes to background, without blocking:
@@ -363,6 +374,8 @@ OTel data model.
 - **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
   match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
   `initialize` returns them to JS. Unset, `traceparent` goes to every URL on mobile and to the own origin on web.
+- **Disk buffering** is on by default and has one option, `enabled`, named as in opentelemetry-android's DSL. The limits
+  (10 MB per signal, 18 h) are fixed until someone needs others.
 - **Native requests on iOS are traced automatically** by upstream's `URLSessionInstrumentation`, which swizzles `URLSession`.
   Requests React Native and Expo make are skipped by a `URLProtocol` property, which is never sent: JS labels every
   `XMLHttpRequest` with `setTrackingName`, and `expo/fetch` sets its own. `<Image>` loads are skipped too, as on Android.
@@ -1132,7 +1145,7 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
   (done: 4.3), propagation targets and
   ignored URLs (done for JS requests: 4.4), enable/consent switch, global attributes
   (incl. pushing `app.screen.name` to native), runtime export headers, diagnostics level,
-  span limits, disk buffering.
+  span limits, disk buffering (done: 4.3).
 - Cross-platform data-shaping specs modelled on Collector processors: `attributes`,
   `filter`, `redaction` (data, not code; JS `SpanProcessor` + exporter wrapper on web, native
   exporter wrapper on mobile so it covers JS and native spans).

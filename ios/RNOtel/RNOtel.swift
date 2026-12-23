@@ -32,7 +32,7 @@ public enum RNOtel {
       let end = { if task != .invalid { app.endBackgroundTask(task); task = .invalid } }
       task = app.beginBackgroundTask(withName: "RNOtel flush", expirationHandler: end)
       DispatchQueue.global(qos: .utility).async {
-        _ = core.flush(timeoutMs: 10_000)
+        core.flush(timeoutMs: 10_000)
         DispatchQueue.main.async(execute: end)
       }
     }

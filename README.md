@@ -19,6 +19,7 @@ Best in class observability brought to React Native.
 * **Sampling** by session and by trace, with the same decision in JS and native
 * **Navigation** (optional): a span per navigation and `app.screen.name` on every later span, for React Navigation and Expo Router
 * **User actions** (optional): a trace per press and long press, with everything its handler starts inside it
+* **Offline support** on Android and iOS: telemetry is stored on disk until it is sent, also across app launches
 * **Web**, **Android** and **iOS** support
 
 ## Platform support
@@ -164,7 +165,7 @@ Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is ap
 
 With a `logs` url set, uncaught JS errors, uncaught render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
 
-On Android and iOS an uncaught error closes the app, so it is sent first, for up to 2 seconds. Without a connection in that time it is lost. Hermes has a single rejection tracker: a library that calls `HermesInternal.enablePromiseRejectionTracker` later takes unhandled rejections over.
+On Android and iOS an uncaught error closes the app, so it is [stored](#offline) and sent first, for up to 2 seconds. Without a connection in that time it is sent on the next launch. Hermes has a single rejection tracker: a library that calls `HermesInternal.enablePromiseRejectionTracker` later takes unhandled rejections over.
 
 ### Sessions
 
@@ -201,6 +202,24 @@ startReactNativeSdk({ session: { sampleRatio: 0.25 }, traceRatio: 0.1 });
 ```
 
 Child spans always follow their parent, across JS and native, so a trace that is open when the session changes is kept or dropped as a whole. On iOS, `traceRatio` always keeps a new native trace that links to a sampled span (opentelemetry-swift's own rule).
+
+### Offline
+
+On Android and iOS, spans and logs are written to disk before they are sent, and deleted once the server has answered. What could not be sent is sent later or on the next launch, with the session and resource it was recorded with. It is on by default; turn it off where you init the SDK:
+
+```kt
+RNOtel.start(this) { diskBuffering { enabled = false } }
+```
+
+```swift
+RNOtel.start { c in c.diskBuffering = .init(enabled: false) }
+```
+
+```js
+startReactNativeSdk({ diskBuffering: { enabled: false } }); // no effect on web
+```
+
+Each signal keeps up to 10 MB for up to 18 hours, oldest dropped first, unencrypted in the app's cache folder. Spans and logs reach the disk within 5 seconds, or at once when the app goes to the background: what is newer is lost if the app is killed. If the app is killed between a send and its answer, that batch is sent twice.
 
 ### Network
 

@@ -19,6 +19,7 @@ data class CoreConfig(
   val traceRatio: Double = 1.0,
   val ignoreUrls: List<String> = emptyList(),
   val propagateTraceHeaderCorsUrls: List<String> = EVERY_URL,
+  val diskBuffering: Boolean = true,
 )
 
 data class InitResult(

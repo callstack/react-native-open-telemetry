@@ -18,7 +18,7 @@ public extension SeamConfig {
   /**
    * Create a new instance of `SeamConfig`.
    */
-  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?) {
+  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?, diskBuffering: Bool?) {
     self.init(std.string(serviceName), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = serviceVersion {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -88,6 +88,12 @@ public extension SeamConfig {
           }
           return __vector
         }())
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_bool_ in
+      if let __unwrappedValue = diskBuffering {
+        return bridge.create_std__optional_bool_(__unwrappedValue)
       } else {
         return .init()
       }
@@ -192,6 +198,18 @@ public extension SeamConfig {
       if bridge.has_value_std__optional_std__vector_std__string__(self.__propagateTraceHeaderCorsUrls) {
         let __unwrapped = bridge.get_std__optional_std__vector_std__string__(self.__propagateTraceHeaderCorsUrls)
         return __unwrapped.map({ __item in String(__item) })
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var diskBuffering: Bool? {
+    return { () -> Bool? in
+      if bridge.has_value_std__optional_bool_(self.__diskBuffering) {
+        let __unwrapped = bridge.get_std__optional_bool_(self.__diskBuffering)
+        return __unwrapped
       } else {
         return nil
       }

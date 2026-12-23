@@ -1,0 +1,51 @@
+import {expectScenario, goAwayAndBack, MOBILE, test, until, wait, withLaunchOptions} from './harness';
+
+const FATAL_CRASH_MS = 4_000;
+const DUPLICATE_OR_LEFTOVER_MS = 5_000;
+
+test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
+  const relaunchAsNewVersion = () =>
+    target.endsWith('-expo')
+      ? app.restart()
+      : withLaunchOptions(device, target, {'service-version': '2'}, launch => launch());
+  await expectScenario('disk-offline-relaunch', target, {app, screen, collector}, {
+    afterBegin: () => collector.refuse(503, Infinity),
+    afterTap: () => goAwayAndBack(device, screen, target),
+    afterDone: async () => {
+      await relaunchAsNewVersion();
+      collector.refuse(503, 0);
+      await until(() => collector.received() >= 2, 30_000);
+      await wait(DUPLICATE_OR_LEFTOVER_MS);
+    },
+  });
+});
+
+test('disk-fatal-error-offline', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
+  await expectScenario('js-error-uncaught', target, {app, screen, collector}, {
+    afterBegin: () => collector.refuse(503, Infinity),
+    afterTap: async () => {
+      await wait(FATAL_CRASH_MS);
+      await app.restart();
+      collector.refuse(503, 0);
+    },
+    crashes: true,
+  });
+});
+
+test('disk-rejected-batch', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
+  await expectScenario('disk-rejected-batch', target, {app, screen, collector}, {
+    afterBegin: () => collector.refuse(400, 1),
+  });
+});
+
+test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
+  await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
+    launch: () => withLaunchOptions(device, target, {'disk-buffering': 'off'}, launch => launch()),
+    afterBegin: () => collector.refuse(503, Infinity),
+    afterDone: async () => {
+      await app.restart();
+      collector.refuse(503, 0);
+      await wait(DUPLICATE_OR_LEFTOVER_MS);
+    },
+  });
+});

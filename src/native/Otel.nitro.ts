@@ -24,6 +24,7 @@ export interface SeamConfig {
   backgroundInactivityTimeout?: number; maxLifetime?: number;
   sampleRatio?: number; traceRatio?: number;
   ignoreUrls?: string[]; propagateTraceHeaderCorsUrls?: string[];
+  diskBuffering?: boolean;
 }
 export interface SeamSession { id: string; previousId?: string; startTime: number; maxLifetime: number; sampled: boolean }
 export interface SeamInitResult {

@@ -9,6 +9,7 @@ public final class RNOtelConfig {
   public var propagateTraceHeaderCorsUrls = everyUrl
   public var export = Export()
   public var session = Session()
+  public var diskBuffering = DiskBuffering()
 
   public struct Export {
     public var headers: [String: String]
@@ -39,6 +40,11 @@ public final class RNOtelConfig {
     }
   }
 
+  public struct DiskBuffering {
+    public var enabled: Bool
+    public init(enabled: Bool = true) { self.enabled = enabled }
+  }
+
   init() {}
 
   func toCore() -> CoreConfig {
@@ -47,6 +53,7 @@ public final class RNOtelConfig {
                traces: export.traces?.toCore(shared: export.headers), logs: export.logs?.toCore(shared: export.headers),
                backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime,
                sampleRatio: session.sampleRatio, traceRatio: traceRatio,
-               ignoreUrls: ignoreUrls, propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls)
+               ignoreUrls: ignoreUrls, propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls,
+               diskBuffering: diskBuffering.enabled)
   }
 }

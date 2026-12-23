@@ -3,6 +3,7 @@ import path from 'node:path';
 import {test as mobileBase} from '@e2e-dev/mobile';
 import {test as webBase} from '@e2e-dev/web';
 import {describe, expect, type App, type Screen} from 'e2e';
+import {TEST_SESSION_TIMEOUTS} from '../../src/internal/testMode';
 import type {Target} from '../harness/scenario';
 
 if (process.env.VERIFY_UPDATE === '1')
@@ -156,6 +157,18 @@ export async function expectScenario(
 export async function tapFlush(screen: Screen, n: number, timeout = 10_000) {
   await screen.getByTestId('flush').tap();
   await expect(screen.getByTestId(`flush-done-${n}`)).toBeVisible({timeout});
+}
+
+const AWAY_MS = TEST_SESSION_TIMEOUTS.backgroundInactivityTimeout + 2_000;
+export const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+export const away = () => wait(AWAY_MS);
+
+export async function goAwayAndBack(device: Device, screen: Screen, target: string) {
+  await expect(screen.getByTestId('waiting-background')).toBeVisible();
+  await device.home();
+  await away();
+  const open = () => device.openApp(bundleIdOf(target));
+  await open().catch(open);
 }
 
 export async function until(ok: () => boolean, timeoutMs: number): Promise<boolean> {
