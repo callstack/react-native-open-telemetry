@@ -30,6 +30,9 @@ sampler, an exporter, ID or time handling, or config parsing, find the upstream 
 A new dependency is fine when we use its code. Names, defaults, ID formats and span parenting follow upstream, and mean the
 same in JS, Kotlin and Swift.
 
+The public API takes the shape OpenTelemetry documents. A proposal or PR that changes it shows a usage example of ours next
+to the OpenTelemetry, Sentry, Embrace and Datadog ones.
+
 Every proposal and PR has this table, with one row per platform:
 
 | Platform | Upstream code used | Code we wrote | Upstream symbol and options tried instead, with the output that rules them out |
