@@ -11,7 +11,7 @@ export type ScenarioNavigation = {
   back(): Promise<void>;
 };
 
-export type PressTargets = Record<string, {label?: string; onPress: () => Promise<void>}>;
+export type PressTargets = Record<string, {label?: string; long?: boolean; onPress: () => Promise<void>}>;
 
 export type ScenarioCtx = {
   renderCrash?: () => void;
@@ -35,6 +35,7 @@ export type Scenario = {
   runners: Runner[];
   targets: Target[];
   taps: string[];
+  longPresses: string[];
   pending: boolean;
 };
 
@@ -59,12 +60,13 @@ export const at = (us: number): HrTime => [BASE_S + Math.floor(us / 1e6), (us % 
 export const scenario = (
   name: string,
   run: Scenario['run'],
-  opts: {runners?: Runner[]; targets?: Target[]; taps?: string[]; pending?: boolean} = {},
+  opts: {runners?: Runner[]; targets?: Target[]; taps?: string[]; longPresses?: string[]; pending?: boolean} = {},
 ): Scenario => ({
   name,
   run,
   runners: opts.runners ?? ['jest', 'e2e'],
   targets: opts.targets ?? ['android', 'ios', 'web'],
   taps: opts.taps ?? [],
+  longPresses: opts.longPresses ?? [],
   pending: !!opts.pending,
 });

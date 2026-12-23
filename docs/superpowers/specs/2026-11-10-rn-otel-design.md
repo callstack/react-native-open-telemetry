@@ -1117,10 +1117,12 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
 ## 10. v1 backlog
 - Spike: Nitro call cost on Android, Kotlin vs C++ HybridObject; context patch overhead on a
   low-end Android device (spike numbers are from an M-series Mac).
-- Instrumentations: user actions (presses built, #37: `UserActionInstrumentation` in the optional `/user-action`
+- Instrumentations: user actions (presses and long presses built, #37: `UserActionInstrumentation` in the optional `/user-action`
   subpath, wraps the handler inside React Native's `Pressability` and react-native-web's `PressResponder`; the JSX
   runtime was tried and gives two spans when a component wraps `onPress`; named after OpenTelemetry's browser
-  instrumentation, whose `autoCapturedActions` option we add when we record a second action), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
+  instrumentation, whose `autoCapturedActions` option we add when someone needs to turn one action off;
+  semconv makes `app.widget.name` opt-in, we record it by default as opentelemetry-android does, `captureWidgetName: false` turns it off;
+  a long-press span starts after the hold, so it lasts as long as the user waited), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
   the JS→native carrier), navigation (built, #39: `NavigationInstrumentation` in the optional
   `/navigation` subpath, its ref registered later because Expo Router only gives it from a hook, no navigation library imported; `@embrace-io/react-native-navigation`
   8.0.0 was tried and measures time on a screen, not a navigation), lifecycle

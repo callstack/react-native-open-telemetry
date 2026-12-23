@@ -207,12 +207,12 @@ known limitations; seen on android-bare).
 
 ## Presses
 
-`ScenariosScreen` shows press targets while a `press-*` scenario runs, and the harness taps the ones in the scenario's `taps`. Only these scenarios enable
-`UserActionInstrumentation`, so the tap that starts every other scenario is not a span. Each target blocks JS for 1 s between the native touch and `onPress`, and
+`ScenariosScreen` shows press targets while a `press-*` scenario runs, and the harness taps the ones in the scenario's `taps` and holds the ones in `longPresses`. Only these scenarios enable
+`UserActionInstrumentation`, so the tap that starts every other scenario is not a span. Each target blocks JS for 1 s between the native touch and the handler, and
 `harness/normalize.ts` pins the press span to a duration only when it lasted 500 ms: a span that starts in JS instead of at the native
-touch time fails.
+touch time fails. How much of a long press counts as the hold is checked in `src/user-action/__tests__`.
 
-`Pressability` and `PressResponder` are internals of React Native and react-native-web; both scenarios fail when they change.
+`Pressability` and `PressResponder` are internals of React Native and react-native-web; the scenarios fail when they change.
 
 ## Failure scenarios
 
@@ -351,6 +351,7 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `navigation-expo-router` | the same with Expo Router, except that the active span is lost in its queue, so every span is a root | #39 | e2e (android-expo, ios-expo, web) | passing |
 | `navigation-native-span` | a native span after navigating carries `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
 | `press-root` | a press is a root span from the native touch time; spans in its handler, also after `await`, are its children | #37 | e2e | passing |
+| `press-long` | a long press is a root span named by the visible text; spans in its handler are its children | #37 | e2e | passing |
 | `press-no-leak` | two presses with overlapping async work are two traces that share nothing | #37 | e2e | passing |
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled | #67 | e2e (android, ios; web) | passing |
 | `js-error-render` | an uncaught render error is reported exactly once | #67 | e2e (android, ios) | passing |

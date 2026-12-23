@@ -129,9 +129,15 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
       <Text testID="native-test-mode">{testMode}</Text>
       {status === 'done' && <Text testID="scenario-done">done</Text>}
       {crashing && <RenderCrash />}
-      {Object.entries(pressTargets).map(([id, {label, onPress}]) => (
-        <Pressable key={id} testID={id} accessibilityLabel={label} onPressIn={blockJsBeforePress} onPress={onPress} style={styles.button}>
-          <Text>{id}</Text>
+      {Object.entries(pressTargets).map(([id, {label, long, onPress}]) => (
+        <Pressable
+          key={id}
+          testID={id}
+          accessibilityLabel={label}
+          {...(long ? {onPressIn: blockJs, onLongPress: onPress} : {onPressIn: blockJsBeforePress, onPress})}
+          style={styles.button}
+        >
+          <Text>Tap {id}</Text>
         </Pressable>
       ))}
       {waiting && <Text testID="waiting-background">waiting for background</Text>}

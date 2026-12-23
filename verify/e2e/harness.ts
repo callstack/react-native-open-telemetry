@@ -17,6 +17,7 @@ const {compareToExpected} = await import('../harness/compare');
 export const {allScenarios} = await import('../scenarios');
 type Collector = Awaited<ReturnType<typeof startCollector>>;
 
+const LONG_PRESS_MS = 2500;
 const ANDROID_OPTION_FILES = '/sdcard/Android/data/opentelemetry.example/files/otel-';
 
 type LaunchOptions = Readonly<Record<string, string>>;
@@ -140,6 +141,7 @@ export async function expectScenario(
   try {
     await screen.getByTestId(`scenario-${name}`).tap();
     for (const id of s.taps) await screen.getByTestId(id).tap();
+    for (const id of s.longPresses) await screen.getByTestId(id).longPress({duration: LONG_PRESS_MS});
     await steps.afterTap?.();
     if (steps.crashes) await until(() => collector.received() > 0, 15_000);
     else await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});

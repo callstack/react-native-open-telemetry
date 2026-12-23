@@ -1,12 +1,23 @@
 import PressResponder from 'react-native-web/dist/modules/usePressEvents/PressResponder';
-import {UserActionInstrumentationBase} from './UserActionInstrumentationBase';
+import {UserActionInstrumentationBase, type UserActionInstrumentationConfig} from './UserActionInstrumentationBase';
+
+export type {UserActionInstrumentationConfig};
 
 export class UserActionInstrumentation extends UserActionInstrumentationBase {
-  constructor() {
-    super(PressResponder.prototype, ({timeStamp, currentTarget, target}) => {
-      const isKeyPress = currentTarget === document;
-      const element: Element = isKeyPress ? target : currentTarget;
-      return {startTime: timeStamp, id: element.getAttribute('data-testid'), label: element.getAttribute('aria-label')};
-    });
+  constructor(config?: UserActionInstrumentationConfig) {
+    super(
+      PressResponder.prototype,
+      ({delayLongPress, delayPressStart}) => (delayLongPress ?? 450) + (delayPressStart ?? 50),
+      ({timeStamp, currentTarget, target}) => {
+        const isKeyPress = currentTarget === document;
+        const element: Element = isKeyPress ? target : currentTarget;
+        return {
+          startTime: timeStamp,
+          id: element.getAttribute('data-testid'),
+          label: () => element.getAttribute('aria-label') ?? element.textContent,
+        };
+      },
+      config,
+    );
   }
 }
