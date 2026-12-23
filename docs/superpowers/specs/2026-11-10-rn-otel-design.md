@@ -239,7 +239,7 @@ OTel data model.
 - **Telemetry goes to disk first, then to the server** (`diskBuffering`, #52), in the export step of both batch processors. A
   batch is deleted after the server's answer, so a kill in between sends it twice: a duplicate is better than a loss. Network
   errors and the statuses OTLP calls retryable (429, 502, 503, 504) keep it; any other status drops only that batch.
-  A batch that cannot be stored is sent directly. With the option off, the buffers of earlier launches are deleted, not sent:
+  A batch that cannot be stored is sent directly. With the option off, `initialize` deletes the buffers of earlier launches, also when the export config is invalid, and sends nothing:
   whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans` and `logs`
   are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
   - **Android:** `opentelemetry-disk-buffering` stores, and we send (upstream has no sender). Every batch gets its own storage

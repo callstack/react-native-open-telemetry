@@ -27,8 +27,8 @@ private const val EVICT_ABOVE_BYTES = 10 * 1024 * 1024
 private val STORAGE = FileStorageConfiguration.builder().setDeleteItemsOnIteration(false)
   .setMaxFileSize(MAX_BATCH_BYTES).setMaxFolderSize(EVICT_ABOVE_BYTES + MAX_BATCH_BYTES).build()
 
-internal fun deleteBuffers(dir: File) {
-  thread(name = "RNOtel disk buffer cleanup") { for (name in listOf("spans", "logs")) File(dir, name).deleteRecursively() }
+internal fun deleteBuffers(cacheDir: File) {
+  thread(name = "RNOtel disk buffer cleanup") { for (name in listOf("spans", "logs")) File(cacheDir, "opentelemetry/$name").deleteRecursively() }
 }
 
 private class DiskBuffer<T : Any>(
