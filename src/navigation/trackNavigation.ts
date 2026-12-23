@@ -1,4 +1,4 @@
-import {trace} from '@opentelemetry/api';
+import type {Tracer} from '@opentelemetry/api';
 import {setGlobalAttributes} from '../sdk/globalAttributes';
 
 const SCREEN_NAME = 'app.screen.name';
@@ -30,8 +30,7 @@ function focusedScreen(ref: NavigationRef): Screen | undefined {
 
 const lastExpoRouterAction = () => performance.getEntriesByName(EXPO_ROUTER_ACTION).at(-1)?.startTime;
 
-export function trackNavigation(ref: NavigationRef): () => void {
-  const tracer = trace.getTracer('react-native-open-telemetry/navigation');
+export function trackNavigation(ref: NavigationRef, tracer: Tracer): () => void {
   let current: Screen | undefined;
   let actionStart: number | undefined;
   let handledExpoAction: number | undefined;

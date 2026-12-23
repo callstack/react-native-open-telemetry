@@ -1,4 +1,6 @@
 import {trace} from '@opentelemetry/api';
+import type {Instrumentation} from '@opentelemetry/browser-api';
+import type {LoggerProvider} from '@opentelemetry/sdk-logs';
 import type {TracerProvider} from '@opentelemetry/sdk-trace';
 import {MARKER, type PatchMarker} from '../context/patch';
 import {probeAsyncContext} from '../context/probe';
@@ -9,18 +11,27 @@ import {noopHandle} from './noop';
 
 export const TAG = '[react-native-open-telemetry]';
 
-export function register(provider: TracerProvider, network: NetworkConfig): SdkHandle {
+export function register(
+  provider: TracerProvider,
+  network: NetworkConfig,
+  instrumentations: Instrumentation[] = [],
+  loggerProvider?: LoggerProvider,
+): SdkHandle {
   const getTracer = provider.getTracer.bind(provider);
   provider.getTracer = (name, version, options) => stampScope(getTracer(name, version, options));
   if (!trace.setGlobalTracerProvider(provider)) {
     console.error(`${TAG} another tracer provider is already registered; trace.getTracer() will not reach this SDK.`);
   }
   instrumentNetwork(provider, network);
+  for (const instrumentation of instrumentations) instrumentation.enable({tracerProvider: provider, loggerProvider});
   probeAsyncContext().catch(() => {});
   return {
     tracerProvider: provider,
     forceFlush: () => provider.forceFlush(),
-    shutdown: () => provider.shutdown(),
+    shutdown: () => {
+      for (const instrumentation of instrumentations) instrumentation.disable();
+      return provider.shutdown();
+    },
   };
 }
 

@@ -1,11 +1,11 @@
 import {Platform} from 'react-native';
-import {startReactNativeSdk} from 'react-native-open-telemetry';
+import {startSdk} from '../example/src/instrumentations';
 
 const webOption = name => (Platform.OS === 'web' ? new URLSearchParams(location.search).get(name) : null);
 
 const collector = Platform.OS === 'android' ? 'http://10.0.2.2:4318' : 'http://localhost:4318';
 
-startReactNativeSdk({
+startSdk({
   serviceName: 'verify',
   exportConfig: {
     headers: {'x-api-key': 'test'},

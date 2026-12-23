@@ -70,6 +70,8 @@ function start(config: SdkConfig | undefined): SdkHandle {
       ],
     }),
     config,
+    config.instrumentations,
+    loggerProvider,
   );
   if (!loggerProvider) return handle;
   reportErrors(loggerProvider);

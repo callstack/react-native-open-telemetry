@@ -357,6 +357,9 @@ OTel data model.
   (`serviceName`, `serviceVersion`, `resourceAttributes`,
   `exportConfig: { headers, traces: { url, headers }, metrics: { url, headers } }`,
   `instrumentations`, …).
+- **`instrumentations`** takes the `Instrumentation` interface of `@opentelemetry/browser-api`, on every platform. The SDK calls
+  `enable({tracerProvider, loggerProvider})`, and `disable()` on shutdown, as `startBrowserSdk` does. Ours extend its
+  `InstrumentationBase`. `@opentelemetry/instrumentation` was not used: it is the Node contract and brings module-loading hooks.
 - **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
   match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
   `initialize` returns them to JS. Unset, `traceparent` goes to every URL on mobile and to the own origin on web.
@@ -1114,11 +1117,11 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
 ## 10. v1 backlog
 - Spike: Nitro call cost on Android, Kotlin vs C++ HybridObject; context patch overhead on a
   low-end Android device (spike numbers are from an M-series Mac).
-- Instrumentations: press (built, #37: `trackPress()` in the optional `/press`
+- Instrumentations: press (built, #37: `PressInstrumentation` in the optional `/press`
   subpath, wraps the handler inside React Native's `Pressability` and react-native-web's `PressResponder`; the JSX
   runtime was tried and gives two spans when a component wraps `onPress`), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
-  the JS→native carrier), navigation (built, #39: `trackNavigation(ref)` in the optional
-  `/navigation` subpath, no navigation library imported; `@embrace-io/react-native-navigation`
+  the JS→native carrier), navigation (built, #39: `NavigationInstrumentation` in the optional
+  `/navigation` subpath, its ref registered later because Expo Router only gives it from a hook, no navigation library imported; `@embrace-io/react-native-navigation`
   8.0.0 was tried and measures time on a screen, not a navigation), lifecycle
   (opentelemetry-android; ~50 lines on iOS), render (Profiler + links), long tasks.
 - React API: `trace()`, hooks, possibly a `'use trace'` directive.

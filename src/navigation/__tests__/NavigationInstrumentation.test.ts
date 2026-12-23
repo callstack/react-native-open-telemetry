@@ -2,7 +2,7 @@ import {context, trace} from '@opentelemetry/api';
 import {InMemorySpanExporter, SimpleSpanProcessor, TracerProvider} from '@opentelemetry/sdk-trace';
 import {contextManager} from '../../setup';
 import {globalAttributesProcessor, setGlobalAttributes} from '../../sdk/globalAttributes';
-import {trackNavigation} from '../trackNavigation';
+import {NavigationInstrumentation} from '../NavigationInstrumentation';
 
 const EPOCH = 1_767_225_600_000;
 let clock: number;
@@ -23,6 +23,12 @@ beforeEach(() => {
   setGlobalAttributes({'app.screen.name': null});
 });
 afterEach(() => jest.restoreAllMocks());
+
+function follow(ref: ReturnType<typeof fakeRef>) {
+  const instrumentation = new NavigationInstrumentation();
+  instrumentation.enable();
+  return instrumentation.registerNavigationContainer(ref);
+}
 
 const route = (key: string, name = key) => ({routes: [{key, name}]});
 
@@ -66,14 +72,14 @@ const navigation = (from: string, to: string, ms: number) => ({
 });
 
 test('the first screen sets the screen name without a navigation span', () => {
-  trackNavigation(fakeRef(route('Home')));
+  follow(fakeRef(route('Home')));
   expect(currentScreen()).toBe('Home');
   expect(navigations()).toEqual([]);
 });
 
 test('a container that becomes ready later reports its first screen once it has one', () => {
   const ref = fakeRef(undefined, false);
-  trackNavigation(ref);
+  follow(ref);
   ref.commit();
   expect(currentScreen()).toBeUndefined();
   ref.commit(route('Home'));
@@ -83,7 +89,7 @@ test('a container that becomes ready later reports its first screen once it has 
 
 test('React Navigation: one span from the action to the committed screen, under the active span', () => {
   const ref = fakeRef(route('Home'));
-  trackNavigation(ref);
+  follow(ref);
   const tap = trace.getTracer('t').startSpan('tap');
   contextManager.with(trace.setSpan(context.active(), tap), () => {
     ref.dispatch(route('Details'));
@@ -95,7 +101,7 @@ test('React Navigation: one span from the action to the committed screen, under 
 
 test('React Navigation: the new screen name is set before the screen renders', async () => {
   const ref = fakeRef(route('Home'));
-  trackNavigation(ref);
+  follow(ref);
   ref.dispatch(route('Details'));
   await Promise.resolve();
   expect(currentScreen()).toBe('Details');
@@ -103,7 +109,7 @@ test('React Navigation: the new screen name is set before the screen renders', a
 
 test('Expo Router: the span starts at the action-enqueued mark', () => {
   const ref = fakeRef(route('index'));
-  trackNavigation(ref);
+  follow(ref);
   clock = 100;
   marks.push({startTime: 100});
   clock = 125;
@@ -113,7 +119,7 @@ test('Expo Router: the span starts at the action-enqueued mark', () => {
 
 test('without a start signal, or with one already used, the span has no duration', () => {
   const ref = fakeRef(route('index'));
-  trackNavigation(ref);
+  follow(ref);
   clock = 10;
   ref.commit(route('a'));
   marks.push({startTime: 10});
@@ -125,7 +131,7 @@ test('without a start signal, or with one already used, the span has no duration
 
 test('params changes and no-op actions are not navigations and do not stretch the next one', () => {
   const ref = fakeRef(route('Home'));
-  trackNavigation(ref);
+  follow(ref);
   ref.dispatch(route('Home'));
   ref.commit();
   clock = 50;
@@ -139,14 +145,14 @@ test('params changes and no-op actions are not navigations and do not stretch th
 
 test('the same screen opened twice is two navigations', () => {
   const ref = fakeRef(route('Home'));
-  trackNavigation(ref);
+  follow(ref);
   ref.commit(route('d1', 'Details'));
   ref.commit(route('d2', 'Details'));
   expect(navigations().map(n => n.attributes['app.screen.name'])).toEqual(['Details', 'Details']);
 });
 
 test('the screen name is the focused path of route names, without the Expo Router root', () => {
-  trackNavigation(
+  follow(
     fakeRef({
       index: 0,
       routes: [
@@ -163,8 +169,20 @@ test('the screen name is the focused path of route names, without the Expo Route
 
 test('stops when unsubscribed', () => {
   const ref = fakeRef(route('Home'));
-  trackNavigation(ref)();
+  follow(ref)();
   ref.commit(route('Details'));
   expect(navigations()).toEqual([]);
   expect(currentScreen()).toBe('Home');
+});
+
+test('a container registered while disabled is followed from enable() to disable()', () => {
+  const ref = fakeRef(route('Home'));
+  const instrumentation = new NavigationInstrumentation();
+  instrumentation.registerNavigationContainer(ref);
+  expect(currentScreen()).toBeUndefined();
+  instrumentation.enable();
+  ref.commit(route('Details'));
+  instrumentation.disable();
+  ref.commit(route('Settings'));
+  expect(navigations()).toEqual([navigation('Home', 'Details', 0)]);
 });

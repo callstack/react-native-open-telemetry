@@ -40,13 +40,13 @@
       "default": "./lib/module/setup.js"
     },
     "./navigation": {
-      "types": "./lib/typescript/src/navigation/trackNavigation.d.ts",
-      "default": "./lib/module/navigation/trackNavigation.js"
+      "types": "./lib/typescript/src/navigation/NavigationInstrumentation.d.ts",
+      "default": "./lib/module/navigation/NavigationInstrumentation.js"
     },
     "./press": {
-      "types": "./lib/typescript/src/press/trackPress.d.ts",
-      "browser": "./lib/module/press/trackPress.web.js",
-      "default": "./lib/module/press/trackPress.js"
+      "types": "./lib/typescript/src/press/PressInstrumentation.d.ts",
+      "browser": "./lib/module/press/PressInstrumentation.web.js",
+      "default": "./lib/module/press/PressInstrumentation.js"
     },
     "./package.json": "./package.json"
   },
@@ -85,13 +85,14 @@
     "e2e:ios-bare": "bun install --frozen-lockfile && bun install --cwd example --frozen-lockfile && bun run --cwd example build:e2e:ios && E2E_TARGET=ios-bare bun verify --e2e e2e",
     "e2e:ios-expo": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example-expo prebuild --platform ios && bun run --cwd example-expo build:e2e:ios && E2E_TARGET=ios-expo bun verify --e2e e2e",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
-    "bundle:browser-instrumentation": "bun build lib/module/sdk/network.js lib/module/sdk/errors.web.js --outdir lib/module/sdk --external @opentelemetry/api --external @opentelemetry/core --external @opentelemetry/semantic-conventions && cp node_modules/@opentelemetry/browser-instrumentation/LICENSE lib/module/sdk/browser-instrumentation.LICENSE",
+    "bundle:browser-instrumentation": "bun build lib/module/sdk/network.js lib/module/sdk/errors.web.js --outdir lib/module/sdk --external @opentelemetry/api --external @opentelemetry/browser-api --external @opentelemetry/core --external @opentelemetry/semantic-conventions && cp node_modules/@opentelemetry/browser-instrumentation/LICENSE lib/module/sdk/browser-instrumentation.LICENSE",
     "prepare": "bun verify/scenarioIndex.ts && bunx bob build && bun run bundle:browser-instrumentation && (git config core.hooksPath .githooks || true)",
     "version": "bunx changeset version",
     "publish": "bunx changeset publish"
   },
   "dependencies": {
     "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/browser-api": "0.4.0",
     "@opentelemetry/core": "3.1.1",
     "@opentelemetry/exporter-logs-otlp-proto": "0.301.2",
     "@opentelemetry/exporter-trace-otlp-proto": "0.301.2",

@@ -239,24 +239,39 @@ http.newCall(request).enqueue(callback)
 
 The request is a child of the span that is current where `newCall` runs. For work started from JS, make its context current with `RNOtel.contextFrom(traceparent).makeCurrent().use { … }`. React Native's and Expo's own clients are left alone: their JS requests are already traced, and their images and WebSockets are not.
 
+### Instrumentations (optional)
+
+`instrumentations` takes any instrumentation built on [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser), the same contract as OpenTelemetry's browser SDK. The SDK enables them with its own tracer and logger, and disables them on `shutdown()`. Presses and navigation below are two of them; `fetch`, `XMLHttpRequest` and errors are always on.
+
 ### Navigation (optional)
 
-`trackNavigation` records a `navigation` span each time the focused screen changes, from the navigation action to the new screen being rendered and focused (transition animations are not included). It also sets `app.screen.name` as a global attribute, so every later JS and native span carries the current screen. The previous screen is in `com.callstack.navigation.previous_screen`.
+`NavigationInstrumentation` records a `navigation` span each time the focused screen changes, from the navigation action to the new screen being rendered and focused (transition animations are not included). It also sets `app.screen.name` as a global attribute, so every later JS and native span carries the current screen. The previous screen is in `com.callstack.navigation.previous_screen`.
 
 Like any OpenTelemetry span, it is a child of the active span: with React Navigation, open a screen from inside a press span and both are in one trace. With no active span, it starts its own trace. Expo Router (SDK 58) always starts a new trace, see [Known limitations](#known-limitations).
 
-It works on the navigation ref you pass in. Apps that don't import `react-native-open-telemetry/navigation` bundle none of it, and it never imports a navigation library.
+Add it to `instrumentations`, then register the navigation container's ref:
+
+```js
+// telemetry.js, imported first in index.js
+import { startReactNativeSdk } from 'react-native-open-telemetry';
+import { NavigationInstrumentation } from 'react-native-open-telemetry/navigation';
+
+export const navigation = new NavigationInstrumentation();
+startReactNativeSdk({ instrumentations: [navigation] });
+```
+
+Apps that don't import `react-native-open-telemetry/navigation` bundle none of it, and it never imports a navigation library.
 
 **React Navigation**
 
 ```jsx
 import { useEffect } from 'react';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
-import { trackNavigation } from 'react-native-open-telemetry/navigation';
+import { navigation } from './telemetry';
 
 function App() {
   const ref = useNavigationContainerRef();
-  useEffect(() => trackNavigation(ref), [ref]);
+  useEffect(() => navigation.registerNavigationContainer(ref), [ref]);
   return <NavigationContainer ref={ref}>{/* navigators */}</NavigationContainer>;
 }
 ```
@@ -266,13 +281,13 @@ function App() {
 ```jsx
 import { useEffect } from 'react';
 import { Stack, unstable_enablePerformanceIntegration, useNavigationContainerRef } from 'expo-router';
-import { trackNavigation } from 'react-native-open-telemetry/navigation';
+import { navigation } from '../telemetry';
 
 unstable_enablePerformanceIntegration();
 
 export default function Layout() {
   const ref = useNavigationContainerRef();
-  useEffect(() => trackNavigation(ref), [ref]);
+  useEffect(() => navigation.registerNavigationContainer(ref), [ref]);
   return <Stack />;
 }
 ```
@@ -283,14 +298,13 @@ The screen name is the path of route names, never param values: `Details`, `Main
 
 ### Presses (optional)
 
-`trackPress` starts a trace for every press. Requests, navigations and spans started by `onPress`, also after an `await`, are part of it. Call it once in `index.js`, before the app is registered:
+`PressInstrumentation` starts a trace for every press. Requests, navigations and spans started by `onPress`, also after an `await`, are part of it. Components rendered before the SDK starts are not covered.
 
 ```js
 import { startReactNativeSdk } from 'react-native-open-telemetry';
-import { trackPress } from 'react-native-open-telemetry/press';
+import { PressInstrumentation } from 'react-native-open-telemetry/press';
 
-startReactNativeSdk();
-trackPress();
+startReactNativeSdk({ instrumentations: [new PressInstrumentation()] });
 ```
 
 The `app.widget.click` span starts when the finger leaves the screen and ends when `onPress` returns, so it also shows how long a busy JS thread kept the user waiting. Work that `onPress` awaits is in its child spans.

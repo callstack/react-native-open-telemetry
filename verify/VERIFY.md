@@ -197,7 +197,7 @@ random by design; the unit tests cover the draw.
 ## Navigation
 
 The bare app renders `ScenariosScreen` inside a React Navigation native stack, the Expo app through Expo Router
-(`example-expo/app/`). Only the `navigation-*` scenarios call `trackNavigation`, so no other expected file carries
+(`example-expo/app/`). Only the `navigation-*` scenarios register their container with `NavigationInstrumentation`, so no other expected file carries
 `app.screen.name` from it. Navigation spans run on the real clock, so `harness/normalize.ts` pins their times too, keeping
 only whether they lasted. The unit tests in `src/navigation/__tests__` check exact durations.
 
@@ -207,8 +207,8 @@ known limitations; seen on android-bare).
 
 ## Presses
 
-`ScenariosScreen` shows press targets while a `press-*` scenario runs, and the harness taps the ones in the scenario's `taps`. Only these scenarios call `trackPress`, so the
-tap that starts every other scenario is not a span. Each target blocks JS for 1 s between the native touch and `onPress`, and
+`ScenariosScreen` shows press targets while a `press-*` scenario runs, and the harness taps the ones in the scenario's `taps`. Only these scenarios enable
+`PressInstrumentation`, so the tap that starts every other scenario is not a span. Each target blocks JS for 1 s between the native touch and `onPress`, and
 `harness/normalize.ts` pins the press span to a duration only when it lasted 500 ms: a span that starts in JS instead of at the native
 touch time fails.
 

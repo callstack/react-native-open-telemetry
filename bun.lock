@@ -5,6 +5,7 @@
       "name": "react-native-open-telemetry",
       "dependencies": {
         "@opentelemetry/api": "1.10.0",
+        "@opentelemetry/browser-api": "0.4.0",
         "@opentelemetry/core": "3.1.1",
         "@opentelemetry/exporter-logs-otlp-proto": "0.301.2",
         "@opentelemetry/exporter-trace-otlp-proto": "0.301.2",

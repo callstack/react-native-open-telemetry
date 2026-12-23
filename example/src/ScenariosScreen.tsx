@@ -1,11 +1,11 @@
 import {useEffect, useState, type Dispatch, type SetStateAction} from 'react';
 import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
-import {setGlobalAttributes, startReactNativeSdk} from 'react-native-open-telemetry';
+import {setGlobalAttributes} from 'react-native-open-telemetry';
 import {getOtel} from '../../src/native/otel';
-import {trackPress} from 'react-native-open-telemetry/press';
 import {at, type PressTargets, type ScenarioNavigation} from '../../verify/harness/scenario';
 import {allScenarios} from '../../verify/scenarios';
+import {pressInstrumentation, startSdk} from './instrumentations';
 import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
 
 const NO_FLUSH = new Set(['collector-down', 'flush-after-reload', 'background-flush']);
@@ -47,7 +47,7 @@ const blockJsBeforePress = () =>
   Platform.OS === 'web' ? window.addEventListener('click', blockJs, {capture: true, once: true}) : blockJs();
 
 const pressed = (show: Dispatch<SetStateAction<PressTargets>>) => async (targets: PressTargets) => {
-  trackPress();
+  pressInstrumentation.enable();
   await Promise.all(
     Object.entries(targets).map(
       ([id, target]) =>
@@ -70,7 +70,7 @@ async function runScenario(
   showPressTargets: Dispatch<SetStateAction<PressTargets>>,
 ) {
   const s = allScenarios().find(x => x.name === name)!;
-  const sdk = startReactNativeSdk();
+  const sdk = startSdk();
   await s.run({
     tracer: sdk.tracerProvider.getTracer('verify'),
     getTracer: (n, v, o) => sdk.tracerProvider.getTracer(n, v, o),
@@ -111,13 +111,13 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
 
   const [globalSet, setGlobalSet] = useState(false);
   const setGlobal = () => {
-    startReactNativeSdk();
+    startSdk();
     setGlobalAttributes({'user.tier': 'pro'});
     setGlobalSet(true);
   };
 
   const [flushes, setFlushes] = useState(0);
-  const flush = () => startReactNativeSdk().forceFlush().then(() => setFlushes(n => n + 1));
+  const flush = () => startSdk().forceFlush().then(() => setFlushes(n => n + 1));
 
   const press = (name: string) => () => {
     setStatus(`running ${name}`);
