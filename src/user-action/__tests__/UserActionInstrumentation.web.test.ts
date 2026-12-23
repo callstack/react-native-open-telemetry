@@ -21,6 +21,7 @@ let instrumentation: UserActionInstrumentation;
 afterEach(() => {
   instrumentation.disable();
   jest.useRealTimers();
+  jest.restoreAllMocks();
 });
 
 function setUp(handlers: object, config?: UserActionInstrumentationConfig) {
@@ -52,7 +53,7 @@ test('a long press starts when its hold completes', () => {
   expect(hrTimeToMilliseconds(longPress!.startTime) - hrTimeToMilliseconds(click!.startTime)).toBeCloseTo(350);
 });
 
-test('the name is the accessibility label, else the visible text, and is left out when captureWidgetName is false', () => {
+test('the name is the accessibility label; visible text needs captureWidgetText, and captureWidgetName: false turns both off', () => {
   const nameOf = (label: string | null, config?: UserActionInstrumentationConfig) => {
     const {exporter, target, responder} = setUp({onPress: () => {}}, config);
     target.textContent = 'Buy';
@@ -61,5 +62,18 @@ test('the name is the accessibility label, else the visible text, and is left ou
     instrumentation.disable();
     return exporter.getFinishedSpans()[0]!.attributes['app.widget.name'];
   };
-  expect([nameOf(null), nameOf('Buy now'), nameOf('Buy now', {captureWidgetName: false})]).toEqual(['Buy', 'Buy now', undefined]);
+  expect([nameOf(null), nameOf('Buy now')]).toEqual([undefined, 'Buy now']);
+  expect([nameOf(null, {captureWidgetText: true}), nameOf('Buy now', {captureWidgetText: true})]).toEqual(['Buy', 'Buy now']);
+  expect(nameOf('Buy now', {captureWidgetName: false, captureWidgetText: true})).toBeUndefined();
+});
+
+test.each(['onStart', 'onEnd'])('the handler runs once and returns when a span processor throws in %s', hook => {
+  const onPress = jest.fn(() => 'pressed');
+  const {exporter, target, responder} = setUp({onPress});
+  jest.spyOn(SimpleSpanProcessor.prototype, hook as 'onEnd').mockImplementation(() => {
+    throw new Error('broken processor');
+  });
+  expect(responder.onPress({currentTarget: target, timeStamp: 1})).toBe('pressed');
+  expect(onPress).toHaveBeenCalledTimes(1);
+  expect(exporter.getFinishedSpans()).toEqual([]);
 });

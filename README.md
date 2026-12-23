@@ -328,7 +328,13 @@ startReactNativeSdk({ instrumentations: [new UserActionInstrumentation()] });
 
 The `app.widget.click` span starts when the finger leaves the screen, `app.widget.longpress` when the hold completes. Both end when the handler returns, so they also show how long a busy JS thread kept the user waiting. Work that the handler awaits is in its child spans.
 
-`app.widget.id` is the `testID`. `app.widget.name` is the accessibility label, or else the visible text, which can contain personal data (a row with a person's name): give such a component an accessibility label, or turn names off with `new UserActionInstrumentation({ captureWidgetName: false })`.
+`app.widget.id` is the `testID`. `app.widget.name` is the accessibility label. Components without one have no name, unless you also record their visible text:
+
+```js
+new UserActionInstrumentation({ captureWidgetText: true })
+```
+
+That is all the text inside the component, so it can be long and contain personal data, such as a row with a person's name. If your accessibility labels contain personal data too, turn names off with `captureWidgetName: false`.
 
 It covers `Pressable`, `Button`, the `Touchable*` components and `Text`, also inside libraries that use them. Taps that focus a `TextInput` are not recorded.
 

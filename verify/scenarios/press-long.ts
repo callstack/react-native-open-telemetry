@@ -9,7 +9,7 @@ export default scenario(
         long: true,
         onPress: async () => tracer.startSpan('in_handler', {startTime: at(0)}).end(at(100)),
       },
-    });
+    }, {captureWidgetText: true});
   },
   {runners: ['e2e'], longPresses: ['press-held']},
 );

@@ -12,8 +12,8 @@ export class UserActionInstrumentation extends UserActionInstrumentationBase {
       ({nativeEvent, currentTarget}, {_responderID}) => {
         const element = currentTarget ?? _responderID;
         if (TextInputState.isTextInput(element)) return undefined;
-        const props = element?.__internalInstanceHandle?.memoizedProps;
-        return {startTime: nativeEvent?.timestamp, id: props?.testID, label: () => props?.accessibilityLabel ?? element?.textContent};
+        const props = element?.__internalInstanceHandle?.stateNode?.canonical?.currentProps;
+        return {startTime: nativeEvent?.timestamp, id: props?.testID, label: props?.accessibilityLabel, text: () => element?.textContent};
       },
       config,
     );
