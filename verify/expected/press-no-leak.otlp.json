@@ -32,12 +32,6 @@
                   }
                 },
                 {
-                  "key": "app.widget.name",
-                  "value": {
-                    "stringValue": "Tap press-first"
-                  }
-                },
-                {
                   "key": "session.id",
                   "value": {
                     "stringValue": "0c000000000000000000000000000001"
@@ -59,12 +53,6 @@
                   "key": "app.widget.id",
                   "value": {
                     "stringValue": "press-second"
-                  }
-                },
-                {
-                  "key": "app.widget.name",
-                  "value": {
-                    "stringValue": "Tap press-second"
                   }
                 },
                 {

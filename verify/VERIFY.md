@@ -227,6 +227,9 @@ known limitations; seen on android-bare).
 `harness/normalize.ts` pins the press span to a duration only when it lasted 500 ms: a span that starts in JS instead of at the native
 touch time fails. How much of a long press counts as the hold is checked in `src/user-action/__tests__`.
 
+Each target re-renders once before it gets its `testID`: React keeps two copies of a component's props, and a span that reads the
+old copy has `before-rerender` as its `app.widget.id`.
+
 `Pressability` and `PressResponder` are internals of React Native and react-native-web; the scenarios fail when they change.
 
 ## Failure scenarios
@@ -363,7 +366,8 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `navigation-expo-router` | the same with Expo Router, except that the active span is lost in its queue, so every span is a root | #39 | e2e (android-expo, ios-expo, web) | passing |
 | `navigation-native-span` | a native span after navigating carries `app.screen.name` | #39 | e2e (android-bare, ios-bare) | passing |
 | `press-root` | a press is a root span from the native touch time; spans in its handler, also after `await`, are its children | #37 | e2e | passing |
-| `press-long` | a long press is a root span named by the visible text; spans in its handler are its children | #37 | e2e | passing |
+| `press-throws`, `press-throws-web` | a press whose handler throws has the status ERROR, and the `exception` log record has its trace and span ID | #37 | e2e (android, ios; web) | passing |
+| `press-long` | a long press is a root span named by the visible text (`captureWidgetText`); spans in its handler are its children | #37 | e2e | passing |
 | `press-text-input` | a tap that focuses a text field is not a press span | #37 | e2e (android, ios) | passing |
 | `press-no-leak` | two presses with overlapping async work are two traces that share nothing | #37 | e2e | passing |
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled | #67 | e2e (android, ios; web) | passing |

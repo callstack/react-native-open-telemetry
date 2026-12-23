@@ -1,4 +1,5 @@
 import type {AttributeValue, HrTime, Span, SpanContext, Tracer, TracerOptions} from '@opentelemetry/api';
+import type {UserActionInstrumentationConfig} from '../../src/user-action/UserActionInstrumentationBase';
 
 export interface TestNative {
   doWork(traceparent: string, start: HrTime, end: HrTime): string;
@@ -25,7 +26,7 @@ export type ScenarioCtx = {
   setGlobalAttributes?: (update: Record<string, AttributeValue | null>) => void;
   backgrounded?: () => Promise<void>;
   navigation?: ScenarioNavigation;
-  pressed?: (targets: PressTargets) => Promise<void>;
+  pressed?: (targets: PressTargets, config?: UserActionInstrumentationConfig) => Promise<void>;
 };
 export type Runner = 'jest' | 'e2e';
 export type Target = 'android' | 'ios' | 'web' | `${'android' | 'ios'}-${'bare' | 'expo'}`;

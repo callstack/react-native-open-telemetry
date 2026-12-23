@@ -1,6 +1,7 @@
 import {diag, SeverityNumber, type LoggerProvider} from '@opentelemetry/api';
 import {ATTR_EXCEPTION_TYPE} from '@opentelemetry/semantic-conventions';
 import ExceptionsManager from 'react-native/Libraries/Core/ExceptionsManager';
+import {contextManager} from '../setup';
 
 export function reportErrors(loggerProvider: LoggerProvider, flushBeforeCrash: () => void): void {
   const logger = loggerProvider.getLogger('react-native-open-telemetry/errors');
@@ -10,6 +11,7 @@ export function reportErrors(loggerProvider: LoggerProvider, flushBeforeCrash: (
       const isErrorLike = typeof error?.message === 'string';
       logger.emit({
         eventName: 'exception',
+        context: contextManager.contextOf(error),
         severityNumber: isFatal ? SeverityNumber.FATAL : SeverityNumber.ERROR,
         exception: isErrorLike ? error : String(error),
         attributes: isErrorLike && typeof error.name === 'string' ? {[ATTR_EXCEPTION_TYPE]: error.name} : {},

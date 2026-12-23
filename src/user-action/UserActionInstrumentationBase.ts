@@ -1,4 +1,4 @@
-import {context, trace} from '@opentelemetry/api';
+import {context, SpanStatusCode, trace} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 
 const WIDGET_CLICK = 'app.widget.click';
@@ -6,10 +6,10 @@ const WIDGET_LONG_PRESS = 'app.widget.longpress';
 const WIDGET_ID = 'app.widget.id';
 const WIDGET_NAME = 'app.widget.name';
 
-export type UserActionInstrumentationConfig = {captureWidgetName?: boolean};
+export type UserActionInstrumentationConfig = {captureWidgetName?: boolean; captureWidgetText?: boolean};
 
 type OnPress = (event: any) => unknown;
-type Press = {startTime?: number; id?: string | null; label: () => string | null | undefined};
+type Press = {startTime?: number; id?: string | null; label?: string | null; text: () => string | null | undefined};
 type PressConfig = {
   onPress?: OnPress | null;
   onLongPress?: OnPress | null;
@@ -34,21 +34,28 @@ export abstract class UserActionInstrumentationBase extends InstrumentationBase<
     const traced = (handling: PressHandling, name: string, handler: OnPress | null | undefined, holdMs: number) =>
       handler &&
       ((event: any) => {
-        const press = this.isEnabled() && this.describe(event, handling);
-        if (!press) return handler(event);
-        const {startTime, id, label} = press;
-        const span = this.tracer.startSpan(name, {
-          root: true,
-          startTime: startTime && startTime + holdMs,
-          attributes: {
-            [WIDGET_ID]: id ?? undefined,
-            [WIDGET_NAME]: (this._config.captureWidgetName !== false && label()) || undefined,
-          },
+        const span = this._safeExecute('failed to start a press span', () => {
+          const press = this.isEnabled() && this.describe(event, handling);
+          if (!press) return undefined;
+          const {startTime, id, label, text} = press;
+          const {captureWidgetName = true, captureWidgetText} = this._config;
+          return this.tracer.startSpan(name, {
+            root: true,
+            startTime: startTime && startTime + holdMs,
+            attributes: {
+              [WIDGET_ID]: id ?? undefined,
+              [WIDGET_NAME]: (captureWidgetName && (label || (captureWidgetText && text()))) || undefined,
+            },
+          });
         });
+        if (!span) return handler(event);
         try {
           return context.with(trace.setSpan(context.active(), span), handler, undefined, event);
+        } catch (error) {
+          span.setStatus({code: SpanStatusCode.ERROR});
+          throw error;
         } finally {
-          span.end();
+          this._safeExecute('failed to end a press span', () => span.end());
         }
       });
     const {holdMs} = this;

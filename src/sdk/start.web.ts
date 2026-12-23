@@ -1,4 +1,4 @@
-import '../setup';
+import {contextManager} from '../setup';
 import {OTLPLogExporter} from '@opentelemetry/exporter-logs-otlp-proto';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
 import {resourceFromAttributes} from '@opentelemetry/resources';
@@ -74,7 +74,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     loggerProvider,
   );
   if (!loggerProvider) return handle;
-  reportErrors(loggerProvider);
+  reportErrors(loggerProvider, contextManager);
   return {
     ...handle,
     forceFlush: async () => void (await Promise.all([handle.forceFlush(), loggerProvider.forceFlush()])),

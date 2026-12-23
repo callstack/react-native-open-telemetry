@@ -27,12 +27,7 @@ export function installContextPatch(cm: RNContextManager): void {
     };
   const wrapArgs = (ctx: Context, fn: Fn) =>
     function (this: unknown, ...args: unknown[]) {
-      const prev = cm.swap(ctx);
-      try {
-        return fn.apply(this, args);
-      } finally {
-        cm.swap(prev);
-      }
+      return cm.with(ctx, fn, this, ...args);
     };
 
   const then = marker.then;

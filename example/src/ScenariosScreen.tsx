@@ -2,10 +2,11 @@ import {useEffect, useState, type Dispatch, type SetStateAction} from 'react';
 import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
 import {setGlobalAttributes} from 'react-native-open-telemetry';
+import {UserActionInstrumentation, type UserActionInstrumentationConfig} from 'react-native-open-telemetry/user-action';
 import {getOtel} from '../../src/native/otel';
 import {at, type PressTargets, type ScenarioNavigation} from '../../verify/harness/scenario';
 import {allScenarios} from '../../verify/scenarios';
-import {startSdk, userActionInstrumentation} from './instrumentations';
+import {startSdk} from './instrumentations';
 import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
 
 const NO_FLUSH = new Set(['collector-down', 'flush-after-reload', 'background-flush']);
@@ -46,8 +47,8 @@ function blockJs() {
 const blockJsBeforePress = () =>
   Platform.OS === 'web' ? window.addEventListener('click', blockJs, {capture: true, once: true}) : blockJs();
 
-const pressed = (show: Dispatch<SetStateAction<PressTargets>>) => async (targets: PressTargets) => {
-  userActionInstrumentation.enable();
+const pressed = (show: Dispatch<SetStateAction<PressTargets>>) => async (targets: PressTargets, config?: UserActionInstrumentationConfig) => {
+  new UserActionInstrumentation(config).enable();
   await Promise.all(
     Object.entries(targets).map(
       ([id, target]) =>
@@ -57,6 +58,28 @@ const pressed = (show: Dispatch<SetStateAction<PressTargets>>) => async (targets
     ),
   );
 };
+
+function PressTarget({id, label, long, input, onPress}: PressTargets[string] & {id: string}) {
+  const [rerendered, setRerendered] = useState(false);
+  useEffect(() => setRerendered(true), []);
+  const testID = rerendered ? id : 'before-rerender';
+  if (input)
+    return (
+      <TextInput testID={testID} onPress={onPress} style={styles.button}>
+        <Text>typed text</Text>
+      </TextInput>
+    );
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityLabel={label}
+      {...(long ? {onPressIn: blockJs, onLongPress: onPress} : {onPressIn: blockJsBeforePress, onPress})}
+      style={styles.button}
+    >
+      <Text>Tap {id}</Text>
+    </Pressable>
+  );
+}
 
 function RenderCrash(): null {
   throw new TypeError('render');
@@ -129,21 +152,7 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
       <Text testID="native-test-mode">{testMode}</Text>
       {status === 'done' && <Text testID="scenario-done">done</Text>}
       {crashing && <RenderCrash />}
-      {Object.entries(pressTargets).map(([id, {label, long, input, onPress}]) => input ? (
-        <TextInput key={id} testID={id} onPress={onPress} style={styles.button}>
-          <Text>typed text</Text>
-        </TextInput>
-      ) : (
-        <Pressable
-          key={id}
-          testID={id}
-          accessibilityLabel={label}
-          {...(long ? {onPressIn: blockJs, onLongPress: onPress} : {onPressIn: blockJsBeforePress, onPress})}
-          style={styles.button}
-        >
-          <Text>Tap {id}</Text>
-        </Pressable>
-      ))}
+      {Object.entries(pressTargets).map(([id, target]) => <PressTarget key={id} id={id} {...target} />)}
       {waiting && <Text testID="waiting-background">waiting for background</Text>}
       {status.startsWith('error') && <Text testID="scenario-error">{status}</Text>}
       {TEST_MODE && (

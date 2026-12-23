@@ -14,7 +14,8 @@ export class UserActionInstrumentation extends UserActionInstrumentationBase {
         return {
           startTime: timeStamp,
           id: element.getAttribute('data-testid'),
-          label: () => element.getAttribute('aria-label') ?? element.textContent,
+          label: element.getAttribute('aria-label'),
+          text: () => element.textContent,
         };
       },
       config,

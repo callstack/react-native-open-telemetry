@@ -15,6 +15,7 @@ const OWN_FILE = new Set([
   'network-native-propagation-target',
   'js-error-uncaught',
   'js-error-render',
+  'press-throws',
   'disk-offline-relaunch',
   'disk-rejected-batch',
   'disk-buffering-off',

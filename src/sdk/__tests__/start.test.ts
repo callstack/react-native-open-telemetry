@@ -217,6 +217,20 @@ test('instrumentations send spans and logs through this SDK until shutdown', asy
   expect(pings.isEnabled()).toBe(false);
 });
 
+test('an instrumentation that throws does not stop the SDK, the other instrumentations or the shutdown', async () => {
+  const {spans, otel} = fakeOtel({initialized: true});
+  const flush = jest.spyOn(otel, 'flush');
+  const fail = () => {
+    throw new Error('broken');
+  };
+  const broken = {instrumentationName: 'broken', instrumentationVersion: '', isEnabled: () => false, enable: fail, disable: fail};
+  const h = startReactNativeSdk({instrumentations: [broken, new Pings('pings', '', {})]});
+  expect(isNoop(h)).toBe(false);
+  expect(spans.map(s => s.name)).toEqual(['span']);
+  await h.shutdown();
+  expect(flush).toHaveBeenCalled();
+});
+
 test('test-mode native gives 0a ids', () => {
   fakeOtel({initialized: true, testMode: true});
   const span = startReactNativeSdk().tracerProvider.getTracer('t').startSpan('s');
