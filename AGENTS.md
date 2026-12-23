@@ -33,10 +33,33 @@ same in JS, Kotlin and Swift.
 The public API takes the shape OpenTelemetry documents. A proposal or PR that changes it shows a usage example of ours next
 to the OpenTelemetry, Sentry, Embrace and Datadog ones.
 
-Every proposal and PR has this table, with one row per platform:
+Every proposal, and the Evidence section of every PR, has this table, with one row per platform:
 
 | Platform | Upstream code used | Code we wrote | Upstream symbol and options tried instead, with the output that rules them out |
 | --- | --- | --- | --- |
+
+## Review
+
+The author reads these. A PR and a hand-back name the changed ones first, with what to decide in each:
+
+- **Public API:** what the `exports` in `package.json` lead to, `src/sdk/config.ts`, `src/native/Otel.nitro.ts`,
+  the `RNOtel` and `RNOtelConfig` files (Kotlin and Swift), `metro/index.js`, `app.plugin.js`.
+- **`README.md`.**
+- **Where we depend on others:** new dependencies, `patches/`, `src/context/patch.ts`, and code that wraps React Native's internals.
+- **Expected files** (`verify/expected/`), new or changed.
+
+A fresh agent reviews the rest before the author sees it. Nobody reads `nitrogen/` and lockfiles.
+
+Show each new or changed expected file as a Mermaid tree, never as JSON: one box per span or log record, an arrow from parent
+to child, and in each box the attributes the PR is about. Use the names and parents in the file, and leave out times: most
+are pinned.
+
+```mermaid
+flowchart LR
+  press["app.widget.click<br/>app.widget.name = Save order"] --> in_handler
+  press --> after_await
+  after_press
+```
 
 ## Checks
 
