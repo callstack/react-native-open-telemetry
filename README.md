@@ -163,7 +163,7 @@ Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is ap
 
 ### Errors
 
-With a `logs` url set, uncaught JS errors, uncaught render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. An error thrown inside a span, including a press, carries that span's trace ID. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
+With a `logs` url set, uncaught JS errors, uncaught render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. An error thrown inside a span, including a press, carries that span's trace ID; so does a rejection, except on web. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
 
 On Android and iOS an uncaught error closes the app, so it is [stored](#offline) and sent first, for up to 2 seconds. Without a connection in that time it is sent on the next launch. Hermes has a single rejection tracker: a library that calls `HermesInternal.enablePromiseRejectionTracker` later takes unhandled rejections over.
 
@@ -334,7 +334,7 @@ The `app.widget.click` span starts when the finger leaves the screen, `app.widge
 new UserActionInstrumentation({ captureWidgetText: true })
 ```
 
-That is all the text inside the component, so it can be long and contain personal data, such as a row with a person's name. If your accessibility labels contain personal data too, turn names off with `captureWidgetName: false`.
+That is all the text inside the component, so it can be long and contain personal data, such as a row with a person's name. If your accessibility labels contain personal data too, turn names off, visible text included, with `captureWidgetName: false`.
 
 It covers `Pressable`, `Button`, the `Touchable*` components and `Text`, also inside libraries that use them. Taps that focus a `TextInput` are not recorded.
 

@@ -19,7 +19,7 @@ export class RNContextManager extends StackContextManager {
     try {
       return super.with(ctx, fn, thisArg, ...args);
     } catch (error) {
-      if (ctx && error instanceof Object && !this.errorContexts.has(error)) this.errorContexts.set(error, ctx);
+      if (ctx && error instanceof Object) this.errorContexts.set(error, ctx);
       throw error;
     }
   }
