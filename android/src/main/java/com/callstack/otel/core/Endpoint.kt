@@ -2,9 +2,9 @@ package com.callstack.otel.core
 
 import java.net.URI
 
-internal fun validateExport(traces: SignalExport?, logs: SignalExport?): String? {
-  val signals = listOfNotNull(traces, logs)
-  if (signals.isEmpty()) return "no export url: set traces or logs"
+internal fun validateExport(config: CoreConfig): String? {
+  val signals = listOfNotNull(config.traces, config.logs, config.metrics)
+  if (signals.isEmpty()) return "no export url: set traces, logs or metrics"
   return signals.firstNotNullOfOrNull { validateExportUrl(it.url) }
 }
 

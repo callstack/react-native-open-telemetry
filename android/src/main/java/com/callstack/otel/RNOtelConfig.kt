@@ -23,6 +23,8 @@ class RNOtelConfig {
       private set
     internal var logs = Signal()
       private set
+    internal var metrics = Signal()
+      private set
 
     fun traces(block: Signal.() -> Unit) {
       traces = Signal().apply(block)
@@ -30,6 +32,10 @@ class RNOtelConfig {
 
     fun logs(block: Signal.() -> Unit) {
       logs = Signal().apply(block)
+    }
+
+    fun metrics(block: Signal.() -> Unit) {
+      metrics = Signal().apply(block)
     }
   }
 
@@ -68,6 +74,7 @@ class RNOtelConfig {
     resourceAttributes = Attributes.builder().apply { resourceAttributes.forEach { (k, v) -> put(k, v) } }.build(),
     traces = export.traces.toCore(export.headers),
     logs = export.logs.toCore(export.headers),
+    metrics = export.metrics.toCore(export.headers),
     backgroundInactivityTimeout = session.backgroundInactivityTimeout,
     maxLifetime = session.maxLifetime,
     sampleRatio = session.sampleRatio,
