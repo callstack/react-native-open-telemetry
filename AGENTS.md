@@ -66,12 +66,13 @@ flowchart LR
 Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun install --frozen-lockfile`.
 
 1. **After every edit:** `bun verify`.
-2. **Before saying that something works:** `bun run e2e:<target>` for every target in the table. It rebuilds the package
-   and the app, waits for other e2e runs on this machine, then tests. `bun verify --e2e` alone tests the last build, so it
-   passes on broken code. While iterating, add `--grep=<scenario>`; finish with a full run.
-3. **For every new test:** break the change, run the same command with `--grep=<scenario>` and see that test fail. Restore the
-   change and run it without `--grep`.
-4. **On the PR:** every CI job is green. CI runs all five targets, and `main` requires them.
+2. **When a piece works:** `bun run e2e:<target> --grep=<scenario>` for the scenarios it affects, on one target it changes.
+   It rebuilds the package and the app, waits for other e2e runs on this machine, then tests. `bun verify --e2e` alone tests
+   the last build, so it passes on broken code.
+3. **For every new test:** break the change, run the same command and see that test fail. Restore the change and run it again.
+4. **Once, when the code is final** (after cleanup, review and rebase): the full suite for every target in the table. If
+   shipped code changes after that, run it again.
+5. **On the PR:** every CI job is green. CI runs all five targets, and `main` requires them.
 
 | Changed | Targets |
 | --- | --- |
