@@ -30,8 +30,9 @@ class SessionManager(
   private val newId: () -> String,
 ) : SpanProcessor, SessionProvider {
   private var session: LinkedSession? = null
-  @Volatile private var foreground = true
-  val inBackground get() = !foreground
+  private var foreground = true
+  @Volatile var leftForeground = false
+    private set
   private var backgroundStartNanos = 0L
   private var expiredOnForeground = false
 
@@ -52,6 +53,7 @@ class SessionManager(
   @Synchronized fun onBackground() {
     if (foreground) backgroundStartNanos = clock.nanoTime()
     foreground = false
+    leftForeground = true
   }
 
   private fun hasTimedOut() =

@@ -51,7 +51,7 @@ class HybridOtel: HybridOtelSpec {
   }
 
   func getAppStart() throws -> SeamAppStart? {
-    guard let core = OtelCore.instance, !AppStart.startedInBackground, !core.sessions.inBackground else { return nil }
+    guard let core = OtelCore.instance, !AppStart.startedInBackground, !core.sessions.leftForeground else { return nil }
     return SeamAppStart(startTime: AppStart.startTime.timeIntervalSince1970 * 1000,
                         spanContext: core.appStart.spanContext.map {
                           SeamSpanContext(traceId: $0.traceId.hexString, spanId: $0.spanId.hexString,

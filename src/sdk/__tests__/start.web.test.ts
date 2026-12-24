@@ -4,7 +4,7 @@ import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trac
 import {MARKER} from '../../context/patch';
 import {contextManager} from '../../setup';
 import pkg from '../../../package.json';
-import {getAppStart} from '../appStart.web';
+import type {getAppStart} from '../appStart.web';
 import {webSession} from '../session';
 import {startReactNativeSdk} from '../start.web';
 
@@ -283,20 +283,31 @@ test.each([NaN, -0.1, 1.5])('invalid traceRatio %s: one error and a no-op handle
   expect(String(err.mock.calls[0])).toMatch(/invalid traceRatio/);
 });
 
-test('getAppStart is the page load, unless the page is hidden or loaded long ago', () => {
-  const page = ((globalThis as any).document = {visibilityState: 'visible'});
-  expect(getAppStart()).toEqual({startTime: performance.timeOrigin, context: ROOT_CONTEXT});
-  page.visibilityState = 'hidden';
-  expect(getAppStart()).toBeUndefined();
-  page.visibilityState = 'visible';
-  jest.spyOn(Date, 'now').mockReturnValue(performance.timeOrigin + 61_000);
-  expect(getAppStart()).toBeUndefined();
-  jest.restoreAllMocks();
-  page.visibilityState = 'hidden';
-  jest.isolateModules(() => {
-    const openedInBackground = require('../appStart.web');
-    page.visibilityState = 'visible';
-    expect(openedInBackground.getAppStart()).toBeUndefined();
+test('getAppStart is the page load, unless the page was ever hidden or loaded long ago', () => {
+  let changed = () => {};
+  const page = ((globalThis as any).document = {
+    visibilityState: 'visible',
+    addEventListener: (_: string, listener: () => void) => (changed = listener),
   });
+  const load = (): typeof getAppStart => {
+    let loaded: any;
+    jest.isolateModules(() => (loaded = require('../appStart.web')));
+    return loaded.getAppStart;
+  };
+  const show = (visibilityState: string) => {
+    page.visibilityState = visibilityState;
+    changed();
+  };
+  const opened = load();
+  expect(opened()!.startTime).toBe(performance.timeOrigin);
+  jest.spyOn(Date, 'now').mockReturnValueOnce(performance.timeOrigin + 61_000);
+  expect(opened()).toBeUndefined();
+  show('hidden');
+  show('visible');
+  expect(opened()).toBeUndefined();
+  page.visibilityState = 'hidden';
+  const openedInBackground = load();
+  show('visible');
+  expect(openedInBackground()).toBeUndefined();
   delete (globalThis as any).document;
 });

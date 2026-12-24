@@ -36,8 +36,9 @@
               "flags": 257
             },
             {
-              "traceId": "0a000000000000000000000000000002",
+              "traceId": "0a000000000000000000000000000001",
               "spanId": "0a00000000000002",
+              "parentSpanId": "0a00000000000001",
               "name": "js.bundle",
               "kind": 1,
               "startTimeUnixNano": "0",

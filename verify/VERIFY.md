@@ -242,7 +242,7 @@ keep them, unless the scenario names them in `automaticScopes`. Their IDs start 
   from the background once, so they also cover `hot` and `app.resume`, and that upstream's other activity spans are dropped.
 - `app-start-cold-js-init` (Expo) proves that a JS init has no native span, and that `getAppStart()` still has the start time.
 - Times are pinned to whether the span lasted, and iOS launch measurements to `measured`. The scenario itself fails when the process did not start
-  before its JS.
+  before its JS, or when `getAppStart()` still returns a start after the app was away.
 
 ## Sampling
 

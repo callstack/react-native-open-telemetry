@@ -595,15 +595,15 @@ needs to measure the second.
   start that ends when the app leaves the screen.
 - **`getAppStart()`** returns `{startTime, context}`: when the process started, and the native start span as a parent.
   iOS creates that span only at the first frame, which can be after React's first layout, so the lifecycle spans have their own tracer provider whose
-  first trace and span ID are known up front. It returns `undefined` when nobody waited for the start: the app is in the background, the process
+  first trace and span ID are known up front. It returns `undefined` when nobody waited for the whole start: the app has been in the background since, the process
   was started there, or the start is more than 60 s ago (upstream's own limit). Android decides by the importance of the process at init, iOS by
   upstream's own flag. Upstream's Android timer has no such check, so we give it a no-op tracer for that first start.
 - **Prewarmed launches (iOS)** start before the user opens the app. Upstream times them from the first app code, and `startTime` uses the same
   time from its `AppLaunchEnvironment` module. The simulator can't produce a prewarmed launch, so this is untested.
 - **iOS global provider.** The Swift instrumentation takes its tracer from `OpenTelemetry.instance`, so the SDK registers itself there unless the app
   already registered a provider. If the app replaces it later, `getAppStart()` gives no parent.
-- **Activity spans are dropped (Android).** Upstream also records `Created`, `Paused`, `Stopped` and more per activity. React Native apps have one
-  activity, so they repeat the lifecycle events. `setTracerCustomizer` keeps only `AppStart`.
+- **Activity spans are dropped (Android).** Upstream also records `Created`, `Paused`, `Stopped` and more per activity. Most React Native apps have one
+  activity, so they repeat the lifecycle events. Once a library opens a second one, upstream names a return `Restarted`, so it is dropped too. `setTracerCustomizer` keeps only `AppStart`.
 - **Foreground and background** are `device.app.lifecycle` log events with `android.app.state` or `ios.app.state`, as semconv defines them.
   Neither upstream SDK emits them, so the core does, with the session and global attributes. The core sends the first `foreground` too, and only changes.
   iOS flushes at `didEnterBackground` as well as `willResignActive`; before that the `background` event stayed behind in 4 of 5 launches.

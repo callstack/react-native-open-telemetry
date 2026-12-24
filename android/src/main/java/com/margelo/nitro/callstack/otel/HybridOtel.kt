@@ -79,7 +79,7 @@ class HybridOtel : HybridOtelSpec() {
 
   override fun getAppStart(): SeamAppStart? {
     val core = OtelCore.instance ?: return null
-    if (AppStart.startedInBackground || core.sessions.inBackground) return null
+    if (AppStart.startedInBackground || core.sessions.leftForeground) return null
     return SeamAppStart(
       AppStart.processStartMillis().toDouble(),
       core.appStart.spanContext?.let { SeamSpanContext(it.traceId, it.spanId, it.traceFlags.asByte().toDouble(), null) },

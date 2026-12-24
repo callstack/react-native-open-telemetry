@@ -23,6 +23,8 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
   private let manager: SessionManager
   private let lock = NSLock()
   private var backgroundedAt: Date?
+  private var wasBackgrounded = false
+  package var leftForeground: Bool { lock.withLock { wasBackgrounded } }
   private let backgroundInactivityTimeout: TimeInterval
   private let sequence = SequentialIds(prefix: "0c")
   private let sampleRatio: Double
@@ -40,10 +42,11 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
     testIds = testMode ? [:] : nil
   }
 
-  package var inBackground: Bool { lock.withLock { backgroundedAt != nil } }
-
   func onBackground() {
-    lock.withLock { backgroundedAt = Date() }
+    lock.withLock {
+      backgroundedAt = Date()
+      wasBackgrounded = true
+    }
   }
 
   func onForeground() {
