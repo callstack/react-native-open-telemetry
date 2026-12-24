@@ -15,6 +15,7 @@ import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Promise
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 
 @DoNotStrip
@@ -86,6 +87,8 @@ class HybridOtel : HybridOtelSpec() {
     )
   }
 
+  override fun claimAppReady() = appReady.compareAndSet(false, true)
+
   override fun getSession(): SeamSession {
     val sessions = checkNotNull(OtelCore.instance) { "not initialized" }.sessions
     val s = sessions.current()
@@ -93,4 +96,8 @@ class HybridOtel : HybridOtelSpec() {
   }
 
   private val io = CoroutineScope(Dispatchers.IO)
+
+  private companion object {
+    val appReady = AtomicBoolean()
+  }
 }

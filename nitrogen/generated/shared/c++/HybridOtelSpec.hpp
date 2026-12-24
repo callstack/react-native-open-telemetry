@@ -83,6 +83,7 @@ namespace margelo::nitro::callstack::otel {
       virtual std::vector<SeamAttribute> setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) = 0;
       virtual SeamSession getSession() = 0;
       virtual std::optional<SeamAppStart> getAppStart() = 0;
+      virtual bool claimAppReady() = 0;
 
     protected:
       // Hybrid Setup

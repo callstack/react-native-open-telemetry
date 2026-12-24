@@ -63,6 +63,7 @@ namespace margelo::nitro::callstack::otel {
     std::vector<SeamAttribute> setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) override;
     SeamSession getSession() override;
     std::optional<SeamAppStart> getAppStart() override;
+    bool claimAppReady() override;
 
   private:
     jni::global_ref<JHybridOtelSpec::JavaPart> _javaPart;

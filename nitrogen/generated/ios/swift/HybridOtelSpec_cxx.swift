@@ -246,4 +246,16 @@ open class HybridOtelSpec_cxx {
       return bridge.create_Result_std__optional_SeamAppStart__(__exceptionPtr)
     }
   }
+  
+  @inline(__always)
+  public final func claimAppReady() -> bridge.Result_bool_ {
+    do {
+      let __result = try self.__implementation.claimAppReady()
+      let __resultCpp = __result
+      return bridge.create_Result_bool_(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_bool_(__exceptionPtr)
+    }
+  }
 }

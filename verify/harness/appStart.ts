@@ -1,16 +1,15 @@
 import type {ScenarioCtx} from './scenario';
 
-const NATIVE_FRAME_AFTER_RETURN_MS = 1_000;
+declare const __BUNDLE_START_TIME__: number;
 
-type StartupTiming = {executeJavaScriptBundleEntryPointStart: number};
+const NATIVE_FRAME_AFTER_RETURN_MS = 1_000;
 
 export function measureStart({getAppStart, markAppReady}: ScenarioCtx): void {
   const start = getAppStart?.();
   if (!start) throw new Error('getAppStart() returned nothing');
-  const {executeJavaScriptBundleEntryPointStart} = (performance as unknown as {rnStartupTiming: StartupTiming}).rnStartupTiming;
   const sinceStart = Date.now() - start.startTime;
-  const sinceBundle = performance.now() - executeJavaScriptBundleEntryPointStart;
-  if (sinceStart <= sinceBundle) throw new Error(`the process started ${sinceStart} ms ago, but its JS ${sinceBundle} ms ago`);
+  const sinceJs = performance.now() - __BUNDLE_START_TIME__;
+  if (sinceStart <= sinceJs) throw new Error(`the process started ${sinceStart} ms ago, but its JS ${sinceJs} ms ago`);
   markAppReady?.();
   markAppReady?.();
 }

@@ -13,6 +13,7 @@ const OWN_FILE = new Set([
   'lifecycle-background-foreground',
   'app-start-cold',
   'app-start-cold-ios',
+  'app-start-cold-js-init',
   'sampling-off',
   'sampling-ratio',
   'network-propagation-target',

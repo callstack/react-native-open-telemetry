@@ -228,5 +228,10 @@ namespace margelo::nitro::callstack::otel {
     auto __result = method(_javaPart);
     return __result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt;
   }
+  bool JHybridOtelSpec::claimAppReady() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jboolean()>("claimAppReady");
+    auto __result = method(_javaPart);
+    return static_cast<bool>(__result);
+  }
 
 } // namespace margelo::nitro::callstack::otel

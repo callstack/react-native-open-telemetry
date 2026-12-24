@@ -17,4 +17,7 @@ export function getAppStart(): AppStart | undefined {
   return recentStart({startTime, context: parent ? trace.setSpanContext(ROOT_CONTEXT, parent) : ROOT_CONTEXT});
 }
 
-export const markAppReady = (): void => recordAppReady(getAppStart());
+export function markAppReady(): void {
+  const start = getAppStart();
+  if (start && native?.claimAppReady()) recordAppReady(start);
+}

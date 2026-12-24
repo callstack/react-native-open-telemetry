@@ -22,6 +22,7 @@ public protocol HybridOtelSpec_protocol: HybridObject {
   func setGlobalAttributes(set: [SeamAttribute], remove: [String]) throws -> [SeamAttribute]
   func getSession() throws -> SeamSession
   func getAppStart() throws -> SeamAppStart?
+  func claimAppReady() throws -> Bool
 }
 
 public extension HybridOtelSpec_protocol {

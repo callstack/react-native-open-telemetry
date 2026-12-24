@@ -41,6 +41,7 @@ function fakeOtel({
   const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
   const otel = {
     getAppStart: jest.fn(() => ({startTime: Date.now() - 2_000, spanContext: {traceId: '0d'.repeat(16), spanId: '0d'.repeat(8), traceFlags: 1}})),
+    claimAppReady: jest.fn(() => true),
     getSession: jest.fn(() => ({...session})),
     initialize(cfg?: SeamConfig) {
       calls.push(cfg);
@@ -550,8 +551,9 @@ test('markAppReady records the whole start once, as a child of the native start 
   startReactNativeSdk(CONFIG);
   jest.mocked(otel.getAppStart).mockReturnValueOnce(undefined);
   markAppReady();
-  expect(spans).toEqual([]);
+  expect(otel.claimAppReady).not.toHaveBeenCalled();
   markAppReady();
+  jest.mocked(otel.claimAppReady).mockReturnValue(false);
   markAppReady();
   const [{name, context: {traceId}, parentSpanId, start, end}] = spans as [SeamSpan];
   expect(spans).toHaveLength(1);
@@ -559,6 +561,22 @@ test('markAppReady records the whole start once, as a child of the native start 
   expect(end[0]! - start[0]!).toBeGreaterThanOrEqual(1);
   jest.mocked(otel.getAppStart).mockReturnValue({startTime: Date.now()});
   expect(getAppStart()!.context).toBe(ROOT_CONTEXT);
+});
+
+test('markAppReady adds js.bundle only when React Native measured it', () => {
+  const {spans} = fakeOtel();
+  startReactNativeSdk(CONFIG);
+  const measure = (timing: object) => {
+    Object.defineProperty(performance, 'rnStartupTiming', {value: timing, configurable: true});
+    markAppReady();
+    return spans.splice(0).map(s => [s.name, s.parentSpanId]);
+  };
+  expect(measure({executeJavaScriptBundleEntryPointStart: undefined, endTime: undefined})).toEqual([['app.ready', '0d'.repeat(8)]]);
+  expect(measure({executeJavaScriptBundleEntryPointStart: 5, endTime: 9})).toEqual([
+    ['js.bundle', expect.not.stringMatching('0d'.repeat(8))],
+    ['app.ready', '0d'.repeat(8)],
+  ]);
+  delete (performance as {rnStartupTiming?: object}).rnStartupTiming;
 });
 
 test('getAppStart is undefined when nobody waited for the start', () => {

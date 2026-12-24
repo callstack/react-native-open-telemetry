@@ -532,5 +532,14 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
   inline Result_std__optional_SeamAppStart__ create_Result_std__optional_SeamAppStart__(const std::exception_ptr& error) noexcept {
     return Result<std::optional<SeamAppStart>>::withError(error);
   }
+  
+  // pragma MARK: Result<bool>
+  using Result_bool_ = Result<bool>;
+  inline Result_bool_ create_Result_bool_(bool value) noexcept {
+    return Result<bool>::withValue(std::move(value));
+  }
+  inline Result_bool_ create_Result_bool_(const std::exception_ptr& error) noexcept {
+    return Result<bool>::withError(error);
+  }
 
 } // namespace margelo::nitro::callstack::otel::bridge::swift

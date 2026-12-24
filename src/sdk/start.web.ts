@@ -7,6 +7,7 @@ import {BatchLogRecordProcessor, LoggerProvider} from '@opentelemetry/sdk-logs';
 import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@opentelemetry/sdk-trace';
 import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
 import pkg from 'react-native-open-telemetry/package.json';
+import {attachAppStart} from './appStart.web';
 import {signals, type SdkConfig, type SdkHandle} from './config';
 import {reportErrors} from './errors.web';
 import {globalAttributesProcessor} from './globalAttributes';
@@ -81,6 +82,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     loggerProvider,
     meterProvider,
   );
+  attachAppStart();
   if (!loggerProvider) return handle;
   reportErrors(loggerProvider, contextManager);
   return {

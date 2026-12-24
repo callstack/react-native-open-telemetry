@@ -187,6 +187,14 @@ namespace margelo::nitro::callstack::otel {
       auto __value = std::move(__result.value());
       return __value;
     }
+    inline bool claimAppReady() override {
+      auto __result = _swiftPart.claimAppReady();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
 
   private:
     ReactNativeOpenTelemetry::HybridOtelSpec_cxx _swiftPart;

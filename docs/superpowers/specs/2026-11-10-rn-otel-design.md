@@ -580,7 +580,7 @@ needs to measure the second.
 |---|---|---|
 | native boot: process start, native startup code, native UI | `app.start` with its phases (iOS), `AppStart` (Android) | upstream, automatic |
 | React Native boot: JS engine created, bundle loaded | no span | |
-| JS bundle: imports and top-level code run once | `js.bundle` | `markAppReady()`, from `performance.rnStartupTiming` |
+| JS bundle: top-level code run once | `js.bundle` | `markAppReady()`, from `performance.rnStartupTiming`, when it has both times |
 | first render and layout of the first screen | no span | |
 | all of the above | `app.ready` | the app, by calling `markAppReady()` |
 
@@ -593,8 +593,11 @@ needs to measure the second.
   `hot`. iOS: a new process is `cold` only when its code had to be read from disk, else `warm`; a return is an `app.resume` span.
 - **Only a native init records them.** Started from JS, or late in native code, the activity has already resumed, and upstream's Android timer would report a
   start that ends when the app leaves the screen.
-- **`markAppReady()`** is a function, not a hook or component: it also works after an `await` and outside React. The first call counts.
+- **`markAppReady()`** is a function, not a hook or component: it also works after an `await` and outside React. The first call after
+  the SDK started counts. Native keeps that flag, so a JS reload doesn't record the same start again.
   Sentry's `appLoaded()` has the same shape.
+- **`js.bundle` depends on React Native.** On Android it queues its bundle times until its JNI library is loaded, and in our CLI app that is after the bundle
+  has run, so they never reach JS. With `inlineRequires` (the CLI default, off in Expo), modules load during the first render, after `js.bundle`.
 - **`getAppStart()`** is for spans of the app's own. It returns `{startTime, context}`: when the process started, and the native start span as a parent.
   iOS creates that span only at the first frame, which can be after React's first layout, so the lifecycle spans have their own tracer provider whose
   first trace and span ID are known up front. It returns `undefined` when nobody waited for the whole start: the app has been in the background since, the process

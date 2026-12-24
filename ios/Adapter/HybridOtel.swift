@@ -59,6 +59,13 @@ class HybridOtel: HybridOtelSpec {
                         })
   }
 
+  private static var appReady = false
+
+  func claimAppReady() throws -> Bool {
+    defer { Self.appReady = true }
+    return !Self.appReady
+  }
+
   func getSession() throws -> SeamSession {
     guard let sessions = OtelCore.instance?.sessions else { throw RuntimeError.error(withMessage: "not initialized") }
     let s = sessions.current()

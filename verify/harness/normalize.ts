@@ -67,7 +67,7 @@ const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS, START_SPANS];
 const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {
   'react-native-open-telemetry/navigation': 1n,
   'react-native-open-telemetry/user-action': 500_000_000n,
-  [APP_START]: 1n,
+  [APP_START]: 100_000n,
   [START_SPANS]: 1n,
 };
 

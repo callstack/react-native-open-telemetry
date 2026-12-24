@@ -236,13 +236,13 @@ SplashScreen.hide();
 markAppReady(); // everything the app waited for is done
 ```
 
-Only the first call counts, so several screens can call it when any of them can open first.
+Only the first call after the SDK has started counts, also when the JS reloads (after an over-the-air update, for example). So several screens can call it when any of them can open first.
 
 | Span | Starts when | Ends when | You write |
 | --- | --- | --- | --- |
 | `app.start` (iOS) | the process starts | the first native frame is drawn | nothing |
 | `AppStart` (Android) | the SDK starts | the activity has resumed | nothing |
-| `js.bundle` (Android and iOS) | React Native starts running your JS bundle | all imports and top-level code have run once, **before** React renders anything | `markAppReady()` |
+| `js.bundle` (Android and iOS, when React Native reports it) | React Native starts running your JS bundle | its top-level code has run once, **before** React renders anything | `markAppReady()` |
 | `app.ready`, the total | the process starts | you call `markAppReady()` | `markAppReady()` |
 
 ```
@@ -259,6 +259,7 @@ For the native spans, [start the SDK in native code](#1-start-the-native-sdk-rec
 
 * **Chart the total.** It means the same on Android and iOS. The native spans don't, because they end at different points.
 * **Use the other spans to see where the time went.** A gap in the trace is time too: before `js.bundle` React Native is starting its JS engine, after it React is rendering your screen.
+* **`js.bundle` can be short or missing.** React Native CLI apps load most modules during the first render (`inlineRequires`), so that time comes after `js.bundle`; Expo apps load them inside it. On Android, React Native may not report it in CLI apps.
 * **Don't add them up.** They overlap.
 
 `app.start` and `AppStart` are OpenTelemetry's names. It has none for `js.bundle` and `app.ready`, so those are ours.
