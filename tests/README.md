@@ -4,12 +4,12 @@ A unit test sits next to the file it tests (`<file>.test.ts`). Tests of the whol
 does), `expected/` (what it exports), `scenarios.test.ts` (runs them in Jest), `e2e/` (runs them on devices and web),
 `harness/` (fake collector and comparison) and `package.test.ts` (what npm publishes).
 
-`bun verify` runs the static checks and the Jest tests. The device tests (`e2e`) run release builds
+`bun run check` runs typecheck, lint, the codegen check and the Jest tests. The device tests (`e2e`) run release builds
 of the example apps in test mode, so build and test together:
 
 ```sh
 bun run e2e:android-bare   # or e2e:web, e2e:android-expo, e2e:ios-bare, e2e:ios-expo
-bun run e2e:local          # web, android-bare and ios-bare side by side
+bun run e2e                # web, android-bare and ios-bare side by side
 ```
 
 It rebuilds `lib/` and the app (`build:e2e:*` in the app's `package.json`, which CI runs too), then runs
@@ -462,4 +462,4 @@ e2e targets are android, ios and web unless the Runners column names them.
    explicit parent contexts. `opts.taps` are test IDs to tap once the scenario runs. `opts.runners` defaults to `['jest', 'e2e']`, `opts.targets` to
    `['android', 'ios', 'web']` (platforms or target names like `android-bare`; the e2e harness skips other targets); `pending: true` until it passes. A scenario with its own e2e test sets `ownTest: true`.
 2. Un-pend, draft `<guarantee-id>.otlp.json` with
-   `VERIFY_UPDATE=1 bun verify`, have the author review it, then `bun verify` must be green.
+   `VERIFY_UPDATE=1 bun run test`, have the author review it, then `bun run check` must be green.

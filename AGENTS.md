@@ -65,7 +65,7 @@ flowchart LR
 
 Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun install --frozen-lockfile`.
 
-1. **After every edit:** `bun verify`.
+1. **After every edit:** `bun run check`.
 2. **When a piece works:** `bun run e2e:<target> --grep=<scenario>` for the scenarios it affects, on one target it changes.
    It rebuilds the package and the app, waits for other e2e runs on this machine, then tests. `bunx e2e run` alone tests
    the last build, so it passes on broken code.
@@ -79,7 +79,7 @@ Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun inst
 | `*.web.ts` only | `web` |
 | `android/` only | `android-bare` |
 | `ios/` only | `ios-bare` |
-| anything else that ships or that the example apps use | `web`, `android-bare`, `ios-bare` (`bun run e2e:local` runs them side by side) |
+| anything else that ships or that the example apps use | `web`, `android-bare`, `ios-bare` (`bun run e2e` runs them side by side) |
 | `example-expo/`, `app.plugin.js`, `metro/`, or a scenario that only Expo runs | also `android-expo`, `ios-expo` |
 | `android/consumer-rules.pro` | also `android-expo` |
 | docs only | none |
@@ -92,7 +92,7 @@ sessions own the ones already booted.
 | exit 0 and the scenario is listed as passed | valid for that target only; a skipped scenario proves nothing |
 | `strictly deep-equal`, then `+ actual - expected` | the SDK is wrong: fix the code. The expected file changes only when the intended output changed, and the author reviews it |
 | exit 3, or only `xcrun` and action timeouts | the device or the port: read the first error, fix it, run again. It says nothing about the code |
-| `git diff --exit-code nitrogen/` | generated code changed: commit `nitrogen/` |
+| `codegen:check` fails | generated code changed: commit `nitrogen/` |
 | `the npm package has everything an app needs` fails | `lib/` is stale: `bun run prepare` |
 | a red CI job | check the base branch. If it is red too, find its first red commit and fix that first |
 
