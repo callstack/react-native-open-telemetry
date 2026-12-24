@@ -36,7 +36,7 @@ func seamValue(_ v: AttributeValue) -> AttrValue? {
   }
 }
 
-private func date(_ t: [Double]) -> Date {
+func date(_ t: [Double]) -> Date {
   Date(timeIntervalSince1970: (t.count > 0 ? t[0] : 0) + (t.count > 1 ? t[1] : 0) / 1e9)
 }
 
@@ -72,7 +72,7 @@ private func spanContext(_ c: SeamSpanContext) -> SpanContext {
                      traceFlags: TraceFlags(fromByte: UInt8(truncatingIfNeeded: int(c.traceFlags))), traceState: traceState(c.traceState))
 }
 
-private func scopeInfo(_ scope: SeamScope) -> InstrumentationScopeInfo {
+func scopeInfo(_ scope: SeamScope) -> InstrumentationScopeInfo {
   InstrumentationScopeInfo(name: scope.name, version: scope.version, schemaUrl: scope.schemaUrl,
                            attributes: attributes(of: scope.attributes))
 }

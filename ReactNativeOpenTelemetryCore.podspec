@@ -38,6 +38,6 @@ Pod::Spec.new do |s|
 
   spm_dependency(s,
     url: opentelemetry_swift,
-    requirement: { kind: 'exactVersion', version: '3.0.0' },
+    requirement: { kind: 'revision', revision: 'e9d1d6a906482788fd88bc7c8ea744b9f6c69812' },
     products: ['Crash', 'OpenTelemetryProtocolExporterHTTP', 'OpenTelemetrySdk', 'PersistenceExporter', 'Sessions', 'URLSessionInstrumentation'])
 end

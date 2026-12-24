@@ -13,6 +13,7 @@ class HybridOtel: HybridOtelSpec {
     let r = RNOtel.initialize(config.map {
       CoreConfig(serviceName: $0.serviceName, serviceVersion: $0.serviceVersion,
                  resourceAttributes: attributes(of: $0.resourceAttributes), traces: $0.traces.map(signalExport), logs: $0.logs.map(signalExport),
+                 metrics: $0.metrics.map(signalExport),
                  backgroundInactivityTimeout: $0.backgroundInactivityTimeout.map { $0 / 1000 },
                  maxLifetime: $0.maxLifetime.map { $0 / 1000 },
                  sampleRatio: $0.sampleRatio ?? 1, traceRatio: $0.traceRatio ?? 1,
@@ -21,7 +22,7 @@ class HybridOtel: HybridOtelSpec {
     })
     return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: r.traceRatio,
                           ignoreUrls: r.ignoreUrls, propagateTraceHeaderCorsUrls: r.propagateTraceHeaderCorsUrls,
-                          logs: r.logs, error: r.error)
+                          logs: r.logs, metrics: r.metrics, error: r.error)
   }
 
   func handOff(spans: [SeamSpan]) throws {
@@ -32,6 +33,11 @@ class HybridOtel: HybridOtelSpec {
   func handOffLogs(logs: [SeamLog]) throws {
     guard let core = OtelCore.instance else { return }
     core.handOffLogs(logs.map { readableLogRecord($0, resource: core.resource) })
+  }
+
+  func handOffMetrics(metrics: [SeamScopeMetrics]) throws {
+    guard let core = OtelCore.instance else { return }
+    core.handOffMetrics(metricData(of: metrics, resource: core.resource))
   }
 
   func flushSync(timeoutMs: Double) throws {

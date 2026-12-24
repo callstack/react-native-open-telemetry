@@ -15,8 +15,9 @@ public final class RNOtelConfig {
     public var headers: [String: String]
     public var traces: Signal?
     public var logs: Signal?
-    public init(headers: [String: String] = [:], traces: Signal? = nil, logs: Signal? = nil) {
-      self.headers = headers; self.traces = traces; self.logs = logs
+    public var metrics: Signal?
+    public init(headers: [String: String] = [:], traces: Signal? = nil, logs: Signal? = nil, metrics: Signal? = nil) {
+      self.headers = headers; self.traces = traces; self.logs = logs; self.metrics = metrics
     }
   }
 
@@ -51,6 +52,7 @@ public final class RNOtelConfig {
     CoreConfig(serviceName: serviceName, serviceVersion: serviceVersion,
                resourceAttributes: resourceAttributes.mapValues { .string($0) },
                traces: export.traces?.toCore(shared: export.headers), logs: export.logs?.toCore(shared: export.headers),
+               metrics: export.metrics?.toCore(shared: export.headers),
                backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime,
                sampleRatio: session.sampleRatio, traceRatio: traceRatio,
                ignoreUrls: ignoreUrls, propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls,
