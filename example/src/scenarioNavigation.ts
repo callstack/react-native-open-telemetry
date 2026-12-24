@@ -1,5 +1,5 @@
 import type {NavigationRef} from 'react-native-open-telemetry/navigation';
-import type {ScenarioNavigation} from '../../verify/harness/scenario';
+import type {ScenarioNavigation} from '../../tests/harness/scenario';
 import {navigationInstrumentation} from './instrumentations';
 
 const SETTLE_MS = 500;

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig",
   "include": ["src"],
-  "exclude": ["lib"]
+  "exclude": ["lib", "**/*.test.ts"]
 }

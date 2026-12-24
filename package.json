@@ -68,17 +68,15 @@
     "!android/gradlew",
     "!android/gradlew.bat",
     "!android/local.properties",
-    "!**/__tests__",
-    "!**/__fixtures__",
-    "!**/__mocks__",
-    "!**/.*"
+    "!**/.*",
+    "!**/*.test.*"
   ],
   "scripts": {
     "codegen": "nitrogen",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
-    "static": "bun verify/scenarioIndex.ts && tsc --noEmit && bun run codegen && bun run --cwd example/modules/test-native codegen && git diff --exit-code nitrogen example/modules/test-native/nitrogen && ! git ls-files -o --exclude-standard nitrogen example/modules/test-native/nitrogen | grep . && oxlint && jest --selectProjects harness",
-    "verify": "bun run static && bun run test --selectProjects unit scenarios",
+    "static": "bun tests/scenarioIndex.ts && tsc --noEmit && bun run codegen && bun run --cwd example/modules/test-native codegen && git diff --exit-code nitrogen example/modules/test-native/nitrogen && ! git ls-files -o --exclude-standard nitrogen example/modules/test-native/nitrogen | grep . && oxlint",
+    "verify": "bun run static && bun run test",
     "e2e:local": "bun install --frozen-lockfile && bun install --cwd example --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example build:e2e:android && bun run --cwd example build:e2e:ios && lockf -k /tmp/rn-otel-e2e.lock bunx e2e run --target web,android-bare,ios-bare --workers 3",
     "e2e:web": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && lockf -k /tmp/rn-otel-e2e.lock bunx e2e run --target web",
     "e2e:android-bare": "bun install --frozen-lockfile && bun install --cwd example --frozen-lockfile && bun run --cwd example build:e2e:android && lockf -k /tmp/rn-otel-e2e.lock bunx e2e run --target android-bare",
@@ -87,7 +85,7 @@
     "e2e:ios-expo": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example-expo prebuild --platform ios && bun run --cwd example-expo build:e2e:ios && lockf -k /tmp/rn-otel-e2e.lock bunx e2e run --target ios-expo",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "bundle:browser-instrumentation": "bun build lib/module/sdk/network.js lib/module/sdk/errors.web.js --outdir lib/module/sdk --external @opentelemetry/api --external @opentelemetry/browser-api --external @opentelemetry/core --external @opentelemetry/semantic-conventions && cp node_modules/@opentelemetry/browser-instrumentation/LICENSE lib/module/sdk/browser-instrumentation.LICENSE",
-    "prepare": "bun verify/scenarioIndex.ts && bunx bob build && bun run bundle:browser-instrumentation && (git config core.hooksPath .githooks || true)",
+    "prepare": "bun tests/scenarioIndex.ts && bunx bob build && bun run bundle:browser-instrumentation && (git config core.hooksPath .githooks || true)",
     "version": "bunx changeset version",
     "publish": "bunx changeset publish"
   },
@@ -137,14 +135,20 @@
     "source": "src",
     "output": "lib",
     "targets": [
-      "typescript",
+      [
+        "typescript",
+        {
+          "project": "tsconfig.build.json"
+        }
+      ],
       [
         "module",
         {
           "esm": true
         }
       ]
-    ]
+    ],
+    "exclude": "**/*.test.*"
   },
   "patchedDependencies": {
     "nitrogen@0.37.2": "patches/nitrogen@0.37.2.patch",

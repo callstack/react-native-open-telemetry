@@ -4,8 +4,8 @@ import {NitroModules} from 'react-native-nitro-modules';
 import {getAppStart, markAppReady, setGlobalAttributes} from 'react-native-open-telemetry';
 import {UserActionInstrumentation, type UserActionInstrumentationConfig} from 'react-native-open-telemetry/user-action';
 import {getOtel} from '../../src/native/otel';
-import {at, type PressTargets, type ScenarioNavigation} from '../../verify/harness/scenario';
-import {allScenarios} from '../../verify/scenarios';
+import {at, type PressTargets, type ScenarioNavigation} from '../../tests/harness/scenario';
+import {allScenarios} from '../../tests/scenarios';
 import {startSdk} from './instrumentations';
 import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
 

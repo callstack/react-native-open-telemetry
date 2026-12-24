@@ -10,7 +10,7 @@ const escape = s => s.replace(/[/\-\\^$*+?.()|[\]{}]/g, '\\$&');
 /** @type {import('@react-native/metro-config').MetroConfig} */
 const config = {
   cacheVersion: `otel-test-mode=${process.env.OTEL_TEST_MODE ?? ''}`,
-  watchFolders: [root, path.join(root, 'verify')],
+  watchFolders: [root, path.join(root, 'tests')],
   resolver: {
     nodeModulesPaths: [path.join(__dirname, 'node_modules'), path.join(root, 'node_modules')],
     blockList: single.map(m => new RegExp(`^${escape(path.join(root, 'node_modules', m))}[/\\\\].*`)),

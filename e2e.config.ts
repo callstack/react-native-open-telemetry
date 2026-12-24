@@ -2,7 +2,7 @@ import {defineConfig, defineService} from 'e2e';
 import type {EngineHandle} from 'e2e/engine';
 import {mobile} from '@e2e-dev/mobile';
 import {web} from '@e2e-dev/web';
-import {startCollector} from './verify/harness/collector';
+import {startCollector} from './tests/harness/collector';
 
 const bundleId = 'opentelemetry.example';
 const example = 'example';
@@ -21,7 +21,7 @@ const oneWorker = <E extends EngineHandle>(engine: E): E => ({...engine, workers
 export default defineConfig({
   services: {collector},
   projectId: 'react-native-open-telemetry',
-  tests: 'verify/e2e/*.e2e.ts',
+  tests: 'tests/e2e/*.e2e.ts',
   workers: 1,
   retries: process.env.VERIFY_E2E_DRAFT === '1' ? 0 : 1,
   timeout: 180_000,

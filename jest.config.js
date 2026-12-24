@@ -1,27 +1,25 @@
-const transform = {
-  '\\.[jt]sx?$': ['babel-jest', {presets: ['@react-native/babel-preset']}],
+const project = {
+  testEnvironment: 'node',
+  transform: {'\\.[jt]sx?$': ['babel-jest', {presets: ['@react-native/babel-preset']}]},
 };
 
 module.exports = {
   projects: [
     {
-      displayName: 'harness',
-      testEnvironment: 'node',
-      transform,
+      ...project,
+      displayName: 'unit',
       testMatch: [
-        '<rootDir>/verify/static/**/*.test.ts',
-        '<rootDir>/verify/harness/**/*.test.ts',
+        '<rootDir>/{src,metro}/**/*.test.[jt]s',
+        '<rootDir>/app.plugin.test.ts',
+        '<rootDir>/tests/harness/**/*.test.ts',
+        '<rootDir>/tests/package.test.ts',
       ],
     },
     {
-      displayName: 'unit',
-      testEnvironment: 'node',
-      transform,
-      testMatch: [
-        '<rootDir>/src/**/__tests__/**/*.test.[jt]s',
-        '<rootDir>/metro/__tests__/**/*.test.[jt]s',
-      ],
+      ...project,
+      displayName: 'scenarios',
+      setupFiles: ['<rootDir>/src/setup.ts'],
+      testMatch: ['<rootDir>/tests/scenarios.test.ts'],
     },
-    '<rootDir>/verify/jest/jest.scenarios.config.js',
   ],
 };

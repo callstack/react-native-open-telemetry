@@ -4,8 +4,8 @@ OpenTelemetry SDK for React Native: one JS API, with a Kotlin and a Swift core b
 
 - Design: [the spec](docs/superpowers/specs/2026-11-10-rn-otel-design.md). Its decisions are settled. Read §4 before touching
   the seam or the config.
-- Scenarios, expected files, CI: [verify/VERIFY.md](verify/VERIFY.md).
-- No code comments. The reason goes in the spec, VERIFY.md or the PR.
+- Scenarios, expected files, CI: [tests/README.md](tests/README.md).
+- No code comments. The reason goes in the spec, tests/README.md or the PR.
 
 ## Upstream first
 
@@ -46,7 +46,7 @@ The author reads these. A PR and a hand-back name the changed ones first, with w
   the `RNOtel` and `RNOtelConfig` files (Kotlin and Swift), `metro/index.js`, `app.plugin.js`.
 - **`README.md`.**
 - **Where we depend on others:** new dependencies, `patches/`, `src/context/patch.ts`, and code that wraps React Native's internals.
-- **Expected files** (`verify/expected/`), new or changed.
+- **Expected files** (`tests/expected/`), new or changed.
 
 A fresh agent reviews the rest before the author sees it. Nobody reads `nitrogen/` and lockfiles.
 

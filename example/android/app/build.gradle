@@ -46,7 +46,7 @@ android {
 
 tasks.matching { it.name.startsWith("createBundle") }.configureEach {
     inputs.property("otelTestMode", System.getenv("OTEL_TEST_MODE") ?: "")
-    inputs.files(fileTree("../../..") { include "lib/**", "src/**", "verify/scenarios/**", "verify/harness/*.ts" })
+    inputs.files(fileTree("../../..") { include "lib/**", "src/**", "tests/scenarios/**", "tests/harness/*.ts" })
 }
 
 dependencies {
