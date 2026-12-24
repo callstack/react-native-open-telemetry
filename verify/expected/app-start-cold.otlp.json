@@ -140,6 +140,25 @@
               ],
               "status": {},
               "flags": 257
+            },
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0a00000000000002",
+              "parentSpanId": "0a00000000000001",
+              "name": "js.bundle",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
             }
           ]
         }

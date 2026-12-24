@@ -64,17 +64,19 @@ export const START_SPANS = 'io.opentelemetry.lifecycle';
 export const APP_START = 'react-native-open-telemetry/app-start';
 const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS, START_SPANS];
 
+const MS_PRECISION_SPAN = 'js.bundle';
+
 const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {
   'react-native-open-telemetry/navigation': 1n,
   'react-native-open-telemetry/user-action': 500_000_000n,
-  [APP_START]: 100_000n,
+  [APP_START]: 1n,
   [START_SPANS]: 1n,
 };
 
 const pinLiveClock = (scope = '') => (s: any) => {
   const minNanos = LIVE_CLOCK_MIN_NANOS[scope];
   if (!minNanos) return s;
-  const lasted = BigInt(s.endTimeUnixNano) - BigInt(s.startTimeUnixNano) >= minNanos;
+  const lasted = s.name === MS_PRECISION_SPAN || BigInt(s.endTimeUnixNano) - BigInt(s.startTimeUnixNano) >= minNanos;
   return {...s, startTimeUnixNano: '0', endTimeUnixNano: lasted ? '1000' : '0'};
 };
 

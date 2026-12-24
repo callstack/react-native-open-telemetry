@@ -242,8 +242,8 @@ keep them, unless the scenario names them in `automaticScopes`. Their IDs start 
   from the background once, so they also cover `hot` and `app.resume`, and that upstream's other activity spans are dropped.
 - `app-start-cold-js-init` (Expo) proves that a JS init has no native span, and that `markAppReady()` still has the start time.
   It then reloads the JS and calls it again: there is still one `app.ready`.
-- `app-start-cold` has no `js.bundle`: React Native doesn't report its bundle times in the bare Android app.
-- Times are pinned to whether the span lasted, and iOS launch measurements to `measured`. The scenario itself fails when the process did not start
+- `app-start-cold` always has a `js.bundle`: without `loadReactMarkerLibraryBeforeBundle()`, React Native loses its bundle times in the bare Android app.
+- Times are pinned to whether the span lasted (not `js.bundle`: Android measures it in whole milliseconds, and it can take less than one), and iOS launch measurements to `measured`. The scenario itself fails when the process did not start
   before its JS, or when `getAppStart()` still returns a start after the app was away.
 
 ## Sampling

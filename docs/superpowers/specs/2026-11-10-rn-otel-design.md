@@ -580,7 +580,7 @@ needs to measure the second.
 |---|---|---|
 | native boot: process start, native startup code, native UI | `app.start` with its phases (iOS), `AppStart` (Android) | upstream, automatic |
 | React Native boot: JS engine created, bundle loaded | no span | |
-| JS bundle: top-level code run once | `js.bundle` | `markAppReady()`, from `performance.rnStartupTiming`, when it has both times |
+| JS bundle: top-level code run once | `js.bundle` | `markAppReady()`, from `performance.rnStartupTiming` |
 | first render and layout of the first screen | no span | |
 | all of the above | `app.ready` | the app, by calling `markAppReady()` |
 
@@ -596,8 +596,10 @@ needs to measure the second.
 - **`markAppReady()`** is a function, not a hook or component: it also works after an `await` and outside React. The first call after
   the SDK started counts. Native keeps that flag, so a JS reload doesn't record the same start again.
   Sentry's `appLoaded()` has the same shape.
-- **`js.bundle` depends on React Native.** On Android it queues its bundle times until its JNI library is loaded, and in our CLI app that is after the bundle
-  has run, so they never reach JS. With `inlineRequires` (the CLI default, off in Expo), modules load during the first render, after `js.bundle`.
+- **`js.bundle` needs a workaround on Android.** React Native 0.88 queues its bundle times until `reactnativejni_common` is marked as loaded, which happens
+  when the first native map or array is created, and sends the queue only with the next marker. In a CLI app that can be after the bundle has run, so the
+  times are lost. Our `ReactPackage` creates a map when React Native reads its packages, always before the bundle. The upstream fix is to send the queue in
+  `ReactNativeJniCommonSoLoader.staticInit()`. With `inlineRequires` (the CLI default, off in Expo), modules load during the first render, after `js.bundle`.
 - **`getAppStart()`** is for spans of the app's own. It returns `{startTime, context}`: when the process started, and the native start span as a parent.
   iOS creates that span only at the first frame, which can be after React's first layout, so the lifecycle spans have their own tracer provider whose
   first trace and span ID are known up front. It returns `undefined` when nobody waited for the whole start: the app has been in the background since, the process
