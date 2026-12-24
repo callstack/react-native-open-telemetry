@@ -27,5 +27,16 @@ class HybridTestNative: HybridTestNativeSpec {
     DispatchQueue.main.async { RCTTriggerReloadCommandListeners("verify") }
   }
 
+  func crash(kind: String) throws {
+    DispatchQueue.main.async {
+      switch kind {
+      case "exception":
+        NSException(name: .rangeException, reason: "crash").perform(#selector(NSException.raise as (NSException) -> () -> Void), with: nil, afterDelay: 0)
+      case "signal": abort()
+      default: fatalError(kind, file: "TestNative", line: 1)
+      }
+    }
+  }
+
   private func date(_ t: [Double]) -> Date { Date(timeIntervalSince1970: t[0] + t[1] / 1e9) }
 }

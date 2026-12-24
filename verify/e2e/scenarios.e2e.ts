@@ -20,6 +20,10 @@ const OWN_FILE = new Set([
   'disk-rejected-batch',
   'disk-buffering-off',
   'disk-size-limit',
+  'crash-ios-next-launch',
+  'crash-ios-mach',
+  'crash-ios-signal',
+  'crash-ios-at-launch',
 ]);
 
 for (const s of allScenarios().filter(s => s.runners.includes('e2e') && !s.pending && !OWN_FILE.has(s.name))) {

@@ -1,21 +1,16 @@
 import {execFileSync} from 'node:child_process';
 import {chmodSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
-import {bundleIdOf, expectScenario, goAwayAndBack, MOBILE, test, until, wait, withLaunchOptions} from './harness';
+import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, until, wait, withLaunchOptions} from './harness';
 
 const FATAL_CRASH_MS = 4_000;
-const DUPLICATE_OR_LEFTOVER_MS = 5_000;
 
 test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
-  const relaunchAsNewVersion = () =>
-    target.endsWith('-expo')
-      ? app.restart()
-      : withLaunchOptions(device, target, {'service-version': '2'}, launch => launch());
   await expectScenario('disk-offline-relaunch', target, {app, screen, collector}, {
     afterBegin: () => collector.refuse(503, Infinity),
     afterTap: () => goAwayAndBack(device, screen, target),
     afterDone: async () => {
-      await relaunchAsNewVersion();
+      await relaunchAsNewVersion(app, device, target);
       collector.refuse(503, 0);
       await until(() => collector.received() >= 2, 30_000);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
@@ -59,6 +54,10 @@ for (const [title, exportUrl] of [['disk-buffering-turned-off', {}], ['disk-buff
     await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
       afterBegin: () => collector.refuse(503, Infinity),
       afterDone: async () => {
+        if (platformOf(target) === 'ios') {
+          await screen.getByTestId('scenario-crash-ios-signal').tap();
+          await appExit(device, target);
+        }
         await withLaunchOptions(device, target, {'disk-buffering': 'off', ...exportUrl}, launch => launch());
         collector.refuse(503, 0);
         await wait(DUPLICATE_OR_LEFTOVER_MS);

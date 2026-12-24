@@ -5,6 +5,19 @@ package = JSON.parse(File.read(File.join(__dir__, "package.json")))
 File.write(File.join(__dir__, "ios/RNOtel/PackageVersion.swift"),
            "let packageVersion = \"#{package["version"]}\"\n")
 
+opentelemetry_swift = 'https://github.com/open-telemetry/opentelemetry-swift'
+
+package_reference = Xcodeproj::Project::Object::XCRemoteSwiftPackageReference
+package_reference.class_eval { attribute :traits, Array } unless package_reference.method_defined?(:traits)
+SPM.singleton_class.prepend(Module.new do
+  define_method(:apply_on_post_install) do |installer|
+    super(installer)
+    installer.pods_project.root_object.package_references
+             .select { |package| package.is_a?(package_reference) && package.repositoryURL == opentelemetry_swift }
+             .each { |package| package.traits = ['CrashReporting'] }
+  end
+end)
+
 Pod::Spec.new do |s|
   s.name         = "ReactNativeOpenTelemetryCore"
   s.version      = package["version"]
@@ -24,7 +37,7 @@ Pod::Spec.new do |s|
   }.merge(ENV['OTEL_TEST_MODE'] == '1' ? { 'SWIFT_ACTIVE_COMPILATION_CONDITIONS' => '$(inherited) OTEL_TEST_MODE' } : {})
 
   spm_dependency(s,
-    url: 'https://github.com/open-telemetry/opentelemetry-swift',
+    url: opentelemetry_swift,
     requirement: { kind: 'exactVersion', version: '3.0.0' },
-    products: ['OpenTelemetryProtocolExporterHTTP', 'OpenTelemetrySdk', 'PersistenceExporter', 'Sessions', 'URLSessionInstrumentation'])
+    products: ['Crash', 'OpenTelemetryProtocolExporterHTTP', 'OpenTelemetrySdk', 'PersistenceExporter', 'Sessions', 'URLSessionInstrumentation'])
 end

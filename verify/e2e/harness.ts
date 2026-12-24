@@ -180,6 +180,11 @@ export async function until(ok: () => boolean, timeoutMs: number): Promise<boole
   return ok();
 }
 
+export const DUPLICATE_OR_LEFTOVER_MS = 5_000;
+
+export const relaunchAsNewVersion = (app: App, device: Device, target: string) =>
+  target.endsWith('-expo') ? app.restart() : withLaunchOptions(device, target, {'service-version': '2'}, launch => launch());
+
 export async function appExit(device: Device, target: string) {
   const {deviceId} = device.unstable_raw;
   const processes = () =>

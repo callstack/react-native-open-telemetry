@@ -9,6 +9,7 @@ private func signalExport(_ s: SeamSignal) -> SignalExport {
 
 class HybridOtel: HybridOtelSpec {
   func initialize(config: SeamConfig?) throws -> SeamInitResult {
+    CrashReporting.jsReportedFatalError = false
     let r = RNOtel.initialize(config.map {
       CoreConfig(serviceName: $0.serviceName, serviceVersion: $0.serviceVersion,
                  resourceAttributes: attributes(of: $0.resourceAttributes), traces: $0.traces.map(signalExport), logs: $0.logs.map(signalExport),
@@ -34,6 +35,7 @@ class HybridOtel: HybridOtelSpec {
   }
 
   func flushSync(timeoutMs: Double) throws {
+    CrashReporting.jsReportedFatalError = true
     OtelCore.instance?.flush(timeoutMs: timeoutMs)
   }
 

@@ -1,5 +1,7 @@
 package com.margelo.nitro.callstack.testnative
 
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.Keep
 import com.callstack.otel.RNOtel
 import com.facebook.proguard.annotations.DoNotStrip
@@ -44,6 +46,10 @@ class HybridTestNative : HybridTestNativeSpec() {
 
   override fun reload() {
     (NitroModules.applicationContext?.applicationContext as? ReactApplication)?.reactHost?.reload("verify")
+  }
+
+  override fun crash(kind: String) {
+    Handler(Looper.getMainLooper()).post { throw IllegalStateException(kind) }
   }
 
   private fun nanos(t: DoubleArray) = t[0].toLong() * 1_000_000_000L + t[1].toLong()

@@ -70,6 +70,8 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
     return sampled
   }
 
+  func reportedId(_ id: String) -> String { lock.withLock { reported(id) } }
+
   private func reported(_ id: String) -> String {
     guard let known = testIds else { return id }
     let testId = known[id] ?? sequence.generateTraceId().hexString
