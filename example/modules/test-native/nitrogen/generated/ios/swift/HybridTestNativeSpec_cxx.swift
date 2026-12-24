@@ -156,6 +156,25 @@ open class HybridTestNativeSpec_cxx {
   }
   
   @inline(__always)
+  public final func count(meter: std.string, name: std.string, value: Double, attributes: bridge.std__unordered_map_std__string__std__string_) -> bridge.Result_void_ {
+    do {
+      try self.__implementation.count(meter: String(meter), name: String(name), value: value, attributes: { () -> Dictionary<String, String> in
+        var __dictionary = Dictionary<String, String>(minimumCapacity: attributes.size())
+        let __keys = bridge.get_std__unordered_map_std__string__std__string__keys(attributes)
+        for __key in __keys {
+          let __value = bridge.get_std__unordered_map_std__string__std__string__value(attributes, __key)
+          __dictionary[String(__key)] = String(__value)
+        }
+        return __dictionary
+      }())
+      return bridge.create_Result_void_()
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_void_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
   public final func reload() -> bridge.Result_void_ {
     do {
       try self.__implementation.reload()

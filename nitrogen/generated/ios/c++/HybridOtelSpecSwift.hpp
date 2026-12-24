@@ -34,6 +34,16 @@ namespace margelo::nitro::callstack::otel { struct SeamStatus; }
 namespace margelo::nitro::callstack::otel { struct SeamScope; }
 // Forward declaration of `SeamLog` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamLog; }
+// Forward declaration of `SeamScopeMetrics` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamScopeMetrics; }
+// Forward declaration of `SeamMetric` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamMetric; }
+// Forward declaration of `SeamMetricKind` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { enum class SeamMetricKind; }
+// Forward declaration of `SeamPoint` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamPoint; }
+// Forward declaration of `SeamHistogram` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamHistogram; }
 // Forward declaration of `SeamSession` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSession; }
 
@@ -52,6 +62,11 @@ namespace margelo::nitro::callstack::otel { struct SeamSession; }
 #include "SeamStatus.hpp"
 #include "SeamScope.hpp"
 #include "SeamLog.hpp"
+#include "SeamScopeMetrics.hpp"
+#include "SeamMetric.hpp"
+#include "SeamMetricKind.hpp"
+#include "SeamPoint.hpp"
+#include "SeamHistogram.hpp"
 #include <NitroModules/Promise.hpp>
 #include "SeamSession.hpp"
 
@@ -121,6 +136,12 @@ namespace margelo::nitro::callstack::otel {
     }
     inline void handOffLogs(const std::vector<SeamLog>& logs) override {
       auto __result = _swiftPart.handOffLogs(logs);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
+    inline void handOffMetrics(const std::vector<SeamScopeMetrics>& metrics) override {
+      auto __result = _swiftPart.handOffMetrics(metrics);
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

@@ -56,6 +56,7 @@ namespace margelo::nitro::callstack::testnative {
     // Methods
     std::string doWork(const std::string& traceparent, const std::vector<double>& start, const std::vector<double>& end) override;
     std::shared_ptr<Promise<std::string>> request(const std::string& url, const std::string& traceparent) override;
+    void count(const std::string& meter, const std::string& name, double value, const std::unordered_map<std::string, std::string>& attributes) override;
     void reload() override;
     void crash(const std::string& kind) override;
 

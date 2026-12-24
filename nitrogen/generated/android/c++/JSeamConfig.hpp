@@ -49,6 +49,8 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<JSeamSignal> traces = this->getFieldValue(fieldTraces);
       static const auto fieldLogs = clazz->getField<JSeamSignal>("logs");
       jni::local_ref<JSeamSignal> logs = this->getFieldValue(fieldLogs);
+      static const auto fieldMetrics = clazz->getField<JSeamSignal>("metrics");
+      jni::local_ref<JSeamSignal> metrics = this->getFieldValue(fieldMetrics);
       static const auto fieldBackgroundInactivityTimeout = clazz->getField<jni::JDouble>("backgroundInactivityTimeout");
       jni::local_ref<jni::JDouble> backgroundInactivityTimeout = this->getFieldValue(fieldBackgroundInactivityTimeout);
       static const auto fieldMaxLifetime = clazz->getField<jni::JDouble>("maxLifetime");
@@ -78,6 +80,7 @@ namespace margelo::nitro::callstack::otel {
         }(resourceAttributes),
         traces != nullptr ? std::make_optional(traces->toCpp()) : std::nullopt,
         logs != nullptr ? std::make_optional(logs->toCpp()) : std::nullopt,
+        metrics != nullptr ? std::make_optional(metrics->toCpp()) : std::nullopt,
         backgroundInactivityTimeout != nullptr ? std::make_optional(backgroundInactivityTimeout->value()) : std::nullopt,
         maxLifetime != nullptr ? std::make_optional(maxLifetime->value()) : std::nullopt,
         sampleRatio != nullptr ? std::make_optional(sampleRatio->value()) : std::nullopt,
@@ -112,7 +115,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamConfig::javaobject> fromCpp(const SeamConfig& value) {
-      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamSignal>, jni::alias_ref<JSeamSignal>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JBoolean>);
+      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamSignal>, jni::alias_ref<JSeamSignal>, jni::alias_ref<JSeamSignal>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JBoolean>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -131,6 +134,7 @@ namespace margelo::nitro::callstack::otel {
         }(value.resourceAttributes),
         value.traces.has_value() ? JSeamSignal::fromCpp(value.traces.value()) : nullptr,
         value.logs.has_value() ? JSeamSignal::fromCpp(value.logs.value()) : nullptr,
+        value.metrics.has_value() ? JSeamSignal::fromCpp(value.metrics.value()) : nullptr,
         value.backgroundInactivityTimeout.has_value() ? jni::JDouble::valueOf(value.backgroundInactivityTimeout.value()) : nullptr,
         value.maxLifetime.has_value() ? jni::JDouble::valueOf(value.maxLifetime.value()) : nullptr,
         value.sampleRatio.has_value() ? jni::JDouble::valueOf(value.sampleRatio.value()) : nullptr,

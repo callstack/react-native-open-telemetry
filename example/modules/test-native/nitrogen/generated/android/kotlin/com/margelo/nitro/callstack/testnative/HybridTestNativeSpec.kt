@@ -40,6 +40,10 @@ abstract class HybridTestNativeSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun count(meter: String, name: String, value: Double, attributes: Map<String, String>): Unit
+  
+  @DoNotStrip
+  @Keep
   abstract fun reload(): Unit
   
   @DoNotStrip

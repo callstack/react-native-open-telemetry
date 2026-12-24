@@ -35,6 +35,9 @@ data class SeamConfig(
   val logs: SeamSignal?,
   @DoNotStrip
   @Keep
+  val metrics: SeamSignal?,
+  @DoNotStrip
+  @Keep
   val backgroundInactivityTimeout: Double?,
   @DoNotStrip
   @Keep
@@ -65,6 +68,7 @@ data class SeamConfig(
       && Objects.deepEquals(this.resourceAttributes, other.resourceAttributes)
       && Objects.deepEquals(this.traces, other.traces)
       && Objects.deepEquals(this.logs, other.logs)
+      && Objects.deepEquals(this.metrics, other.metrics)
       && Objects.deepEquals(this.backgroundInactivityTimeout, other.backgroundInactivityTimeout)
       && Objects.deepEquals(this.maxLifetime, other.maxLifetime)
       && Objects.deepEquals(this.sampleRatio, other.sampleRatio)
@@ -81,6 +85,7 @@ data class SeamConfig(
       resourceAttributes,
       traces,
       logs,
+      metrics,
       backgroundInactivityTimeout,
       maxLifetime,
       sampleRatio,
@@ -99,8 +104,8 @@ data class SeamConfig(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, traces: SeamSignal?, logs: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: Array<String>?, propagateTraceHeaderCorsUrls: Array<String>?, diskBuffering: Boolean?): SeamConfig {
-      return SeamConfig(serviceName, serviceVersion, resourceAttributes, traces, logs, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, diskBuffering)
+    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: Array<String>?, propagateTraceHeaderCorsUrls: Array<String>?, diskBuffering: Boolean?): SeamConfig {
+      return SeamConfig(serviceName, serviceVersion, resourceAttributes, traces, logs, metrics, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, diskBuffering)
     }
   }
 }

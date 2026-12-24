@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 #include <NitroModules/Promise.hpp>
+#include <unordered_map>
 
 namespace margelo::nitro::callstack::testnative {
 
@@ -52,6 +53,7 @@ namespace margelo::nitro::callstack::testnative {
       // Methods
       virtual std::string doWork(const std::string& traceparent, const std::vector<double>& start, const std::vector<double>& end) = 0;
       virtual std::shared_ptr<Promise<std::string>> request(const std::string& url, const std::string& traceparent) = 0;
+      virtual void count(const std::string& meter, const std::string& name, double value, const std::unordered_map<std::string, std::string>& attributes) = 0;
       virtual void reload() = 0;
       virtual void crash(const std::string& kind) = 0;
 

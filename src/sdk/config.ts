@@ -1,4 +1,4 @@
-import type {Attributes, TracerProvider} from '@opentelemetry/api';
+import type {Attributes, MeterProvider, TracerProvider} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
 import type {SpanProcessor} from '@opentelemetry/sdk-trace';
 
@@ -11,11 +11,12 @@ export interface ExportConfig {
   headers?: Record<string, string>;
   traces?: SignalExport;
   logs?: SignalExport;
+  metrics?: SignalExport;
 }
 
-export function signals({headers, traces, logs}: ExportConfig = {}): {traces?: SignalExport; logs?: SignalExport} {
+export function signals({headers, traces, logs, metrics}: ExportConfig = {}): Omit<ExportConfig, 'headers'> {
   const on = (signal?: SignalExport) => (signal?.url ? {url: signal.url, headers: {...headers, ...signal.headers}} : undefined);
-  return {traces: on(traces), logs: on(logs)};
+  return {traces: on(traces), logs: on(logs), metrics: on(metrics)};
 }
 
 export interface SdkConfig {
@@ -34,6 +35,7 @@ export interface SdkConfig {
 
 export interface SdkHandle {
   tracerProvider: TracerProvider;
+  meterProvider: MeterProvider;
   forceFlush(): Promise<void>;
   shutdown(): Promise<void>;
 }

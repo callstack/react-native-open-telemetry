@@ -1,4 +1,4 @@
-import {context, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {MARKER} from '../../context/patch';
@@ -19,6 +19,10 @@ jest.mock('@opentelemetry/exporter-logs-otlp-proto', () =>
   jest.requireActual(require.resolve('@opentelemetry/exporter-logs-otlp-proto').replace(/index\.cjs$/, 'platform/browser/index.cjs')),
 );
 
+jest.mock('@opentelemetry/exporter-metrics-otlp-proto', () =>
+  jest.requireActual(require.resolve('@opentelemetry/exporter-metrics-otlp-proto').replace(/index\.cjs$/, 'platform/browser/index.cjs')),
+);
+
 let err: jest.SpyInstance;
 let warn: jest.SpyInstance;
 let fetchMock: jest.Mock;
@@ -27,6 +31,7 @@ beforeEach(() => {
   delete marker.handle;
   delete marker.warned;
   trace.disable();
+  metrics.disable();
   delete process.env.OTEL_TEST_MODE;
   fetchMock = jest.fn(async () => ({ok: true, status: 200, headers: {get: () => null}, text: async () => ''}));
   (globalThis as any).fetch = fetchMock;
@@ -67,6 +72,20 @@ test('with only a logs url, errors are exported and spans are not', async () => 
   delete (globalThis as any).window;
   expect(fetchMock.mock.calls.map(([sent]) => sent)).toEqual([url]);
   expect(fetchMock.mock.calls[0][1].headers).toMatchObject({'x-api-key': 'k'});
+});
+
+test('metrics are exported to their url with their headers when the page is hidden', async () => {
+  const page = fakeBrowser();
+  const url = 'https://c.example.com:4318/v1/metrics';
+  const h = startReactNativeSdk({serviceName: 'shop', exportConfig: {headers: {'x-api-key': 'k'}, metrics: {url, headers: {'x-dataset': 'm'}}}});
+  metrics.getMeter('cart').createCounter('adds').add(1);
+  page.setVisibility('hidden');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(fetchMock.mock.calls.map(([sent]) => sent)).toEqual([url]);
+  expect(fetchMock.mock.calls[0][1].headers).toMatchObject({'x-api-key': 'k', 'x-dataset': 'm'});
+  await h.shutdown();
+  delete (globalThis as any).document;
+  delete (globalThis as any).localStorage;
 });
 
 test('instrumentations send spans and logs through this SDK', async () => {

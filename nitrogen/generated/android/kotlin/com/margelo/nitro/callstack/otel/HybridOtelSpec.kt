@@ -44,6 +44,10 @@ abstract class HybridOtelSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun handOffMetrics(metrics: Array<SeamScopeMetrics>): Unit
+  
+  @DoNotStrip
+  @Keep
   abstract fun flush(timeoutMs: Double): Promise<Unit>
   
   @DoNotStrip

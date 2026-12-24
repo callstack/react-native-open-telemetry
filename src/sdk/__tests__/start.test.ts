@@ -1,8 +1,8 @@
-import {context, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
-import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamSession, SeamSpan} from '../../native/Otel.nitro';
+import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamScopeMetrics, SeamSession, SeamSpan} from '../../native/Otel.nitro';
 import ExceptionsManager from 'react-native/Libraries/Core/ExceptionsManager';
 import reactNativeRejectionTracking from 'react-native/Libraries/promiseRejectionTrackingOptions';
 import {MARKER} from '../../context/patch';
@@ -30,11 +30,13 @@ function fakeOtel({
   ignoreUrls = [],
   propagateTraceHeaderCorsUrls = ['*'],
   logs = true,
+  metrics: metricsOn = false,
 }: Partial<SeamInitResult> & {initialized?: boolean; globals?: Record<string, SeamAttribute['value']>} = {}) {
-  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs};
+  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs, metrics: metricsOn};
   const calls: (SeamConfig | undefined)[] = [];
   const spans: SeamSpan[] = [];
   const records: SeamLog[] = [];
+  const handedMetrics: SeamScopeMetrics[] = [];
   const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
   const otel = {
     getSession: jest.fn(() => ({...session})),
@@ -48,6 +50,7 @@ function fakeOtel({
     },
     handOff: (s: SeamSpan[]) => spans.push(...s),
     handOffLogs: (l: SeamLog[]) => records.push(...l),
+    handOffMetrics: (m: SeamScopeMetrics[]) => handedMetrics.push(...m),
     flush: async () => {},
     flushSync: jest.fn(),
     setGlobalAttributes(set: SeamAttribute[], remove: string[]) {
@@ -57,7 +60,7 @@ function fakeOtel({
     },
   } as unknown as Otel;
   jest.mocked(getOtel).mockReturnValue(otel);
-  return {calls, spans, records, globals, otel, session};
+  return {calls, spans, records, handedMetrics, globals, otel, session};
 }
 
 let err: jest.SpyInstance;
@@ -80,6 +83,7 @@ beforeEach(() => {
   delete marker.handle;
   delete marker.warned;
   trace.disable();
+  metrics.disable();
   jest.mocked(getOtel).mockReset();
   err = jest.spyOn(console, 'error').mockImplementation(() => {});
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -109,6 +113,7 @@ test('initializes native when it is not', () => {
       headers: {'x-api-key': 'k', 'x-dataset': 'shared'},
       traces: {url: 'https://collector.example.com:4318/v1/traces'},
       logs: {url: 'https://collector.example.com:4318/v1/logs', headers: {'x-dataset': 'errors'}},
+      metrics: {url: 'https://collector.example.com:4318/v1/metrics'},
     },
     diskBuffering: {enabled: false},
   });
@@ -127,6 +132,10 @@ test('initializes native when it is not', () => {
       logs: {
         url: 'https://collector.example.com:4318/v1/logs',
         headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'errors'}],
+      },
+      metrics: {
+        url: 'https://collector.example.com:4318/v1/metrics',
+        headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'shared'}],
       },
       diskBuffering: false,
     },
@@ -160,7 +169,7 @@ test('a partial config names the missing fields, not native\'s "no config"', () 
   expect(isNoop(startReactNativeSdk({serviceName: 'shop'}))).toBe(true);
   expect(calls).toEqual([undefined]);
   expect(err).toHaveBeenCalledTimes(1);
-  expect(String(err.mock.calls[0])).toMatch(/serviceName and exportConfig\.traces\.url or exportConfig\.logs\.url are required/);
+  expect(String(err.mock.calls[0])).toMatch(/serviceName and a url in exportConfig\.traces, logs or metrics are required/);
 });
 
 test('a failed native-first init (sticky) was reported by native: no second report', () => {
@@ -229,6 +238,30 @@ test('an instrumentation that throws does not stop the SDK, the other instrument
   expect(spans.map(s => s.name)).toEqual(['span']);
   await h.shutdown();
   expect(flush).toHaveBeenCalled();
+});
+
+test('metrics from the global API are handed to native on flush and when the app goes to background', async () => {
+  const {handedMetrics} = fakeOtel({metrics: true});
+  const h = startReactNativeSdk(CONFIG);
+  const adds = metrics.getMeter('cart', '1.0.0').createCounter('adds');
+  adds.add(1, {screen: 'home'});
+  await h.forceFlush();
+  const handedOff = () => handedMetrics.map(({scope, metrics: [adds]}) => [scope.name, scope.version, adds!.name, adds!.points[0]!.value]);
+  expect(handedOff()).toEqual([['cart', '1.0.0', 'adds', 1]]);
+  adds.add(1, {screen: 'home'});
+  for (const [, onChange] of jest.mocked(AppState.addEventListener).mock.calls) onChange('background');
+  await new Promise(setImmediate);
+  expect(handedOff().at(-1)).toEqual(['cart', '1.0.0', 'adds', 2]);
+  await h.shutdown();
+});
+
+test('without a metrics url in native, JS metrics are off', async () => {
+  const {handedMetrics} = fakeOtel();
+  const h = startReactNativeSdk(CONFIG);
+  h.meterProvider.getMeter('cart').createCounter('adds').add(1);
+  metrics.getMeter('cart').createCounter('adds').add(1);
+  await h.forceFlush();
+  expect(handedMetrics).toEqual([]);
 });
 
 test('test-mode native gives 0a ids', () => {

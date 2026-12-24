@@ -18,7 +18,7 @@ public extension SeamInitResult {
   /**
    * Create a new instance of `SeamInitResult`.
    */
-  init(alreadyInitialized: Bool, testMode: Bool, traceRatio: Double, ignoreUrls: [String], propagateTraceHeaderCorsUrls: [String], logs: Bool, error: String?) {
+  init(alreadyInitialized: Bool, testMode: Bool, traceRatio: Double, ignoreUrls: [String], propagateTraceHeaderCorsUrls: [String], logs: Bool, metrics: Bool, error: String?) {
     self.init(alreadyInitialized, testMode, traceRatio, { () -> bridge.std__vector_std__string_ in
       var __vector = bridge.create_std__vector_std__string_(ignoreUrls.count)
       for __item in ignoreUrls {
@@ -31,7 +31,7 @@ public extension SeamInitResult {
         __vector.push_back(std.string(__item))
       }
       return __vector
-    }(), logs, { () -> bridge.std__optional_std__string_ in
+    }(), logs, metrics, { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = error {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
       } else {
@@ -68,6 +68,11 @@ public extension SeamInitResult {
   @inline(__always)
   var logs: Bool {
     return self.__logs
+  }
+  
+  @inline(__always)
+  var metrics: Bool {
+    return self.__metrics
   }
   
   @inline(__always)

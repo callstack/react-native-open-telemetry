@@ -1,13 +1,14 @@
-import {trace} from '@opentelemetry/api';
+import {metrics, trace} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
 import type {LoggerProvider} from '@opentelemetry/sdk-logs';
+import type {MeterProvider} from '@opentelemetry/sdk-metrics';
 import type {TracerProvider} from '@opentelemetry/sdk-trace';
 import {MARKER, type PatchMarker} from '../context/patch';
 import {probeAsyncContext} from '../context/probe';
 import {stampScope} from '../context/scope';
 import type {SdkConfig, SdkHandle} from './config';
 import {instrumentNetwork, type NetworkConfig} from './network';
-import {noopHandle} from './noop';
+import {noopHandle, noopMeterProvider} from './noop';
 
 export const TAG = '[react-native-open-telemetry]';
 
@@ -16,11 +17,15 @@ export function register(
   network: NetworkConfig,
   instrumentations: Instrumentation[] = [],
   loggerProvider?: LoggerProvider,
+  meterProvider?: MeterProvider,
 ): SdkHandle {
   const getTracer = provider.getTracer.bind(provider);
   provider.getTracer = (name, version, options) => stampScope(getTracer(name, version, options));
   if (!trace.setGlobalTracerProvider(provider)) {
     console.error(`${TAG} another tracer provider is already registered; trace.getTracer() will not reach this SDK.`);
+  }
+  if (meterProvider && !metrics.setGlobalMeterProvider(meterProvider)) {
+    console.error(`${TAG} another meter provider is already registered; metrics.getMeter() will not reach this SDK.`);
   }
   instrumentNetwork(provider, network);
   const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {
@@ -35,10 +40,11 @@ export function register(
   probeAsyncContext().catch(() => {});
   return {
     tracerProvider: provider,
-    forceFlush: () => provider.forceFlush(),
-    shutdown: () => {
+    meterProvider: meterProvider ?? noopMeterProvider,
+    forceFlush: async () => void (await Promise.all([provider.forceFlush(), meterProvider?.forceFlush()])),
+    shutdown: async () => {
       forEachInstrumentation('disable', i => i.disable());
-      return provider.shutdown();
+      await Promise.all([provider.shutdown(), meterProvider?.shutdown()]);
     },
   };
 }

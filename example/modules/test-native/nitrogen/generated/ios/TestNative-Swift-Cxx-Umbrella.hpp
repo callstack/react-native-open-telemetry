@@ -18,6 +18,7 @@ namespace margelo::nitro::callstack::testnative { class HybridTestNativeSpec; }
 #include <exception>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // C++ helpers for Swift

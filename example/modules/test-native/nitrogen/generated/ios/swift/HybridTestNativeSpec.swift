@@ -15,6 +15,7 @@ public protocol HybridTestNativeSpec_protocol: HybridObject {
   // Methods
   func doWork(traceparent: String, start: [Double], end: [Double]) throws -> String
   func request(url: String, traceparent: String) throws -> Promise<String>
+  func count(meter: String, name: String, value: Double, attributes: Dictionary<String, String>) throws -> Void
   func reload() throws -> Void
   func crash(kind: String) throws -> Void
 }

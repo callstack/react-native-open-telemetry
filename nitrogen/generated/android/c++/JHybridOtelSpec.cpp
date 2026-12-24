@@ -31,6 +31,16 @@ namespace margelo::nitro::callstack::otel { struct SeamStatus; }
 namespace margelo::nitro::callstack::otel { struct SeamScope; }
 // Forward declaration of `SeamLog` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamLog; }
+// Forward declaration of `SeamScopeMetrics` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamScopeMetrics; }
+// Forward declaration of `SeamMetric` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamMetric; }
+// Forward declaration of `SeamMetricKind` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { enum class SeamMetricKind; }
+// Forward declaration of `SeamPoint` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamPoint; }
+// Forward declaration of `SeamHistogram` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamHistogram; }
 
 #include "SeamInitResult.hpp"
 #include "JSeamInitResult.hpp"
@@ -64,6 +74,17 @@ namespace margelo::nitro::callstack::otel { struct SeamLog; }
 #include "JSeamScope.hpp"
 #include "SeamLog.hpp"
 #include "JSeamLog.hpp"
+#include "SeamScopeMetrics.hpp"
+#include "JSeamScopeMetrics.hpp"
+#include "SeamMetric.hpp"
+#include "JSeamMetric.hpp"
+#include "SeamMetricKind.hpp"
+#include "JSeamMetricKind.hpp"
+#include "SeamPoint.hpp"
+#include "JSeamPoint.hpp"
+#include "SeamHistogram.hpp"
+#include "JVariant_Double_SeamHistogram.hpp"
+#include "JSeamHistogram.hpp"
 
 namespace margelo::nitro::callstack::otel {
 
@@ -128,6 +149,19 @@ namespace margelo::nitro::callstack::otel {
       }
       return __array;
     }(logs));
+  }
+  void JHybridOtelSpec::handOffMetrics(const std::vector<SeamScopeMetrics>& metrics) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<jni::JArrayClass<JSeamScopeMetrics>> /* metrics */)>("handOffMetrics");
+    method(_javaPart, [&](auto&& __input) {
+      size_t __size = __input.size();
+      jni::local_ref<jni::JArrayClass<JSeamScopeMetrics>> __array = jni::JArrayClass<JSeamScopeMetrics>::newArray(__size);
+      for (size_t __i = 0; __i < __size; __i++) {
+        const auto& __element = __input[__i];
+        auto __elementJni = JSeamScopeMetrics::fromCpp(__element);
+        __array->setElement(__i, *__elementJni);
+      }
+      return __array;
+    }(metrics));
   }
   std::shared_ptr<Promise<void>> JHybridOtelSpec::flush(double timeoutMs) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(double /* timeoutMs */)>("flush");

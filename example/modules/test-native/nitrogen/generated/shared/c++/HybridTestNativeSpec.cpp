@@ -16,6 +16,7 @@ namespace margelo::nitro::callstack::testnative {
     registerHybrids(this, [](Prototype& prototype) {
       prototype.registerHybridMethod("doWork", &HybridTestNativeSpec::doWork);
       prototype.registerHybridMethod("request", &HybridTestNativeSpec::request);
+      prototype.registerHybridMethod("count", &HybridTestNativeSpec::count);
       prototype.registerHybridMethod("reload", &HybridTestNativeSpec::reload);
       prototype.registerHybridMethod("crash", &HybridTestNativeSpec::crash);
     });

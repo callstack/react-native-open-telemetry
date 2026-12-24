@@ -18,7 +18,7 @@ public extension SeamConfig {
   /**
    * Create a new instance of `SeamConfig`.
    */
-  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?, diskBuffering: Bool?) {
+  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?, diskBuffering: Bool?) {
     self.init(std.string(serviceName), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = serviceVersion {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -39,6 +39,12 @@ public extension SeamConfig {
       }
     }(), { () -> bridge.std__optional_SeamSignal_ in
       if let __unwrappedValue = logs {
+        return bridge.create_std__optional_SeamSignal_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_SeamSignal_ in
+      if let __unwrappedValue = metrics {
         return bridge.create_std__optional_SeamSignal_(__unwrappedValue)
       } else {
         return .init()
@@ -130,6 +136,11 @@ public extension SeamConfig {
   @inline(__always)
   var logs: SeamSignal? {
     return self.__logs.value
+  }
+  
+  @inline(__always)
+  var metrics: SeamSignal? {
+    return self.__metrics.value
   }
   
   @inline(__always)

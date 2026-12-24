@@ -37,6 +37,7 @@ target_sources(
   # Android-specific Nitrogen C++ sources
   ../nitrogen/generated/android/c++/JHybridOtelSpec.cpp
   ../nitrogen/generated/android/c++/JAttrValue.cpp
+  ../nitrogen/generated/android/c++/JVariant_Double_SeamHistogram.cpp
 )
 
 # From node_modules/react-native/ReactAndroid/cmake-utils/folly-flags.cmake
