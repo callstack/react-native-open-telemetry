@@ -304,6 +304,10 @@ jobs:
         with:
           name: app-${{ matrix.target }}
       - run: tar -xf ${{ matrix.target }}.tar
+      - uses: actions/cache@v4
+        with:
+          path: ~/.agent-device/apple-runner/derived
+          key: agent-device-runner-xcode-26.3-${{ hashFiles('bun.lock') }}
       - name: Boot the simulator without its push daemon (floods the log and holds a CPU core), widgets and wallpapers (fill the runner's memory)
         timeout-minutes: 10
         run: |
