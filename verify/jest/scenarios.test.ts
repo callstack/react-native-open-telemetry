@@ -1,5 +1,5 @@
 import {createNoopMeter} from '@opentelemetry/api';
-import {resourceFromAttributes} from '@opentelemetry/resources';
+import {defaultResource, resourceFromAttributes} from '@opentelemetry/resources';
 import {SimpleSpanProcessor, TracerProvider} from '@opentelemetry/sdk-trace';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
 import {connectCollector, startCollector} from '../harness/collector';
@@ -23,7 +23,7 @@ for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
   test(`${s.name} [js]`, async () => {
     const provider = new TracerProvider({
       idGenerator: sequentialIds('0a'),
-      resource: resourceFromAttributes({'service.name': 'verify'}),
+      resource: defaultResource().merge(resourceFromAttributes({'service.name': 'verify'})),
       spanProcessors: [
         sessionProcessor(() => ({id: sequentialSessionId(), sampled: true})),
         new SimpleSpanProcessor({exporter: new OTLPTraceExporter({url: server.url + '/v1/traces'})}),

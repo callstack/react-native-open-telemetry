@@ -13,10 +13,11 @@ beforeEach(async () => {
 });
 afterEach(() => server.close());
 
+const resourceOf = (language = 'nodejs') => ({attributes: [{key: 'telemetry.sdk.language', value: {stringValue: language}}]});
 const body = (name: string, language?: string) =>
   JSON.stringify({
     resourceSpans: [
-      {resource: {attributes: language ? [{key: 'telemetry.sdk.language', value: {stringValue: language}}] : []}, scopeSpans: [{spans: [{traceId: '0a'.padEnd(32, '0'), spanId: '0a00000000000001', name}]}]},
+      {resource: resourceOf(language), scopeSpans: [{spans: [{traceId: '0a'.padEnd(32, '0'), spanId: '0a00000000000001', name}]}]},
     ],
   });
 const post = (b: string) =>
@@ -40,7 +41,7 @@ test('collector refuses then accepts', async () => {
 });
 
 test('collector hides what the SDK records in every app, unless the scenario is about it', async () => {
-  const automatic = JSON.stringify({resourceSpans: [{scopeSpans: [{scope: {name: 'io.opentelemetry.lifecycle'}, spans: [{name: 'AppStart', attributes: []}]}]}]});
+  const automatic = JSON.stringify({resourceSpans: [{resource: resourceOf(), scopeSpans: [{scope: {name: 'io.opentelemetry.lifecycle'}, spans: [{name: 'AppStart', attributes: []}]}]}]});
   await c.begin('s');
   await c.refuse(503, 1);
   expect((await post(automatic)).status).toBe(200);
@@ -62,6 +63,7 @@ test('platforms sharing the collector keep their own scenario, requests and refu
   await post(body('android', 'java'));
   const names = (await Promise.all([android.end(), ios.end(), web.end()])).map(o => o.resourceSpans![0].scopeSpans[0].spans.map((s: any) => s.name));
   expect(names).toEqual([['android'], ['ios'], ['web']]);
+  expect((await post(body('unidentified', ''))).status).toBe(400);
 });
 
 test('a busy port is an error, not a hang', async () => {
@@ -83,7 +85,7 @@ test('collector decodes protobuf bodies', async () => {
   root.resolvePath = (_o: string, t: string) => path.join(__dirname, '..', 'proto', t);
   root.loadSync('opentelemetry/proto/collector/trace/v1/trace_service.proto');
   const T = root.lookupType('opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest');
-  const buf = T.encode(T.fromObject({resourceSpans: [{scopeSpans: [{spans: [
+  const buf = T.encode(T.fromObject({resourceSpans: [{resource: resourceOf(), scopeSpans: [{spans: [
     {traceId: Buffer.from('0a'.padEnd(32, '0'), 'hex'), spanId: Buffer.from('0a00000000000001', 'hex'), name: 'pb', startTimeUnixNano: '1767225600000000000'},
   ]}]}]})).finish();
   await c.begin('p');

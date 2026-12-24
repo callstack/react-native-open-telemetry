@@ -13,9 +13,9 @@ const platforms = Object.entries(Object.groupBy(targets, target => target.split(
 
 const exitCodes = platforms.map(([platform, names = []]) => {
   const args = ['e2e', 'run', '--config', 'verify/e2e/e2e.config.ts', '--target', names.join(), '--output', `.e2e/${platform}`];
-  const runner = spawn('bunx', [...args, ...process.argv.slice(2)], {stdio: platforms.length > 1 ? ['ignore', 'pipe', 'pipe'] : 'inherit'});
-  runner.stdout?.pipe(process.stdout);
-  runner.stderr?.pipe(process.stderr);
+  const runner = spawn('bunx', [...args, ...process.argv.slice(2)], {stdio: ['ignore', 'pipe', 'pipe']});
+  runner.stdout.pipe(process.stdout);
+  runner.stderr.pipe(process.stderr);
   return new Promise<number>(done => runner.on('close', code => done(code ?? 1)));
 });
 process.exit(Math.max(...(await Promise.all(exitCodes))));

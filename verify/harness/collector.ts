@@ -14,12 +14,14 @@ type Run = {
   requests: {signal: Signal; json: OtlpJson}[];
 };
 
-const PLATFORM_OF_SDK: Record<string, string> = {java: 'android', swift: 'ios', webjs: 'web'};
+const PLATFORM_OF_SDK: Record<string, string> = {java: 'android', swift: 'ios', webjs: 'web', nodejs: 'js'};
 
 const senderOf = (request: OtlpJson) => {
   const attributes: any[] = Object.values(request)[0]?.[0]?.resource?.attributes ?? [];
   const language = attributes.find(a => a.key === 'telemetry.sdk.language')?.value.stringValue;
-  return PLATFORM_OF_SDK[language] ?? 'js';
+  const platform = PLATFORM_OF_SDK[language];
+  if (!platform) throw new Error(`collector: unknown telemetry.sdk.language ${language}`);
+  return platform;
 };
 
 export function connectCollector(url: string, platform: string) {
