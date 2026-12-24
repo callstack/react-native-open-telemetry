@@ -39,6 +39,7 @@ class HybridOtel : HybridOtelSpec() {
         ignoreUrls = it.ignoreUrls?.toList().orEmpty(),
         propagateTraceHeaderCorsUrls = it.propagateTraceHeaderCorsUrls?.toList() ?: EVERY_URL,
         diskBuffering = it.diskBuffering ?: true,
+        enabled = it.enabled ?: true,
       )
     })
     return SeamInitResult(
@@ -83,7 +84,7 @@ class HybridOtel : HybridOtelSpec() {
 
   override fun getAppStart(): SeamAppStart? {
     val core = OtelCore.instance ?: return null
-    if (AppStart.startedInBackground || core.sessions.leftForeground) return null
+    if (AppStart.startedInBackground || core.sessions.startInterrupted) return null
     return SeamAppStart(
       AppStart.processStartMillis().toDouble(),
       core.appStart.spanContext?.let { SeamSpanContext(it.traceId, it.spanId, it.traceFlags.asByte().toDouble(), null) },
@@ -92,11 +93,10 @@ class HybridOtel : HybridOtelSpec() {
 
   override fun claimAppReady() = appReady.compareAndSet(false, true)
 
-  override fun getSession(): SeamSession {
-    val sessions = checkNotNull(OtelCore.instance) { "not initialized" }.sessions
-    val s = sessions.current()
-    return SeamSession(s.id, s.previousId, s.startTimestamp / 1e6, sessions.maxLifetime.inWholeMilliseconds.toDouble(), s.sampled)
-  }
+  override fun getSession(): SeamSession? =
+    OtelCore.instance?.sessions?.current()?.let { SeamSession(it.id, it.previousId, it.sampled) }
+
+  override fun setEnabled(enabled: Boolean) = if (enabled) RNOtel.enable() else RNOtel.disable()
 
   private val io = CoroutineScope(Dispatchers.IO)
 

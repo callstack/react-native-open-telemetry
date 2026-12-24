@@ -13,6 +13,7 @@ class RNOtelConfig {
   var traceRatio: Double = 1.0
   var ignoreUrls: List<String> = emptyList()
   var propagateTraceHeaderCorsUrls: List<String> = EVERY_URL
+  var enabled: Boolean = true
   private var export = Export()
   private var session = Session()
   private var diskBuffering = DiskBuffering()
@@ -82,5 +83,6 @@ class RNOtelConfig {
     ignoreUrls = ignoreUrls,
     propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls,
     diskBuffering = diskBuffering.enabled,
+    enabled = enabled,
   )
 }

@@ -6,7 +6,10 @@ import io.opentelemetry.context.Context
 import io.opentelemetry.sdk.trace.data.LinkData
 import io.opentelemetry.sdk.trace.samplers.Sampler
 
-class SessionSampler(private val sessions: SessionManager, private val traces: Sampler) : Sampler {
+class SessionSampler(private val sessions: SessionManager, traces: Sampler) : Sampler {
+  private val kept = Sampler.parentBased(traces)
+  private val dropped = Sampler.parentBased(Sampler.alwaysOff())
+
   override fun shouldSample(
     parentContext: Context,
     traceId: String,
@@ -14,8 +17,11 @@ class SessionSampler(private val sessions: SessionManager, private val traces: S
     spanKind: SpanKind,
     attributes: Attributes,
     parentLinks: List<LinkData>,
-  ) = (if (sessions.current().sampled) traces else Sampler.alwaysOff())
-    .shouldSample(parentContext, traceId, name, spanKind, attributes, parentLinks)
+  ) = when (sessions.current()?.sampled) {
+    true -> kept
+    false -> dropped
+    null -> Sampler.alwaysOff()
+  }.shouldSample(parentContext, traceId, name, spanKind, attributes, parentLinks)
 
-  override fun getDescription() = "SessionSampler{${traces.description}}"
+  override fun getDescription() = "SessionSampler{${kept.description}}"
 }

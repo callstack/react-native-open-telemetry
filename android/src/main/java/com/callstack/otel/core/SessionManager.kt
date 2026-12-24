@@ -25,25 +25,33 @@ data class LinkedSession(override val id: String, override val startTimestamp: L
 class SessionManager(
   private val clock: Clock,
   private val backgroundInactivityTimeout: Duration,
-  val maxLifetime: Duration,
+  private val maxLifetime: Duration,
   private val sampleRatio: Double,
   private val newId: () -> String,
 ) : SpanProcessor, SessionProvider {
   private var session: LinkedSession? = null
   private var foreground = true
-  @Volatile var leftForeground = false
+  @Volatile var startInterrupted = false
     private set
   private var backgroundStartNanos = 0L
   private var expiredOnForeground = false
+  private var enabled = false
 
-  @Synchronized fun current(): LinkedSession {
+  @Synchronized fun setEnabled(enabled: Boolean) {
+    this.enabled = enabled
+    session = null
+    if (!enabled) startInterrupted = true
+  }
+
+  @Synchronized fun current(): LinkedSession? {
+    if (!enabled) return null
     session?.takeUnless(::hasExpired)?.let { return it }
     expiredOnForeground = false
     backgroundStartNanos = clock.nanoTime()
     return LinkedSession(newId(), clock.now(), session?.id, Random.nextDouble() < sampleRatio).also { session = it }
   }
 
-  override fun getSessionId() = current().id
+  override fun getSessionId() = current()?.id.orEmpty()
 
   @Synchronized fun onForeground() {
     expiredOnForeground = hasTimedOut()
@@ -53,7 +61,7 @@ class SessionManager(
   @Synchronized fun onBackground() {
     if (foreground) backgroundStartNanos = clock.nanoTime()
     foreground = false
-    leftForeground = true
+    startInterrupted = true
   }
 
   private fun hasTimedOut() =
@@ -63,7 +71,7 @@ class SessionManager(
   private fun hasExpired(s: Session) = clock.now() - s.startTimestamp >= maxLifetime.inWholeNanoseconds || hasTimedOut()
 
   override fun onStart(parentContext: Context, span: ReadWriteSpan) {
-    span.setAllAttributes(current().attributes)
+    current()?.let { span.setAllAttributes(it.attributes) }
   }
 
   override fun isStartRequired() = true
