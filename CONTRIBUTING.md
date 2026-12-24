@@ -9,7 +9,8 @@ We want this community to be friendly and respectful to each other. Please follo
 This project is managed using [Bun](https://bun.sh/). It contains:
 
 - The library package in the root directory.
-- An example app in the `example/` directory.
+- Example apps in `example/` (bare) and `example-expo/` (Expo).
+- Tests of the whole SDK in `tests/`; unit tests sit next to their source.
 
 To get started with the project, install required dependencies in the root directory:
 
@@ -53,14 +54,14 @@ Running "OpenTelemetryExample" with {"fabric":true,"initialProps":{"concurrentRo
 
 Note the `"fabric":true` and `"concurrentRoot":true` properties.
 
-Make sure your code passes TypeScript and ESLint. Run the following to verify:
+Before you push, run the typecheck, lint, codegen check and tests:
 
 ```sh
-bun typecheck
-bun lint
+bun run check
 ```
 
-Please see [this oxlint doc](https://oxc.rs/docs/guide/usage/linter/automatic-fixes.html#automatic-fixes) for applying formatting fixes automatically.
+See [tests/README.md](./tests/README.md) for device tests and how to add a test, and
+[this oxlint doc](https://oxc.rs/docs/guide/usage/linter/automatic-fixes.html#automatic-fixes) for automatic fixes.
 
 ### Commit message convention
 
@@ -91,8 +92,10 @@ We use [changesets](https://github.com/changesets/changesets). Releases are manu
 The `package.json` file contains various scripts for common tasks:
 
 - `bun i`: setup project by installing dependencies.
-- `bun typecheck`: type-check files with TypeScript.
-- `bun lint`: lint files with Oxlint.
+- `bun run check`: typecheck, lint, codegen check and tests.
+- `bun run test`: tests only.
+- `bun run codegen`: regenerate the Nitro code.
+- `bun run e2e`: device and web tests, see [tests/README.md](./tests/README.md).
 
 ### Sending a pull request
 
@@ -101,7 +104,7 @@ The `package.json` file contains various scripts for common tasks:
 When you're sending a pull request:
 
 - Prefer small pull requests focused on one change.
-- Verify that linters and tests are passing.
+- Make sure `bun run check` passes.
 - Review the documentation to make sure it looks good.
 - Follow the pull request template when opening a pull request.
 - For pull requests that change the API or implementation, discuss with maintainers first by opening an issue.

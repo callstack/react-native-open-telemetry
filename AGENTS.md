@@ -4,8 +4,9 @@ OpenTelemetry SDK for React Native: one JS API, with a Kotlin and a Swift core b
 
 - Design: [the spec](docs/superpowers/specs/2026-11-10-rn-otel-design.md). Its decisions are settled. Read §4 before touching
   the seam or the config.
-- Scenarios, expected files, CI: [tests/README.md](tests/README.md).
-- No code comments. The reason goes in the spec, tests/README.md or the PR.
+- Tests: `<file>.test.ts` next to the file; tests of the whole SDK in `tests/`. How to run and add them:
+  [tests/README.md](tests/README.md). Platform quirks and the scenario list: [tests/REFERENCE.md](tests/REFERENCE.md).
+- No code comments. The reason goes in the spec, tests/REFERENCE.md or the PR.
 
 ## Upstream first
 

@@ -816,7 +816,7 @@ tests: they don't care about internals, so internals can be rewritten freely.
   - **explicit timestamps**: v0 scenarios create all spans themselves, so they pass
     `startTime` / `end(t)` explicitly (JS and native), in whole microseconds. iOS cannot
     represent them exactly: opentelemetry-swift exports `Date`, a ~238–256 ns grid, so iOS times
-    are compared within 256 ns (measured floor in verify/VERIFY.md). Clock stubs (Java `setClock`/`TestClock` in test source sets
+    are compared within 256 ns (measured floor in tests/REFERENCE.md). Clock stubs (Java `setClock`/`TestClock` in test source sets
     only; Swift `with(clock:)`) are only a fallback for implicit reads.
   - sequential test ID generators, namespaced per side (JS `0a…01`, native `0b…01`) via
     upstream hooks: JS `sdk-trace` `idGenerator`, Java `setIdGenerator`, Swift
@@ -832,7 +832,7 @@ tests: they don't care about internals, so internals can be rewritten freely.
   is iOS, in a single function of the compare step: opentelemetry-swift 3.0 rounds times
   (above) and its OTLP encoder never writes span/link `flags`, span/link `traceState` or the
   scope `schemaUrl`, so those are not compared on iOS (no encoder reimplementation, see
-  verify/VERIFY.md). iOS never writes the shared file.
+  tests/REFERENCE.md). iOS never writes the shared file.
 
 A scenario and its expected file, roughly:
 
