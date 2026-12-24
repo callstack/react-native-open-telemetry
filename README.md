@@ -167,6 +167,17 @@ With a `logs` url set, uncaught JS errors, uncaught render errors and unhandled 
 
 On Android and iOS an uncaught error closes the app, so it is [stored](#offline) and sent first, for up to 2 seconds. Without a connection in that time it is sent on the next launch. Hermes has a single rejection tracker: a library that calls `HermesInternal.enablePromiseRejectionTracker` later takes unhandled rejections over.
 
+### Native crashes (iOS)
+
+With a `logs` url set, a crash in native code (a signal, a Mach exception, or an uncaught Objective-C or C++ exception) is stored on the device and exported the next time the app starts, as one [`app.crash` log record](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/app.md#appcrash) with the severity `FATAL`. There is nothing to turn on. The record has the time, session and resource of the launch that crashed, so a crash in version 1.0 stays a crash in 1.0 even if the user has updated since.
+
+* `exception.type` and `exception.message` say what happened, for example `EXC_BREAKPOINT (SIGTRAP)` and `MyApp/Cart.swift:42: Fatal error: cart is empty`.
+* `exception.stacktrace` is a crash report in Apple's format. Its frames are addresses: symbolicate it with your app's dSYMs, whose UUIDs are listed under `Binary Images`.
+
+A fatal JS error is exported once, as the `exception` record above. An app closed by the user or stopped by iOS, for example for using too much memory, is not a crash. The device keeps the last 5 crash reports until the next start, however old they are. They are part of what is stored [offline](#offline), so turning `diskBuffering` off also turns them off.
+
+It runs next to Sentry and Firebase Crashlytics: each gets its own report. Native crashes on Android are not reported yet.
+
 ### Sessions
 
 Every span carries `session.id`, and `session.previous_id` once a session has rotated. Native owns the session; JS reads it. A new session starts on cold launch (web: kept in `localStorage` across reloads), after the app was in the background (web: tab hidden) for `backgroundInactivityTimeout` (default 15 min), and when it is older than `maxLifetime` (default 4 h).
@@ -219,7 +230,7 @@ RNOtel.start { c in c.diskBuffering = .init(enabled: false) }
 startReactNativeSdk({ diskBuffering: { enabled: false } }); // no effect on web
 ```
 
-Each signal keeps about 10 MB for up to 18 hours, unencrypted in the app's cache folder: once it holds more, a new batch (4 MB at most) replaces the oldest. Android can hold more for a while, because each new batch removes only one old one. What cannot be stored, for example on a full disk, is sent directly, and lost if that fails. Starting the SDK with `diskBuffering` off deletes what earlier launches stored, without sending it; from JS, this needs an export `url`.
+Each signal keeps about 10 MB for up to 18 hours, unencrypted in the app's cache folder: once it holds more, a new batch (4 MB at most) replaces the oldest. Android can hold more for a while, because each new batch removes only one old one. What cannot be stored, for example on a full disk, is sent directly, and lost if that fails. Starting the SDK with `diskBuffering` off deletes what earlier launches stored, crash reports included, without sending it; from JS, this needs an export `url`.
 
 Spans and logs reach the disk within 5 seconds, or at once when the app goes to the background: what is newer is lost if the app is killed. If the app is killed between a send and its answer, that batch is sent twice.
 

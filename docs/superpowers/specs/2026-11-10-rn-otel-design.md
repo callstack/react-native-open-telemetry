@@ -252,6 +252,28 @@ OTel data model.
     It reports success when a write fails (`FileWriter` has an empty `catch`), so the core checks that the file is there and
     complete. `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one.
   - **Not on web:** no upstream exporter stores telemetry, and an uncaught error does not close the page.
+- **Native crashes are `app.crash` log records, sent on the next launch** (iOS, #69). `app.crash` is the semantic convention and
+  what opentelemetry-android sends; Android (#68) takes the same shape.
+  - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. The core renames its
+    `device.crash`, sets the severity and passes the record to the log pipeline, which has it on disk before KSCrash deletes the report.
+  - **The global logger provider:** the module logs only through opentelemetry-swift's global one, so the core registers one that takes
+    crashes and drops the rest. It replaces a provider the app registered before. Native logs (#60) can build on it.
+  - **Its defaults don't fit.** They report a killed app as a crash, hence four monitors instead of all. They cut the report at 25 KB,
+    which drops the image UUIDs a backend needs to symbolicate, hence compact images (282 KB became 9 KB) and 100 KB.
+  - **Resource:** upstream uses the resource of the launch that reports. The convention wants the one that crashed, so each launch
+    adds its start time and resource to `opentelemetry/crashes/launches.json`, and a crash takes the last one that started before it.
+    One stored resource is not enough: an app that crashes at every start has several launches' reports waiting.
+  - **Session:** upstream hands KSCrash the session later, on a background queue. The core sets it in the config, so a crash right after
+    `start` has one too. Without it upstream also gives the crash the time of the next launch.
+  - **Fatal JS errors:** React Native raises an `NSException` for them, and while it closes the app another thread sometimes segfaults first.
+    So once JS has reported a fatal error, through `flushSync`, nothing writes a crash report until JS starts again (an app can recover by
+    reloading). An error raised before the JS SDK started is still reported as a crash.
+  - **`diskBuffering` off** means no crash reports, and deletes stored ones: a crash can only be sent if it was stored.
+  - **The package trait:** `Crash` is behind the trait `CrashReporting`. CocoaPods cannot write traits yet, so the core podspec adds
+    them to the Pods project. Drop that once [fastlane/Xcodeproj#1049](https://github.com/fastlane/Xcodeproj/pull/1049) is released.
+  - **`@_implementationOnly import`:** with a plain import, the adapter pod and the app would need KSCrash's module maps to compile.
+  - **PLCrashReporter rejected:** with it 1 or 2 of 8 crashes were lost next to Sentry or Crashlytics (KSCrash: none), it has no message
+    for Swift traps and C++ exceptions, and had no commit in 2026. It is smaller: 80 KB of download against 333 KB.
 - `flush()` — Promise; flushes JS processors, then native export, with a timeout. Must never
   block the main thread; must resolve safely after a JS runtime reload.
 - **Background flush:** native flushes when the app goes to background, without blocking:
@@ -1158,7 +1180,7 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
 - Opt-in "swap" Babel plugin for apps that can't downlevel async.
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
-- Expo config plugin (optional, thin, for native-first init), crashes, logs beyond errors.
+- Expo config plugin (optional, thin, for native-first init), crashes (done on iOS: 4.3), logs beyond errors.
 - Metrics: the design is §4.6 (proposed), with verification in §9.6. Follow-ups after it
   ships: a temporality option (one value from native in `SeamInitResult`, 4.6.4); a views
   option; native exemplars; a configurable export interval and cardinality limit; a more
