@@ -167,7 +167,7 @@ Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is ap
 
 ### Metrics
 
-With a `metrics` url set, every OpenTelemetry instrument works: counters, up-down counters, gauges, histograms and the observable ones.
+With a `metrics` url set, every OpenTelemetry instrument works: counters, up-down counters, gauges, histograms and the observable ones. In Swift, build observable ones with `ofDoubles()`: with an `Int` they [export 0](#known-limitations).
 
 ```js
 import { metrics } from '@opentelemetry/api';
@@ -185,11 +185,13 @@ var taps = RNOtel.meter("shop.native").counterBuilder(name: "native.taps").build
 taps.add(value: 1)
 ```
 
-Metrics are exported every 60 seconds and when the app goes to the background (web: when the page is hidden), as running totals (cumulative temporality). Totals start from zero on each launch, and JS ones also on each JS reload. What was recorded since the last export is lost if the app is killed.
+Metrics are exported every 60 seconds and when the app goes to the background (web: when the page is hidden), as running totals (cumulative temporality). Totals start from zero on each launch, and JS ones also on each JS reload. What was recorded since the last export is lost if the app is killed. On iOS that can include JS metrics recorded just before the app went to the background, because iOS may suspend JS before it hands them over.
 
 * **Start the SDK first.** A meter requested before `startReactNativeSdk()` or `RNOtel.start` never records.
 * **Name a metric in one place.** Don't create the same metric name in the same meter from both JS and native code: they would overwrite each other.
 * **Metrics don't carry `session.id` or global attributes**, because each new value would create another time series. Add the attributes you want to group by yourself.
+* **Keep attribute values few.** A metric holds 2,000 combinations of attributes per launch. JS and Android add the rest up in one series marked `otel.metric.overflow`; metrics recorded in Swift drop them.
+* **[Sampling](#sampling) doesn't apply to metrics**: every session exports them, so totals stay complete.
 * **Every device sends the same resource.** Backends that identify a series by its resource and attributes, such as Prometheus, then mix up the totals of different devices. If yours does, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or remove it by aggregating in your Collector.
 
 ### Errors
@@ -263,7 +265,7 @@ startReactNativeSdk({ diskBuffering: { enabled: false } }); // no effect on web
 
 Each signal keeps about 10 MB for up to 18 hours, unencrypted in the app's cache folder: once it holds more, a new batch (4 MB at most) replaces the oldest. Android can hold more for a while, because each new batch removes only one old one. What cannot be stored, for example on a full disk, is sent directly, and lost if that fails. Starting the SDK with `diskBuffering` off deletes what earlier launches stored, crash reports included, without sending it; from JS, this needs an export `url`.
 
-Spans and logs reach the disk within 5 seconds, metrics within 60 seconds, and all of them at once when the app goes to the background: what is newer is lost if the app is killed. If the app is killed between a send and its answer, that batch is sent twice.
+Spans and logs reach the disk within 5 seconds, metrics within 60 seconds, and all of them when the app goes to the background (JS metrics on iOS: [if there is time](#metrics)): what is newer is lost if the app is killed. If the app is killed between a send and its answer, that batch is sent twice.
 
 ### Network
 
