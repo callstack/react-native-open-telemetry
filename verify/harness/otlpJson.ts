@@ -7,7 +7,7 @@ type ExportServiceRequest = Record<string, any>;
 
 const root = new protobuf.Root();
 root.resolvePath = (_origin, target) =>
-  path.isAbsolute(target) ? target : path.join(__dirname, 'proto', target);
+  path.resolve('verify/harness/proto', target);
 root.loadSync([
   'opentelemetry/proto/collector/trace/v1/trace_service.proto',
   'opentelemetry/proto/collector/logs/v1/logs_service.proto',

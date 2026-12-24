@@ -1,6 +1,7 @@
 import {execFileSync} from 'node:child_process';
+import type {Device} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
-import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, until, wait, withLaunchOptions, type Device} from './harness';
+import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './harness';
 
 const STORED_IN_1970 = '1000';
 
@@ -18,7 +19,7 @@ for (const name of ['crash-android-next-launch', 'crash-android-after-js-error',
       },
       crashes: true,
       afterDone: async () => {
-        if (platformOf(target) === 'android') expect(await until(() => !inStorage(device, target, 'find . -type f'), 15_000)).toBe(true);
+        if (platformOf(target) === 'android') await expect.poll(() => inStorage(device, target, 'find . -type f'), {timeout: 15_000}).toBe('');
         await app.restart();
         await wait(DUPLICATE_OR_LEFTOVER_MS);
       },
@@ -30,20 +31,20 @@ test('crash-android-unreportable', {platforms: ['android']}, async ({app, screen
   const button = screen.getByTestId('scenario-crash-android-unreportable');
   await screen.scrollUntilVisible(button);
   await button.tap();
-  expect(await appExit(device, target)).toBe(true);
+  await appExit(device, target);
 });
 
 test('crash-ios-at-launch', {platforms: ['ios']}, async ({app, screen, collector, device, target}) => {
   await expectScenario('crash-ios-at-launch', target, {app, screen, collector}, {
     afterTap: async () => {
       await appExit(device, target);
-      await withLaunchOptions(device, target, {'service-version': '2', 'crash-at-launch': 'on'}, launch => launch());
+      await withLaunchOptions({device}, target, {'service-version': '2', 'crash-at-launch': 'on'}, launch => launch());
       await appExit(device, target);
       await app.restart();
     },
     crashes: true,
     afterDone: async () => {
-      await until(() => collector.received() >= 2, 15_000);
+      await expect.poll(() => collector.received(), {timeout: 15_000}).toBeGreaterThan(1);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });

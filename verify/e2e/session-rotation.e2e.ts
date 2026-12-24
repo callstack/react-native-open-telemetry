@@ -1,5 +1,5 @@
 import {expect} from 'e2e';
-import {away, expectScenario, goAwayAndBack, MOBILE, test, webTest} from './harness';
+import {away, expectScenario, goAwayAndBack, MOBILE, test} from './harness';
 
 test('session-rotation', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('session-rotation', target, {app, screen, collector}, {
@@ -7,7 +7,7 @@ test('session-rotation', {platforms: MOBILE}, async ({app, screen, collector, de
   });
 });
 
-webTest('web › session-rotation', {platforms: ['web']}, async ({app, screen, collector, browser, target}) => {
+test('web › session-rotation', {platforms: ['web']}, async ({app, screen, collector, browser, target}) => {
   const setVisibility = (state: 'hidden' | 'visible') =>
     browser.evaluate(s => {
       Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => s});

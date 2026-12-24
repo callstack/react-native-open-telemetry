@@ -1,4 +1,4 @@
-import {anyTarget, expectScenario, platformOf} from './harness';
+import {expectScenario, platformOf, test} from './harness';
 
 const attribute = (key: string, stringValue: string) => JSON.stringify({key, value: {stringValue}});
 const SDK = [attribute('telemetry.sdk.name', 'opentelemetry'), attribute('telemetry.distro.name', 'react-native-open-telemetry'), '"telemetry.sdk.version"', '"telemetry.distro.version"'];
@@ -16,11 +16,11 @@ const IDENTITY = {
   web: [...SDK, attribute('telemetry.sdk.language', 'webjs')],
 };
 
-anyTarget('platform-resource', async ({app, screen, collector, target}) => {
+test('platform-resource', async ({app, screen, collector, target}) => {
   await expectScenario('nest-after-await', target, {app, screen, collector}, {
     afterDone: async () => {
-      const missing = IDENTITY[platformOf(target)].filter(text => !collector.includes(text));
-      if (missing.length) throw new Error(`missing from the resource: ${missing.join(', ')}`);
+      for (const text of IDENTITY[platformOf(target)])
+        if (!(await collector.includes(text))) throw new Error(`missing from the resource: ${text}`);
     },
   });
 });

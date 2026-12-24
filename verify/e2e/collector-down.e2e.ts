@@ -1,6 +1,6 @@
-import {anyTarget, expectScenario, platformOf, tapFlush} from './harness';
+import {expectScenario, platformOf, tapFlush, test} from './harness';
 
-anyTarget('collector-down', async ({app, screen, collector, target}) => {
+test('collector-down', async ({app, screen, collector, target}) => {
   await expectScenario('collector-down', target, {app, screen, collector}, {
     afterBegin: () => collector.refuse(503, 3),
     afterDone: async () => {

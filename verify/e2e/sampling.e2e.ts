@@ -1,4 +1,4 @@
-import {anyTargetWith, expectScenario} from './harness';
+import {expectScenario, test, withLaunchOptions} from './harness';
 import {KEEPS_TWO_TEST_TRACES} from '../scenarios/sampling-ratio';
 
 const RUNS = [
@@ -8,7 +8,7 @@ const RUNS = [
 ] as const;
 
 for (const [title, name, options] of RUNS) {
-  anyTargetWith(title, options, async ({launch, target, ...fixtures}) => {
-    await expectScenario(name, target, fixtures, {launch});
+  test(title, async ({app, screen, collector, target, device, browser}) => {
+    await withLaunchOptions({device, browser}, target, options, launch => expectScenario(name, target, {app, screen, collector}, {launch}));
   });
 }

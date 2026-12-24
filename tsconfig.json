@@ -39,6 +39,6 @@
   "include": [
     "src",
     "verify",
-    "*.config.js"
+    "*.config.*"
   ]
 }

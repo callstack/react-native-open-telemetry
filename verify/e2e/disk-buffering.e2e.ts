@@ -1,7 +1,8 @@
 import {execFileSync} from 'node:child_process';
 import {chmodSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
-import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, until, wait, withLaunchOptions} from './harness';
+import {expect} from 'e2e';
+import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './harness';
 
 const FATAL_CRASH_MS = 4_000;
 
@@ -11,8 +12,9 @@ test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collecto
     afterTap: () => goAwayAndBack(device, screen, target),
     afterDone: async () => {
       await relaunchAsNewVersion(app, device, target);
-      collector.refuse(503, 0);
-      await until(() => (['traces', 'logs', 'metrics'] as const).every(signal => collector.received(signal) > 0), 30_000);
+      await collector.refuse(503, 0);
+      for (const signal of ['traces', 'logs', 'metrics'] as const)
+        await expect.poll(() => collector.received(signal), {timeout: 30_000}).toBeGreaterThan(0);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });
@@ -24,7 +26,7 @@ test('disk-fatal-error-offline', {platforms: MOBILE}, async ({app, screen, colle
     afterTap: async () => {
       await wait(FATAL_CRASH_MS);
       await app.restart();
-      collector.refuse(503, 0);
+      await collector.refuse(503, 0);
     },
     crashes: true,
     afterDone: () => wait(DUPLICATE_OR_LEFTOVER_MS),
@@ -39,11 +41,11 @@ test('disk-rejected-batch', {platforms: MOBILE}, async ({app, screen, collector,
 
 test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
-    launch: () => withLaunchOptions(device, target, {'disk-buffering': 'off'}, launch => launch()),
+    launch: () => withLaunchOptions({device}, target, {'disk-buffering': 'off'}, launch => launch()),
     afterBegin: () => collector.refuse(503, Infinity),
     afterDone: async () => {
       await app.restart();
-      collector.refuse(503, 0);
+      await collector.refuse(503, 0);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });
@@ -57,8 +59,8 @@ for (const [title, exportUrl] of [['disk-buffering-turned-off', {}], ['disk-buff
         const crash = platformOf(target) === 'ios' ? 'crash-ios-signal' : 'crash-android-after-js-error';
         await screen.getByTestId(`scenario-${crash}`).tap();
         await appExit(device, target);
-        await withLaunchOptions(device, target, {'disk-buffering': 'off', ...exportUrl}, launch => launch());
-        collector.refuse(503, 0);
+        await withLaunchOptions({device}, target, {'disk-buffering': 'off', ...exportUrl}, launch => launch());
+        await collector.refuse(503, 0);
         await wait(DUPLICATE_OR_LEFTOVER_MS);
         await app.restart();
         await wait(DUPLICATE_OR_LEFTOVER_MS);
@@ -85,8 +87,8 @@ test('disk-size-limit', {platforms: MOBILE}, async ({app, screen, collector, tar
     afterBegin: () => collector.refuse(503, Infinity),
     afterDone: async () => {
       await app.restart();
-      collector.refuse(503, 0);
-      await until(() => collector.received() >= 4, 30_000);
+      await collector.refuse(503, 0);
+      await expect.poll(() => collector.received(), {timeout: 30_000}).toBeGreaterThan(3);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });

@@ -1,14 +1,15 @@
 # verify
 
-`bun verify [stage…] [--e2e] [--update]` runs the stages in `verify/stages/`. The device stage (`e2e`) tests release builds
+`bun verify` runs the static checks and the Jest tests. The device tests (`e2e`) run release builds
 of the example apps in test mode, so build and test together:
 
 ```sh
 bun run e2e:android-bare   # or e2e:web, e2e:android-expo, e2e:ios-bare, e2e:ios-expo
+bun run e2e:local          # web, android-bare and ios-bare side by side
 ```
 
 It rebuilds `lib/` and the app (`build:e2e:*` in the app's `package.json`, which CI runs too), then runs
-`bun verify --e2e e2e` with `E2E_TARGET`. That command on its own tests the last build. On macOS the stage waits for e2e runs in other worktrees, because port 4318 is shared.
+`bunx e2e run --target <target>`. That command on its own tests the last build. The `e2e:*` scripts (macOS) wait for e2e runs in other worktrees, because port 4318 is shared.
 
 Web needs a Playwright Chromium once (`bunx e2e-web install chromium`); the runner exports and serves the Expo app itself
 (below). The Expo app (`example-expo/`) is CNG: `android/` and `ios/` are generated, not committed.
@@ -44,10 +45,8 @@ exports through `startReactNativeSdk` and the Kotlin or Swift core. One file for
 the two init paths are equivalent. A scenario that only one app can run names targets (`android-bare`) instead of
 platforms in `targets`.
 
-**Fixtures by target kind.** `harness.ts` has two chains: `test` (device targets: its auto `installed`
-fixture and `target` name `device`, so every `test(…)` passes `{platforms: MOBILE}`) and `webTest` (a fresh browser
-context per test; `target` is the platform, `web`). `anyTarget(title, body)` registers one body on both; e2e titles must
-be unique, so the web copy is `web › <title>`.
+**Fixtures.** `harness.ts` extends one `test` for every target, typed from `e2e.config.ts`: `device` is undefined on web and `browser` on
+mobile. A test for one kind passes `platforms` (`MOBILE`). Titles must be unique, so the web copy of a mobile test is `web › <title>`.
 
 **TestNative.** `cross-*` scenarios call `ctx.native`, the example-only Nitro HybridObject in
 `example/modules/test-native/` (own `nitro.json`, podspec, `build.gradle`; autolinked through
@@ -71,7 +70,10 @@ so explicit times, default times and `addEvent(name, perfNumber)` stay correct. 
 `performance.now()` values into wall-clock with `timeOrigin` alone (e.g. `@opentelemetry/core` `hrTime()` without
 an argument) can be off by that skew on iOS.
 
-The fake collector listens on port 4318; the app reaches it at `10.0.2.2` (Android emulator) or `localhost` (iOS simulator).
+One fake collector serves every target of a run on port 4318; the app reaches it at `10.0.2.2` (Android emulator) or `localhost` (iOS simulator).
+It is a [service](https://e2e.com/docs/services) in `e2e.config.ts`, so the runner starts and stops it and tests call its functions. It keeps one scenario per platform and
+tells platforms apart by `telemetry.sdk.language` in the resource. Every target therefore gets one worker; `--workers 3` runs three platforms side by side. Never run two targets of
+one platform with it: they share the scenario and the device.
 
 ## CI
 
@@ -215,7 +217,7 @@ HybridObjects: no native `testMode` line, scenarios get no `native`).
   `process`). That one form is what the Babel plugin (`example/inlineTestMode.js`, on every platform) and Jest's real
   `process` both see. The e2e config builds with `OTEL_TEST_MODE=1`.
 - **Runner:** the `web` target (`web({browser: 'chromium'})`) starts `bun run web:e2e` in `example-expo/`
-  (`expo export -p web` + `expo serve` on `localhost:4173`); its log is `verify/e2e/.e2e/logs/web.log`. `app.restart()`
+  (`expo export -p web` + `expo serve` on `localhost:4173`); its log is `.e2e/logs/web.log`. `app.restart()`
   opens a new page, the cold start. The collector answers CORS (`OPTIONS` 204, `allow-headers: *`).
 - **Probe:** `babel-preset-expo` keeps native `async` on web; `example-expo/babel.config.js` adds the two async
   plugins for the web platform, so the bundle has no native `async`/`for await`; no `com.callstack.context.degraded`
@@ -329,7 +331,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
   cd example/ios && OTEL_TEST_MODE=1 xcodebuild -workspace OpenTelemetryExample.xcworkspace -scheme OpenTelemetryExample \
     -configuration Debug -sdk iphonesimulator -derivedDataPath build build
   cd example && OTEL_TEST_MODE=1 bunx react-native start   # keep running; Android also: adb reverse tcp:8081 tcp:8081
-  E2E_DEV=1 bunx e2e run --config verify/e2e/e2e.config.ts --target android-dev,ios-dev fast-refresh-idempotent
+  E2E_DEV=1 bunx e2e run --target android-dev --grep=fast-refresh-idempotent   # then ios-dev: both edit the same file
   ```
 
   If watchman reports recrawls, restart Metro: a dead watch never delivers the edit.

@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {expect} from 'e2e';
-import {anyTarget, anyTargetWith, expectScenario} from './harness';
+import {expectScenario, test, withLaunchOptions} from './harness';
 
-anyTarget('export-headers', async ({app, screen, collector, target}) => {
+test('export-headers', async ({app, screen, collector, target}) => {
   await expectScenario('export-headers', target, {app, screen, collector});
   const raw = path.join(import.meta.dirname, '..', 'artifacts', 'raw', `export-headers.${target.split('-')[0]}`);
   const files = fs.readdirSync(raw).filter(f => f.endsWith('.headers.json'));
@@ -13,6 +13,8 @@ anyTarget('export-headers', async ({app, screen, collector, target}) => {
   expect(headersOf('metrics').map(h => [h['x-api-key'], h['x-dataset']])).toEqual([['test', 'test']]);
 });
 
-anyTargetWith('metrics-off', {metrics: 'off'}, async ({app, screen, collector, target, launch}) => {
-  await expectScenario('metrics-off', target, {app, screen, collector}, {launch});
+test('metrics-off', async ({app, screen, collector, target, device, browser}) => {
+  await withLaunchOptions({device, browser}, target, {metrics: 'off'}, launch =>
+    expectScenario('metrics-off', target, {app, screen, collector}, {launch}),
+  );
 });

@@ -1,35 +1,29 @@
 import {execFileSync, spawn} from 'node:child_process';
-import path from 'node:path';
-import {test as mobileBase} from '@e2e-dev/mobile';
-import {test as webBase} from '@e2e-dev/web';
-import {describe, expect, type App, type Screen} from 'e2e';
+import type {Device} from '@e2e-dev/mobile';
+import type {Browser} from '@e2e-dev/web';
+import {expect, test as base, type App, type Screen, type ServiceValue} from 'e2e';
+import type config from '../../e2e.config';
 import {TEST_SESSION_TIMEOUTS} from '../../src/internal/testMode';
+import {COLLECTOR_PORT, type startCollector} from '../harness/collector';
+import {assertExpected} from '../harness/compare';
 import type {Target} from '../harness/scenario';
+import {allScenarios} from '../scenarios';
 
 if (process.env.VERIFY_UPDATE === '1')
-  throw new Error('verify/e2e is compare-only: unset VERIFY_UPDATE (`bun verify --update --e2e` already does)');
-
-const verifyDir = path.join(import.meta.dirname, '..');
-process.env.VERIFY_DIR = verifyDir;
-(globalThis as any).__dirname ??= path.join(verifyDir, 'harness');
-
-const {startCollector} = await import('../harness/collector');
-const {compareToExpected} = await import('../harness/compare');
-export const {allScenarios} = await import('../scenarios');
-type Collector = Awaited<ReturnType<typeof startCollector>>;
+  throw new Error('verify/e2e is compare-only: unset VERIFY_UPDATE');
 
 const LONG_PRESS_MS = 2500;
 const ANDROID_OPTION_FILES = '/sdcard/Android/data/opentelemetry.example/files/otel-';
 
 type LaunchOptions = Readonly<Record<string, string>>;
-export type Device = Parameters<Parameters<typeof mobileBase>[2]>[0]['device'];
 
 export async function withLaunchOptions(
-  device: Device,
+  {device, browser}: {device?: Device; browser?: Browser},
   target: string,
   options: LaunchOptions,
   body: (launch: () => Promise<void>) => Promise<void>,
 ) {
+  if (!device) return body(async () => void (await browser!.goto(`/?${new URLSearchParams(options)}`)));
   const {deviceId} = device.unstable_raw;
   const shell = (cmd: string) => execFileSync('adb', ['-s', deviceId, 'shell', cmd]);
   const android = platformOf(target) === 'android';
@@ -46,35 +40,19 @@ export async function withLaunchOptions(
   }
 }
 
-export const COLLECTOR_PORT = 4318;
-
 export const bundleIdOf = (targetName: string) => (targetName.endsWith('-expo') ? 'opentelemetry.example.expo' : 'opentelemetry.example');
 
 export const platformOf = (targetName: string) => targetName.split('-')[0] as 'android' | 'ios' | 'web';
 
-export const MOBILE = ['android', 'ios'];
+export const MOBILE = ['android', 'ios'] as const;
 
-const collector = [
-  async ({}, use: (c: Collector) => Promise<void>) => {
-    const c = await startCollector({port: COLLECTOR_PORT, artifactsDir: path.join(verifyDir, 'artifacts')});
-    await use(c);
-    await c.close();
-  },
-  {scope: 'worker'},
-] as const;
+type Collector = ServiceValue<Awaited<ReturnType<typeof startCollector>>['web']>;
 
-export const webTest = webBase.extend<{target: string}, {collector: Collector}>({
-  collector,
-  target: async ({platform, browser}, use) => {
-    await browser.route('**/echo', route => route.continue({url: `http://localhost:${COLLECTOR_PORT}/echo`}));
-    await use(platform);
-  },
-});
-
-export const test = mobileBase.extend<{target: string}, {collector: Collector; installed: void}>({
-  collector,
+export const test = base.extend<{target: string}, {collector: Collector; installed: void}, typeof config>({
+  collector: [async ({platform, services}, use) => use(services.collector[platform]), {scope: 'worker'}],
   installed: [
     async ({device}, use) => {
+      if (!device) return use();
       const {app} = await device.installApp();
       if (device.unstable_raw.session.includes('android'))
         execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `rm -f ${ANDROID_OPTION_FILES}*`]);
@@ -85,35 +63,15 @@ export const test = mobileBase.extend<{target: string}, {collector: Collector; i
     },
     {scope: 'worker', auto: true},
   ],
-  target: async ({device}, use) => {
-    await use(device.unstable_raw.session.replace(/^e2e-/, '').replace(/-\d+$/, ''));
+  target: async ({platform, device, browser}, use) => {
+    await browser?.route('**/echo', route => route.continue({url: `http://localhost:${COLLECTOR_PORT}/echo`}));
+    await use(device?.unstable_raw.session.replace(/^e2e-/, '').replace(/-\d+$/, '') ?? platform);
   },
 });
 
-type Fixtures = {app: App; screen: Screen; collector: Collector; target: string};
-
-export function anyTarget(title: string, body: (f: Fixtures) => Promise<void>) {
-  test(title, {platforms: MOBILE}, async ({app, screen, collector, target}) => body({app, screen, collector, target}));
-  describe('web', {platforms: ['web']}, () =>
-    webTest(title, async ({app, screen, collector, target}) => body({app, screen, collector, target})),
-  );
-}
-
-export function anyTargetWith(title: string, options: LaunchOptions, body: (f: Fixtures & {device?: Device; launch: () => Promise<void>}) => Promise<void>) {
-  test(title, {platforms: MOBILE}, ({app, screen, collector, target, device}) =>
-    withLaunchOptions(device, target, options, launch => body({app, screen, collector, target, device, launch})),
-  );
-  describe('web', {platforms: ['web']}, () =>
-    webTest(title, async ({app, screen, collector, target, browser}) => {
-      const launch = () => browser.goto(`/?${new URLSearchParams(options)}`);
-      await body({app, screen, collector, target, launch});
-    }),
-  );
-}
-
 export type ScenarioSteps = {
   launch?: () => Promise<void>;
-  afterBegin?: () => void;
+  afterBegin?: () => void | Promise<void>;
   afterTap?: () => Promise<void>;
   crashes?: boolean;
   doneTimeout?: number;
@@ -137,8 +95,8 @@ export async function expectScenario(
   test.skip(!s.targets.includes(platformOf(target)) && !s.targets.includes(target as Target), `${name} does not run on ${target}`);
   await (steps.launch ? steps.launch() : restartOnResponsiveDevice(app));
 
-  collector.begin(name, platformOf(target), s.automaticScopes);
-  steps.afterBegin?.();
+  await collector.begin(name, s.automaticScopes);
+  await steps.afterBegin?.();
   let actual;
   try {
     const button = screen.getByTestId(`scenario-${name}`);
@@ -148,14 +106,13 @@ export async function expectScenario(
     for (const id of s.taps) await screen.getByTestId(id).tap();
     for (const id of s.longPresses) await screen.getByTestId(id).longPress({duration: LONG_PRESS_MS});
     await steps.afterTap?.();
-    if (steps.crashes) await until(() => collector.received() > 0, 15_000);
+    if (steps.crashes) await expect.poll(() => collector.received(), {timeout: 15_000}).toBeGreaterThan(0);
     else await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});
     await steps.afterDone?.();
   } finally {
     actual = await collector.end();
   }
-  const r = compareToExpected(name, platformOf(target), actual, {draft: process.env.VERIFY_E2E_DRAFT === '1'});
-  if (!r.ok) throw new Error('\n' + r.report);
+  assertExpected(name, platformOf(target), actual, {draft: process.env.VERIFY_E2E_DRAFT === '1'});
 }
 
 export async function tapFlush(screen: Screen, n: number, timeout = 10_000) {
@@ -175,16 +132,10 @@ export async function goAwayAndBack(device: Device, screen: Screen, target: stri
   await open().catch(open);
 }
 
-export async function until(ok: () => boolean, timeoutMs: number): Promise<boolean> {
-  const end = Date.now() + timeoutMs;
-  while (!ok() && Date.now() < end) await new Promise(r => setTimeout(r, 250));
-  return ok();
-}
-
 export const DUPLICATE_OR_LEFTOVER_MS = 5_000;
 
 export const relaunchAsNewVersion = (app: App, device: Device, target: string) =>
-  target.endsWith('-expo') ? app.restart() : withLaunchOptions(device, target, {'service-version': '2'}, launch => launch());
+  target.endsWith('-expo') ? app.restart() : withLaunchOptions({device}, target, {'service-version': '2'}, launch => launch());
 
 export async function appExit(device: Device, target: string) {
   const {deviceId} = device.unstable_raw;
@@ -192,7 +143,7 @@ export async function appExit(device: Device, target: string) {
     platformOf(target) === 'android'
       ? execFileSync('adb', ['-s', deviceId, 'shell', 'ps -A -o NAME'], {encoding: 'utf8'})
       : execFileSync('xcrun', ['simctl', 'spawn', deviceId, 'launchctl', 'list'], {encoding: 'utf8'});
-  return until(() => !processes().split(/[\s:[]+/).includes(bundleIdOf(target)), 15_000);
+  await expect.poll(() => processes().split(/[\s:[]+/), {timeout: 0}).not.toContain(bundleIdOf(target));
 }
 
 const iosStreams = new Map<string, {lines: string[]}>();

@@ -1,4 +1,5 @@
-import {allScenarios, anyTarget, expectScenario} from './harness';
+import {allScenarios} from '../scenarios';
+import {expectScenario, test} from './harness';
 
 const OWN_FILE = new Set([
   'collector-down',
@@ -35,7 +36,7 @@ const OWN_FILE = new Set([
 ]);
 
 for (const s of allScenarios().filter(s => s.runners.includes('e2e') && !s.pending && !OWN_FILE.has(s.name))) {
-  anyTarget(s.name, async ({app, screen, collector, target}) => {
+  test(s.name, async ({app, screen, collector, target}) => {
     await expectScenario(s.name, target, {app, screen, collector});
   });
 }
