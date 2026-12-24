@@ -1,10 +1,11 @@
-import type {AttributeValue, HrTime, Span, SpanContext, Tracer, TracerOptions} from '@opentelemetry/api';
+import type {AttributeValue, HrTime, Meter, Span, SpanContext, Tracer, TracerOptions} from '@opentelemetry/api';
 import type {UserActionInstrumentationConfig} from '../../src/user-action/UserActionInstrumentationBase';
 
 export interface TestNative {
   doWork(traceparent: string, start: HrTime, end: HrTime): string;
   request(url: string, traceparent: string): Promise<string>;
   crash(kind: string): void;
+  count(meter: string, name: string, value: number, attributes: Record<string, string>): void;
 }
 
 export type ScenarioNavigation = {
@@ -19,6 +20,7 @@ export type ScenarioCtx = {
   renderCrash?: () => void;
   tracer: Tracer;
   getTracer(name: string, version?: string, options?: TracerOptions): Tracer;
+  getMeter(name: string, version?: string): Meter;
   at(us: number): HrTime;
   native?: TestNative;
   echoUrl?: string;

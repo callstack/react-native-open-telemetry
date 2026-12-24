@@ -24,7 +24,9 @@ func startOtel() {
     c.diskBuffering = .init(enabled: testOption("disk-buffering") != "off")
     c.export = .init(headers: ["x-api-key": "test"],
                      traces: .init(url: testOption("export-url") ?? "http://localhost:4318/v1/traces"),
-                     logs: .init(url: "http://localhost:4318/v1/logs"))
+                     logs: .init(url: "http://localhost:4318/v1/logs"),
+                     metrics: testOption("metrics") == "off"
+                       ? nil : .init(url: "http://localhost:4318/v1/metrics", headers: ["x-dataset": "test"]))
   }
   _ = RNOtel.tracer("opentelemetry.example")
 }

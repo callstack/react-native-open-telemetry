@@ -1,0 +1,157 @@
+{
+  "resourceSpans": [],
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "shop.cart",
+            "version": "1.2.0"
+          },
+          "metrics": [
+            {
+              "name": "cart.adds",
+              "description": "Items added",
+              "unit": "{item}",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "5",
+                    "attributes": [
+                      {
+                        "key": "screen",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "1",
+                    "attributes": [
+                      {
+                        "key": "screen",
+                        "value": {
+                          "stringValue": "home"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
+            },
+            {
+              "name": "cart.load",
+              "unit": "s",
+              "histogram": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "count": "3",
+                    "sum": 4.5625,
+                    "bucketCounts": [
+                      "1",
+                      "1",
+                      "1"
+                    ],
+                    "explicitBounds": [
+                      0.1,
+                      1
+                    ],
+                    "min": 0.0625,
+                    "max": 4
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            },
+            {
+              "name": "cart.size",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "-2"
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            },
+            {
+              "name": "cart.value",
+              "unit": "USD",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asDouble": 9.5
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "shop.device"
+          },
+          "metrics": [
+            {
+              "name": "device.battery",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "80",
+                    "attributes": [
+                      {
+                        "key": "plugged",
+                        "value": {
+                          "boolValue": true
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "name": "device.volume",
+              "gauge": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asDouble": 0.25
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

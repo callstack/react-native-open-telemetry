@@ -43,6 +43,18 @@ test('normalize pins what differs per run and platform on HTTP client spans', ()
   expect(normalize([http('10.0.2.2', '4318', '1', 'xhr')])).toEqual(normalize([http('localhost', '4173', '2', 'fetch')]));
 });
 
+test('normalize keeps the latest export of a cumulative series, a new series after a restart, and a batch sent twice', () => {
+  const counter = (start: string, time: string, asInt: string) => ({
+    resourceMetrics: [{resource: res, scopeMetrics: [{scope: {name: 'm'}, metrics: [
+      {name: 'taps', sum: {isMonotonic: true, dataPoints: [{startTimeUnixNano: start, timeUnixNano: time, asInt}]}},
+    ]}]}],
+  });
+  const out = normalize([counter('1', '3', '4'), counter('1', '2', '1'), counter('5', '6', '1'), counter('5', '6', '1')]);
+  expect(out.resourceMetrics![0].scopeMetrics[0].metrics).toEqual([
+    {name: 'taps', sum: {isMonotonic: true, dataPoints: ['4', '1', '1'].map(asInt => ({startTimeUnixNano: 'now', timeUnixNano: 'now', asInt}))}},
+  ]);
+});
+
 test('normalize never changes a value', () => {
   const input = [req(span('02', ['b', 'a']), span('01', ['z']))];
   const before = JSON.parse(JSON.stringify(input));

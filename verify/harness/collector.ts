@@ -10,7 +10,7 @@ export type Collector = {
   begin(scenario: string, platform: string): void;
   end(): Promise<OtlpJson>;
   refuse(status: number, count: number): void;
-  received(): number;
+  received(signal?: Signal): number;
   close(): Promise<void>;
 };
 
@@ -24,7 +24,7 @@ export async function startCollector(
   opts: {port?: number; artifactsDir?: string} = {},
 ): Promise<Collector> {
   const dir = opts.artifactsDir ?? path.join(__dirname, '..', 'artifacts');
-  let cur: {name: string; requests: OtlpJson[]; n: number} | null = null;
+  let cur: {name: string; requests: {signal: Signal; json: OtlpJson}[]} | null = null;
   let refusal = {status: 0, count: 0};
 
   const server = http.createServer((req, res) => {
@@ -43,7 +43,7 @@ export async function startCollector(
         if (req.headers['content-encoding'] === 'gzip') body = zlib.gunzipSync(body);
         const route = `${req.method} ${req.url?.split('?')[0]}`;
         if (req.method === 'OPTIONS') return send(204);
-        const signal = /^POST \/v1\/(traces|logs)$/.exec(route)?.[1] as Signal | undefined;
+        const signal = /^POST \/v1\/(traces|logs|metrics)$/.exec(route)?.[1] as Signal | undefined;
         if (signal) {
           if (refusal.count > 0) {
             refusal.count--;
@@ -53,17 +53,17 @@ export async function startCollector(
           const json = toOtlpJson(isJson ? JSON.parse(body.toString()) : decodeRequest(body, signal), signal);
           if (cur) {
             const raw = path.join(dir, 'raw', cur.name);
+            const n = cur.requests.length;
             fs.mkdirSync(raw, {recursive: true});
             fs.writeFileSync(
-              path.join(raw, `${cur.n}.${isJson ? 'json' : 'pb'}`),
+              path.join(raw, `${n}.${isJson ? 'json' : 'pb'}`),
               body,
             );
             fs.writeFileSync(
-              path.join(raw, `${cur.n}.headers.json`),
+              path.join(raw, `${n}.${signal}.headers.json`),
               JSON.stringify(req.headers, null, 2),
             );
-            cur.n++;
-            cur.requests.push(json);
+            cur.requests.push({signal, json});
           }
           return send(200, {});
         }
@@ -99,12 +99,12 @@ export async function startCollector(
         if (typeof v !== 'string' || !/^[\w.-]+$/.test(v) || v.includes('..'))
           throw new Error(`collector: bad scenario/platform name ${JSON.stringify(v)}`);
       refusal = {status: 0, count: 0};
-      cur = {name: `${scenario}.${platform}`, requests: [], n: 0};
+      cur = {name: `${scenario}.${platform}`, requests: []};
       fs.rmSync(path.join(dir, 'raw', cur.name), {recursive: true, force: true});
     },
     async end() {
       if (!cur) throw new Error('collector: end() without begin()');
-      const out = normalize(cur.requests);
+      const out = normalize(cur.requests.map(r => r.json));
       fs.mkdirSync(dir, {recursive: true});
       fs.writeFileSync(
         path.join(dir, `${cur.name}.otlp.json`),
@@ -116,7 +116,7 @@ export async function startCollector(
     refuse(status, count) {
       refusal = {status, count};
     },
-    received: () => cur?.n ?? 0,
+    received: signal => cur?.requests.filter(r => !signal || r.signal === signal).length ?? 0,
     close: () =>
       new Promise<void>(r => {
         server.closeAllConnections();

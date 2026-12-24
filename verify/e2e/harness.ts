@@ -81,6 +81,7 @@ export const test = mobileBase.extend<{target: string}, {collector: Collector; i
       await device.openApp(app);
       await device.closeApp();
       await use();
+      await device.closeApp();
     },
     {scope: 'worker', auto: true},
   ],

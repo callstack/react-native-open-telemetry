@@ -1,8 +1,8 @@
 import path from 'path';
 import protobuf from 'protobufjs';
 
-export type OtlpJson = {resourceSpans?: any[]; resourceLogs?: any[]};
-export type Signal = 'traces' | 'logs';
+export type OtlpJson = {resourceSpans?: any[]; resourceLogs?: any[]; resourceMetrics?: any[]};
+export type Signal = 'traces' | 'logs' | 'metrics';
 type ExportServiceRequest = Record<string, any>;
 
 const root = new protobuf.Root();
@@ -11,10 +11,12 @@ root.resolvePath = (_origin, target) =>
 root.loadSync([
   'opentelemetry/proto/collector/trace/v1/trace_service.proto',
   'opentelemetry/proto/collector/logs/v1/logs_service.proto',
+  'opentelemetry/proto/collector/metrics/v1/metrics_service.proto',
 ]);
 const REQUESTS: Record<Signal, protobuf.Type> = {
   traces: root.lookupType('opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest'),
   logs: root.lookupType('opentelemetry.proto.collector.logs.v1.ExportLogsServiceRequest'),
+  metrics: root.lookupType('opentelemetry.proto.collector.metrics.v1.ExportMetricsServiceRequest'),
 };
 
 export const decodeRequest = (buf: Uint8Array, signal: Signal = 'traces'): ExportServiceRequest =>

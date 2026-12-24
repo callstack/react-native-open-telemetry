@@ -7,6 +7,7 @@ const OWN_FILE = new Set([
   'background-flush',
   'fast-refresh-idempotent',
   'export-headers',
+  'metrics-off',
   'global-attributes-after-reload',
   'session-rotation',
   'sampling-off',

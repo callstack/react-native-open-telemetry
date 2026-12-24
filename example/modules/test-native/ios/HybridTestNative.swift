@@ -23,6 +23,11 @@ class HybridTestNative: HybridTestNativeSpec {
     return .async { try await OpenTelemetry.instance.contextProvider.withActiveSpan(parentSpan, send) }
   }
 
+  func count(meter: String, name: String, value: Double, attributes: Dictionary<String, String>) throws {
+    var counter = RNOtel.meter(meter).counterBuilder(name: name).build()
+    counter.add(value: Int(value), attributes: attributes.mapValues(AttributeValue.string))
+  }
+
   func reload() throws {
     DispatchQueue.main.async { RCTTriggerReloadCommandListeners("verify") }
   }
