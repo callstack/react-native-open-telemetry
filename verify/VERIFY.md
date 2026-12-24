@@ -45,10 +45,8 @@ exports through `startReactNativeSdk` and the Kotlin or Swift core. One file for
 the two init paths are equivalent. A scenario that only one app can run names targets (`android-bare`) instead of
 platforms in `targets`.
 
-**Fixtures by target kind.** `harness.ts` has two chains: `test` (device targets: its auto `installed`
-fixture and `target` name `device`, so every `test(…)` passes `{platforms: MOBILE}`) and `webTest` (a fresh browser
-context per test; `target` is the platform, `web`). `anyTarget(title, body)` registers one body on both; e2e titles must
-be unique, so the web copy is `web › <title>`.
+**Fixtures.** `harness.ts` extends one `test` for every target, typed from `e2e.config.ts`: `device` is undefined on web and `browser` on
+mobile. A test for one kind passes `platforms` (`MOBILE`). Titles must be unique, so the web copy of a mobile test is `web › <title>`.
 
 **TestNative.** `cross-*` scenarios call `ctx.native`, the example-only Nitro HybridObject in
 `example/modules/test-native/` (own `nitro.json`, podspec, `build.gradle`; autolinked through

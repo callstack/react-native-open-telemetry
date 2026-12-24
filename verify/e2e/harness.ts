@@ -1,7 +1,8 @@
 import {execFileSync, spawn} from 'node:child_process';
-import {test as mobileBase} from '@e2e-dev/mobile';
-import {test as webBase} from '@e2e-dev/web';
-import {describe, expect, type App, type Screen, type ServiceValue} from 'e2e';
+import type {Device} from '@e2e-dev/mobile';
+import type {Browser} from '@e2e-dev/web';
+import {expect, test as base, type App, type Screen, type ServiceValue} from 'e2e';
+import type config from '../../e2e.config';
 import {TEST_SESSION_TIMEOUTS} from '../../src/internal/testMode';
 import {COLLECTOR_PORT, type startCollector} from '../harness/collector';
 import {assertExpected} from '../harness/compare';
@@ -11,20 +12,18 @@ import {allScenarios} from '../scenarios';
 if (process.env.VERIFY_UPDATE === '1')
   throw new Error('verify/e2e is compare-only: unset VERIFY_UPDATE');
 
-export {allScenarios};
-
 const LONG_PRESS_MS = 2500;
 const ANDROID_OPTION_FILES = '/sdcard/Android/data/opentelemetry.example/files/otel-';
 
 type LaunchOptions = Readonly<Record<string, string>>;
-type Device = Parameters<Parameters<typeof mobileBase>[2]>[0]['device'];
 
 export async function withLaunchOptions(
-  device: Device,
+  {device, browser}: {device?: Device; browser?: Browser},
   target: string,
   options: LaunchOptions,
   body: (launch: () => Promise<void>) => Promise<void>,
 ) {
+  if (!device) return body(async () => void (await browser!.goto(`/?${new URLSearchParams(options)}`)));
   const {deviceId} = device.unstable_raw;
   const shell = (cmd: string) => execFileSync('adb', ['-s', deviceId, 'shell', cmd]);
   const android = platformOf(target) === 'android';
@@ -45,29 +44,15 @@ export const bundleIdOf = (targetName: string) => (targetName.endsWith('-expo') 
 
 export const platformOf = (targetName: string) => targetName.split('-')[0] as 'android' | 'ios' | 'web';
 
-export const MOBILE = ['android', 'ios'];
+export const MOBILE = ['android', 'ios'] as const;
 
-type Collectors = ServiceValue<Awaited<ReturnType<typeof startCollector>>>;
-type Collector = Collectors['web'];
+type Collector = ServiceValue<Awaited<ReturnType<typeof startCollector>>['web']>;
 
-const collector = [
-  async ({platform, services}: {platform: string; services: Record<string, any>}, use: (c: Collector) => Promise<void>) =>
-    use(services.collector[platform]),
-  {scope: 'worker'},
-] as const;
-
-export const webTest = webBase.extend<{target: string}, {collector: Collector}>({
-  collector,
-  target: async ({platform, browser}, use) => {
-    await browser.route('**/echo', route => route.continue({url: `http://localhost:${COLLECTOR_PORT}/echo`}));
-    await use(platform);
-  },
-});
-
-export const test = mobileBase.extend<{target: string}, {collector: Collector; installed: void}>({
-  collector,
+export const test = base.extend<{target: string}, {collector: Collector; installed: void}, typeof config>({
+  collector: [async ({platform, services}, use) => use(services.collector[platform]), {scope: 'worker'}],
   installed: [
     async ({device}, use) => {
+      if (!device) return use();
       const {app} = await device.installApp();
       if (device.unstable_raw.session.includes('android'))
         execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `rm -f ${ANDROID_OPTION_FILES}*`]);
@@ -78,31 +63,11 @@ export const test = mobileBase.extend<{target: string}, {collector: Collector; i
     },
     {scope: 'worker', auto: true},
   ],
-  target: async ({device}, use) => {
-    await use(device.unstable_raw.session.replace(/^e2e-/, '').replace(/-\d+$/, ''));
+  target: async ({platform, device, browser}, use) => {
+    await browser?.route('**/echo', route => route.continue({url: `http://localhost:${COLLECTOR_PORT}/echo`}));
+    await use(device?.unstable_raw.session.replace(/^e2e-/, '').replace(/-\d+$/, '') ?? platform);
   },
 });
-
-type Fixtures = {app: App; screen: Screen; collector: Collector; target: string};
-
-export function anyTarget(title: string, body: (f: Fixtures) => Promise<void>) {
-  test(title, {platforms: MOBILE}, async ({app, screen, collector, target}) => body({app, screen, collector, target}));
-  describe('web', {platforms: ['web']}, () =>
-    webTest(title, async ({app, screen, collector, target}) => body({app, screen, collector, target})),
-  );
-}
-
-export function anyTargetWith(title: string, options: LaunchOptions, body: (f: Fixtures & {device?: Device; launch: () => Promise<void>}) => Promise<void>) {
-  test(title, {platforms: MOBILE}, ({app, screen, collector, target, device}) =>
-    withLaunchOptions(device, target, options, launch => body({app, screen, collector, target, device, launch})),
-  );
-  describe('web', {platforms: ['web']}, () =>
-    webTest(title, async ({app, screen, collector, target, browser}) => {
-      const launch = () => browser.goto(`/?${new URLSearchParams(options)}`);
-      await body({app, screen, collector, target, launch});
-    }),
-  );
-}
 
 export type ScenarioSteps = {
   launch?: () => Promise<void>;
@@ -141,7 +106,7 @@ export async function expectScenario(
     for (const id of s.taps) await screen.getByTestId(id).tap();
     for (const id of s.longPresses) await screen.getByTestId(id).longPress({duration: LONG_PRESS_MS});
     await steps.afterTap?.();
-    if (steps.crashes) await until(async () => (await collector.received()) > 0, 15_000);
+    if (steps.crashes) await expect.poll(() => collector.received(), {timeout: 15_000}).toBeGreaterThan(0);
     else await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});
     await steps.afterDone?.();
   } finally {
@@ -167,16 +132,10 @@ export async function goAwayAndBack(device: Device, screen: Screen, target: stri
   await open().catch(open);
 }
 
-export async function until(ok: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  const end = Date.now() + timeoutMs;
-  while (!(await ok()) && Date.now() < end) await new Promise(r => setTimeout(r, 250));
-  return ok();
-}
-
 export const DUPLICATE_OR_LEFTOVER_MS = 5_000;
 
 export const relaunchAsNewVersion = (app: App, device: Device, target: string) =>
-  target.endsWith('-expo') ? app.restart() : withLaunchOptions(device, target, {'service-version': '2'}, launch => launch());
+  target.endsWith('-expo') ? app.restart() : withLaunchOptions({device}, target, {'service-version': '2'}, launch => launch());
 
 export async function appExit(device: Device, target: string) {
   const {deviceId} = device.unstable_raw;
@@ -184,7 +143,7 @@ export async function appExit(device: Device, target: string) {
     platformOf(target) === 'android'
       ? execFileSync('adb', ['-s', deviceId, 'shell', 'ps -A -o NAME'], {encoding: 'utf8'})
       : execFileSync('xcrun', ['simctl', 'spawn', deviceId, 'launchctl', 'list'], {encoding: 'utf8'});
-  await until(() => !processes().split(/[\s:[]+/).includes(bundleIdOf(target)), 15_000);
+  await expect.poll(() => processes().split(/[\s:[]+/), {timeout: 15_000}).not.toContain(bundleIdOf(target));
 }
 
 const iosStreams = new Map<string, {lines: string[]}>();

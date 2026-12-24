@@ -93,7 +93,7 @@ sessions own the ones already booted.
 | `strictly deep-equal`, then `+ actual - expected` | the SDK is wrong: fix the code. The expected file changes only when the intended output changed, and the author reviews it |
 | exit 3, or only `xcrun` and action timeouts | the device or the port: read the first error, fix it, run again. It says nothing about the code |
 | `git diff --exit-code nitrogen/` | generated code changed: commit `nitrogen/` |
-| `npm pack is missing` | `lib/` is stale: `bun run prepare` |
+| `the npm package has everything an app needs` fails | `lib/` is stale: `bun run prepare` |
 | a red CI job | check the base branch. If it is red too, find its first red commit and fix that first |
 
 Never get to green with a skip, a retry, a longer timeout, a removed target or an edited expected file.

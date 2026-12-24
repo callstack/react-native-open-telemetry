@@ -46,16 +46,14 @@ const OKHTTP_ONLY = ['network.peer.address', 'network.peer.port', 'network.proto
 const URL_SESSION_ONLY = ['http.request.body.size', 'http.response.body.size', 'network.connection.type', 'url.path', 'url.scheme'];
 const without = (keys: string[], attributes: any[]) => attributes.filter(({key}) => !keys.includes(key));
 
-function iosView(e: any, a: any): [any, any] {
-  e = structuredClone(e);
-  a = structuredClone(a);
+function iosView(e: any, a: any) {
   delete e.scopeSchemaUrl;
   if (e.severityNumber) {
     if (a.severityText === IOS_SEVERITY_TEXT[a.severityNumber]) delete a.severityText;
-    return [e, a];
+    return;
   }
   for (const attribute of e.attributes ?? []) if (attribute.key === 'android.app.state') attribute.key = 'ios.app.state';
-  if (!e.spanId) return [e, a];
+  if (!e.spanId) return;
   if (e.scope.name === OKHTTP) {
     e.scope = URL_SESSION;
     e.attributes = without(OKHTTP_ONLY, e.attributes);
@@ -69,10 +67,10 @@ function iosView(e: any, a: any): [any, any] {
   }
   for (const k of TIME_KEYS) snapTime(e, a, k);
   (e.events ?? []).forEach((ev: any, i: number) => snapTime(ev, a.events?.[i], 'timeUnixNano'));
-  return [e, a];
 }
 
-const withoutUndefined = (o: unknown) => JSON.parse(JSON.stringify(o));
+const readable = (o: unknown) =>
+  JSON.parse(JSON.stringify(o), (k, v) => (k === 'attributes' ? Object.fromEntries(v.map((a: any) => [a.key, a.value])) : v));
 
 export function assertExpected(scenario: string, platform: Platform, otlp: OtlpJson, {draft = false}: {draft?: boolean} = {}) {
   const file = path.join(process.env.VERIFY_DIR ?? 'verify', 'expected', `${scenario}.otlp.json`);
@@ -84,6 +82,6 @@ export function assertExpected(scenario: string, platform: Platform, otlp: OtlpJ
   const expected = spansOf(JSON.parse(fs.readFileSync(file, 'utf8')));
   const actual = spansOf(otlp);
   if (platform === 'ios')
-    for (const id in expected) if (actual[id]) [expected[id], actual[id]] = iosView(expected[id], actual[id]);
-  assert.deepStrictEqual(withoutUndefined(actual), withoutUndefined(expected));
+    for (const id in expected) if (actual[id]) iosView(expected[id], actual[id]);
+  assert.deepStrictEqual(readable(actual), readable(expected));
 }

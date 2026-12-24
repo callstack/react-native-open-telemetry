@@ -1,7 +1,8 @@
 import {execFileSync} from 'node:child_process';
 import {chmodSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
-import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, until, wait, withLaunchOptions} from './harness';
+import {expect} from 'e2e';
+import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './harness';
 
 const FATAL_CRASH_MS = 4_000;
 
@@ -12,8 +13,8 @@ test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collecto
     afterDone: async () => {
       await relaunchAsNewVersion(app, device, target);
       await collector.refuse(503, 0);
-      const allReceived = async () => (await Promise.all((['traces', 'logs', 'metrics'] as const).map(collector.received))).every(n => n > 0);
-      await until(allReceived, 30_000);
+      for (const signal of ['traces', 'logs', 'metrics'] as const)
+        await expect.poll(() => collector.received(signal), {timeout: 30_000}).toBeGreaterThan(0);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });
@@ -40,7 +41,7 @@ test('disk-rejected-batch', {platforms: MOBILE}, async ({app, screen, collector,
 
 test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
-    launch: () => withLaunchOptions(device, target, {'disk-buffering': 'off'}, launch => launch()),
+    launch: () => withLaunchOptions({device}, target, {'disk-buffering': 'off'}, launch => launch()),
     afterBegin: () => collector.refuse(503, Infinity),
     afterDone: async () => {
       await app.restart();
@@ -59,7 +60,7 @@ for (const [title, exportUrl] of [['disk-buffering-turned-off', {}], ['disk-buff
           await screen.getByTestId('scenario-crash-ios-signal').tap();
           await appExit(device, target);
         }
-        await withLaunchOptions(device, target, {'disk-buffering': 'off', ...exportUrl}, launch => launch());
+        await withLaunchOptions({device}, target, {'disk-buffering': 'off', ...exportUrl}, launch => launch());
         await collector.refuse(503, 0);
         await wait(DUPLICATE_OR_LEFTOVER_MS);
         await app.restart();
@@ -88,7 +89,7 @@ test('disk-size-limit', {platforms: MOBILE}, async ({app, screen, collector, tar
     afterDone: async () => {
       await app.restart();
       await collector.refuse(503, 0);
-      await until(async () => (await collector.received()) >= 4, 30_000);
+      await expect.poll(() => collector.received(), {timeout: 30_000}).toBeGreaterThan(3);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });

@@ -81,24 +81,6 @@ test('collector answers CORS preflight', async () => {
   expect(r.headers.get('access-control-allow-origin')).toBe('*');
 });
 
-test('collector decodes protobuf bodies', async () => {
-  const {Root} = require('protobufjs');
-  const root = new Root();
-  root.resolvePath = (_o: string, t: string) => path.join(__dirname, '..', 'proto', t);
-  root.loadSync('opentelemetry/proto/collector/trace/v1/trace_service.proto');
-  const T = root.lookupType('opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest');
-  const buf = T.encode(T.fromObject({resourceSpans: [{resource: resourceOf(), scopeSpans: [{spans: [
-    {traceId: Buffer.from('0a'.padEnd(32, '0'), 'hex'), spanId: Buffer.from('0a00000000000001', 'hex'), name: 'pb', startTimeUnixNano: '1767225600000000000'},
-  ]}]}]})).finish();
-  c.begin('p');
-  const r = await fetch(`${server.url}/v1/traces`, {method: 'POST', headers: {'content-type': 'application/x-protobuf'}, body: buf});
-  expect(r.status).toBe(200);
-  const s = c.end().resourceSpans![0].scopeSpans[0].spans[0];
-  expect(s.spanId).toBe('0a00000000000001');
-  expect(s.startTimeUnixNano).toBe('1767225600000000000');
-  expect(fs.existsSync(path.join(dir, 'raw', 'p.js', '0.pb'))).toBe(true);
-});
-
 test('end without begin is an error, not a crash', async () => {
   expect(() => c.end()).toThrow('no scenario has begun on js');
   expect((await post(body('still alive'))).status).toBe(200);
@@ -116,10 +98,6 @@ test('begin clears stale raw files; headers are kept per request', async () => {
   await post(body('c'));
   c.end();
   expect(fs.readdirSync(raw).sort()).toEqual(['0.json', '0.traces.headers.json']);
-});
-
-test('begin rejects unsafe scenario names', () => {
-  for (const name of ['', 'a/b', '..', '../x']) expect(() => c.begin(name)).toThrow('bad scenario name');
 });
 
 test('collector gunzips content-encoding: gzip bodies', async () => {

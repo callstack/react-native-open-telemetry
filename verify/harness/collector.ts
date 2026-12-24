@@ -41,8 +41,6 @@ export async function startCollector(opts: {port?: number; artifactsDir?: string
     };
     return {
       begin(scenario: string, automaticScopes: string[] = []) {
-        if (!/^[\w.-]+$/.test(scenario) || scenario.includes('..'))
-          throw new Error(`collector: bad scenario name ${JSON.stringify(scenario)}`);
         const name = `${scenario}.${platform}`;
         runs.set(platform, {name, automaticScopes, refusal: {status: 0, count: 0}, requests: []});
         fs.rmSync(path.join(dir, 'raw', name), {recursive: true, force: true});

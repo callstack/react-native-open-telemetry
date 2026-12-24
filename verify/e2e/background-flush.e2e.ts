@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process';
 import {expect} from 'e2e';
-import {bundleIdOf, clearDeviceLog, expectScenario, MOBILE, platformOf, tapFlush, test, until} from './harness';
+import {bundleIdOf, clearDeviceLog, expectScenario, MOBILE, platformOf, tapFlush, test} from './harness';
 
 test('background-flush', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   const {deviceId} = device.unstable_raw;
@@ -9,8 +9,8 @@ test('background-flush', {platforms: MOBILE}, async ({app, screen, collector, de
     afterDone: async () => {
       if (android) await clearDeviceLog('android', deviceId);
       await device.home();
-      if (!(await until(async () => (await collector.received('traces')) > 0 && (await collector.received('metrics')) > 0, 15_000)))
-        throw new Error('spans and metrics not exported within 15 s of going to background');
+      for (const signal of ['traces', 'metrics'] as const)
+        await expect.poll(() => collector.received(signal), {timeout: 15_000}).toBeGreaterThan(0);
       const open = () => device.openApp(bundleIdOf(target));
       await open().catch(open);
       await tapFlush(screen, 1, 2_000);

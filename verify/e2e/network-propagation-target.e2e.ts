@@ -1,6 +1,8 @@
-import {anyTargetWith, expectScenario} from './harness';
+import {expectScenario, test, withLaunchOptions} from './harness';
 
 for (const name of ['network-propagation-target', 'network-native-propagation-target'])
-  anyTargetWith(name, {'propagate-urls': '*:4318/echo'}, async ({launch, target, ...fixtures}) => {
-    await expectScenario(name, target, fixtures, target.endsWith('-bare') ? {launch} : {});
+  test(name, async ({app, screen, collector, target, device, browser}) => {
+    await withLaunchOptions({device, browser}, target, {'propagate-urls': '*:4318/echo'}, launch =>
+      expectScenario(name, target, {app, screen, collector}, target.endsWith('-bare') ? {launch} : {}),
+    );
   });
