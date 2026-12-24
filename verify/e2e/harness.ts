@@ -1,22 +1,18 @@
+import './dirname';
 import {execFileSync, spawn} from 'node:child_process';
-import path from 'node:path';
 import {test as mobileBase} from '@e2e-dev/mobile';
 import {test as webBase} from '@e2e-dev/web';
-import {describe, expect, type App, type Screen} from 'e2e';
+import {describe, expect, type App, type Screen, type ServiceValue} from 'e2e';
 import {TEST_SESSION_TIMEOUTS} from '../../src/internal/testMode';
-import type {Collector} from '../harness/collector';
+import {COLLECTOR_PORT, type startCollector} from '../harness/collector';
+import {compareToExpected} from '../harness/compare';
 import type {Target} from '../harness/scenario';
+import {allScenarios} from '../scenarios';
 
 if (process.env.VERIFY_UPDATE === '1')
-  throw new Error('verify/e2e is compare-only: unset VERIFY_UPDATE (`bun verify --update --e2e` already does)');
+  throw new Error('verify/e2e is compare-only: unset VERIFY_UPDATE');
 
-const verifyDir = path.join(import.meta.dirname, '..');
-process.env.VERIFY_DIR = verifyDir;
-(globalThis as any).__dirname ??= path.join(verifyDir, 'harness');
-
-const {COLLECTOR_PORT, connectCollector} = await import('../harness/collector');
-const {compareToExpected} = await import('../harness/compare');
-export const {allScenarios} = await import('../scenarios');
+export {allScenarios};
 
 const LONG_PRESS_MS = 2500;
 const ANDROID_OPTION_FILES = '/sdcard/Android/data/opentelemetry.example/files/otel-';
@@ -52,9 +48,12 @@ export const platformOf = (targetName: string) => targetName.split('-')[0] as 'a
 
 export const MOBILE = ['android', 'ios'];
 
+type Collectors = ServiceValue<Awaited<ReturnType<typeof startCollector>>>;
+type Collector = Collectors['web'];
+
 const collector = [
-  async ({platform}: {platform: string}, use: (c: Collector) => Promise<void>) =>
-    use(connectCollector(`http://localhost:${COLLECTOR_PORT}`, platform)),
+  async ({platform, services}: {platform: string; services: Record<string, any>}, use: (c: Collector) => Promise<void>) =>
+    use(services.collector[platform]),
   {scope: 'worker'},
 ] as const;
 

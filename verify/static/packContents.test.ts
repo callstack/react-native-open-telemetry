@@ -1,11 +1,8 @@
-import {packContents} from './packContents';
+import {execFileSync} from 'node:child_process';
 
-const complete = ['package.json', 'lib/module/index.js', 'lib/module/sdk/browser-instrumentation.LICENSE', 'src/index.ts', 'nitrogen/generated/x.hpp', 'metro/index.js', 'android/build.gradle', 'ios/Adapter/HybridOtel.swift', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'app.plugin.js', 'react-native.config.js'];
-
-test('reports missing nitrogen/', () => {
-  expect(packContents(complete.filter(p => !p.startsWith('nitrogen/')))).toEqual(['nitrogen/']);
-});
-
-test('complete list has nothing missing', () => {
-  expect(packContents(complete)).toEqual([]);
+test('the npm package has everything an app needs', () => {
+  const [{files}] = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {encoding: 'utf8'}));
+  const packed = files.map((f: {path: string}) => f.path).join('\n');
+  for (const required of ['package.json', 'lib/module/index.js', 'lib/module/sdk/browser-instrumentation.LICENSE', 'src/', 'nitrogen/', 'metro/', 'android/', 'ios/', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'app.plugin.js', 'react-native.config.js'])
+    expect(`\n${packed}`).toContain(`\n${required}`);
 });

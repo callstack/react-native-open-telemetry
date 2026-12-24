@@ -1,6 +1,6 @@
 # verify
 
-`bun verify [stage…] [--e2e] [--update]` runs the stages in `verify/stages/`. The device stage (`e2e`) tests release builds
+`bun verify` runs the static checks and the Jest tests. The device tests (`e2e`) run release builds
 of the example apps in test mode, so build and test together:
 
 ```sh
@@ -9,7 +9,7 @@ bun run e2e:local          # web, android-bare and ios-bare side by side
 ```
 
 It rebuilds `lib/` and the app (`build:e2e:*` in the app's `package.json`, which CI runs too), then runs
-`bun verify --e2e e2e` with `E2E_TARGET`. That command on its own tests the last build. On macOS the stage waits for e2e runs in other worktrees, because port 4318 is shared.
+`bun run e2e --target <target>`. That command on its own tests the last build. The `e2e:*` scripts (macOS) wait for e2e runs in other worktrees, because port 4318 is shared.
 
 Web needs a Playwright Chromium once (`bunx e2e-web install chromium`); the runner exports and serves the Expo app itself
 (below). The Expo app (`example-expo/`) is CNG: `android/` and `ios/` are generated, not committed.
@@ -73,8 +73,9 @@ so explicit times, default times and `addEvent(name, perfNumber)` stay correct. 
 an argument) can be off by that skew on iOS.
 
 One fake collector serves every target of a run on port 4318; the app reaches it at `10.0.2.2` (Android emulator) or `localhost` (iOS simulator).
-It keeps one scenario per platform and tells platforms apart by `telemetry.sdk.language` in the resource. `e2e/run.ts` starts it and one `e2e run` per platform: platforms run side by side, and
-targets of the same platform one after the other, because they share the scenario and the device. `workers` stays 1, as it is a limit per run: with more, a free worker joins a platform that already has one.
+It is a [service](https://e2e.com/docs/services) in `e2e.config.ts`, so the runner starts and stops it and tests call its functions. It keeps one scenario per platform and
+tells platforms apart by `telemetry.sdk.language` in the resource. Every target therefore gets one worker; `--workers 3` runs three platforms side by side. Never run two targets of
+one platform with it: they share the scenario and the device.
 
 ## CI
 
@@ -319,7 +320,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
   cd example/ios && OTEL_TEST_MODE=1 xcodebuild -workspace OpenTelemetryExample.xcworkspace -scheme OpenTelemetryExample \
     -configuration Debug -sdk iphonesimulator -derivedDataPath build build
   cd example && OTEL_TEST_MODE=1 bunx react-native start   # keep running; Android also: adb reverse tcp:8081 tcp:8081
-  E2E_DEV=1 E2E_TARGET=android-dev bun verify --e2e e2e --grep=fast-refresh-idempotent   # then ios-dev: both edit the same file
+  E2E_DEV=1 bun run e2e --target android-dev --grep=fast-refresh-idempotent   # then ios-dev: both edit the same file
   ```
 
   If watchman reports recrawls, restart Metro: a dead watch never delivers the edit.

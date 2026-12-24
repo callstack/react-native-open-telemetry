@@ -24,24 +24,6 @@ const senderOf = (request: OtlpJson) => {
   return platform;
 };
 
-export function connectCollector(url: string, platform: string) {
-  const call = async (control: string, ...args: unknown[]) => {
-    const r = await fetch(`${url}/_verify/${platform}/${control}`, {method: 'POST', body: JSON.stringify(args)});
-    const {result, error} = await r.json();
-    if (!r.ok) throw new Error(error);
-    return result;
-  };
-  return {
-    begin: (scenario: string, automaticScopes: string[] = []): Promise<void> => call('begin', scenario, automaticScopes),
-    end: (): Promise<OtlpJson> => call('end'),
-    refuse: (status: number, count?: number): Promise<void> => call('refuse', status, count),
-    received: (signal?: Signal): Promise<number> => call('received', signal),
-    includes: (text: string): Promise<boolean> => call('includes', text),
-  };
-}
-
-export type Collector = ReturnType<typeof connectCollector>;
-
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'POST, OPTIONS',
@@ -51,33 +33,34 @@ const CORS = {
 export async function startCollector(opts: {port?: number; artifactsDir?: string} = {}) {
   const dir = opts.artifactsDir ?? path.join(__dirname, '..', 'artifacts');
   const runs = new Map<string, Run>();
-  const runOf = (platform: string) => {
-    const run = runs.get(platform);
-    if (!run) throw new Error(`collector: no scenario has begun on ${platform}`);
-    return run;
-  };
-
-  const controls: Record<string, (platform: string, ...args: any[]) => unknown> = {
-    begin(platform, scenario, automaticScopes) {
-      if (!/^[\w.-]+$/.test(scenario) || scenario.includes('..'))
-        throw new Error(`collector: bad scenario name ${JSON.stringify(scenario)}`);
-      const name = `${scenario}.${platform}`;
-      runs.set(platform, {name, automaticScopes, refusal: {status: 0, count: 0}, requests: []});
-      fs.rmSync(path.join(dir, 'raw', name), {recursive: true, force: true});
-    },
-    end(platform) {
-      const run = runOf(platform);
-      runs.delete(platform);
-      const out = normalize(run.requests.map(r => r.json));
-      fs.mkdirSync(dir, {recursive: true});
-      fs.writeFileSync(path.join(dir, `${run.name}.otlp.json`), JSON.stringify(out, null, 2) + '\n');
-      return out;
-    },
-    refuse(platform, status, count) {
-      runOf(platform).refusal = {status, count: count ?? Infinity};
-    },
-    received: (platform, signal) => runOf(platform).requests.filter(r => !signal || r.signal === signal).length,
-    includes: (platform, text) => JSON.stringify(runOf(platform).requests).includes(text),
+  const collectorFor = (platform: string) => {
+    const current = () => {
+      const run = runs.get(platform);
+      if (!run) throw new Error(`collector: no scenario has begun on ${platform}`);
+      return run;
+    };
+    return {
+      begin(scenario: string, automaticScopes: string[] = []) {
+        if (!/^[\w.-]+$/.test(scenario) || scenario.includes('..'))
+          throw new Error(`collector: bad scenario name ${JSON.stringify(scenario)}`);
+        const name = `${scenario}.${platform}`;
+        runs.set(platform, {name, automaticScopes, refusal: {status: 0, count: 0}, requests: []});
+        fs.rmSync(path.join(dir, 'raw', name), {recursive: true, force: true});
+      },
+      end(): OtlpJson {
+        const run = current();
+        runs.delete(platform);
+        const out = normalize(run.requests.map(r => r.json));
+        fs.mkdirSync(dir, {recursive: true});
+        fs.writeFileSync(path.join(dir, `${run.name}.otlp.json`), JSON.stringify(out, null, 2) + '\n');
+        return out;
+      },
+      refuse(status: number, count: number) {
+        current().refusal = {status, count};
+      },
+      received: (signal?: Signal) => current().requests.filter(r => !signal || r.signal === signal).length,
+      includes: (text: string) => JSON.stringify(current().requests).includes(text),
+    };
   };
 
   const server = http.createServer((req, res) => {
@@ -116,9 +99,6 @@ export async function startCollector(opts: {port?: number; artifactsDir?: string
           return send(200, {});
         }
         if (route === 'POST /echo') return send(200, {traceparent: req.headers.traceparent});
-        const [, platform = '', name = ''] = /^POST \/_verify\/(\w+)\/(\w+)$/.exec(route) ?? [];
-        const control = controls[name];
-        if (control) return send(200, {result: control(platform, ...JSON.parse(body.toString()))});
         send(404, {});
       } catch (e) {
         send(400, {error: String(e)});
@@ -131,6 +111,10 @@ export async function startCollector(opts: {port?: number; artifactsDir?: string
 
   return {
     url: `http://localhost:${port}`,
+    js: collectorFor('js'),
+    android: collectorFor('android'),
+    ios: collectorFor('ios'),
+    web: collectorFor('web'),
     close: () =>
       new Promise<void>(r => {
         server.closeAllConnections();

@@ -7,7 +7,7 @@ const FATAL_CRASH_MS = 4_000;
 
 test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('disk-offline-relaunch', target, {app, screen, collector}, {
-    afterBegin: () => collector.refuse(503),
+    afterBegin: () => collector.refuse(503, Infinity),
     afterTap: () => goAwayAndBack(device, screen, target),
     afterDone: async () => {
       await relaunchAsNewVersion(app, device, target);
@@ -21,7 +21,7 @@ test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collecto
 
 test('disk-fatal-error-offline', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
   await expectScenario('js-error-uncaught', target, {app, screen, collector}, {
-    afterBegin: () => collector.refuse(503),
+    afterBegin: () => collector.refuse(503, Infinity),
     afterTap: async () => {
       await wait(FATAL_CRASH_MS);
       await app.restart();
@@ -41,7 +41,7 @@ test('disk-rejected-batch', {platforms: MOBILE}, async ({app, screen, collector,
 test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
     launch: () => withLaunchOptions(device, target, {'disk-buffering': 'off'}, launch => launch()),
-    afterBegin: () => collector.refuse(503),
+    afterBegin: () => collector.refuse(503, Infinity),
     afterDone: async () => {
       await app.restart();
       await collector.refuse(503, 0);
@@ -53,7 +53,7 @@ test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, 
 for (const [title, exportUrl] of [['disk-buffering-turned-off', {}], ['disk-buffering-turned-off-without-export', {'export-url': 'not a url'}]] as const)
   test(title, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
     await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
-      afterBegin: () => collector.refuse(503),
+      afterBegin: () => collector.refuse(503, Infinity),
       afterDone: async () => {
         if (platformOf(target) === 'ios') {
           await screen.getByTestId('scenario-crash-ios-signal').tap();
@@ -84,7 +84,7 @@ for (const [title, scenario] of [['disk-write-failure', 'js-rejection-unhandled'
 
 test('disk-size-limit', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
   await expectScenario('disk-size-limit', target, {app, screen, collector}, {
-    afterBegin: () => collector.refuse(503),
+    afterBegin: () => collector.refuse(503, Infinity),
     afterDone: async () => {
       await app.restart();
       await collector.refuse(503, 0);
