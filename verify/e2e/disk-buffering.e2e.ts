@@ -56,10 +56,9 @@ for (const [title, exportUrl] of [['disk-buffering-turned-off', {}], ['disk-buff
     await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
       afterBegin: () => collector.refuse(503, Infinity),
       afterDone: async () => {
-        if (platformOf(target) === 'ios') {
-          await screen.getByTestId('scenario-crash-ios-signal').tap();
-          await appExit(device, target);
-        }
+        const crash = platformOf(target) === 'ios' ? 'crash-ios-signal' : 'crash-android-after-js-error';
+        await screen.getByTestId(`scenario-${crash}`).tap();
+        await appExit(device, target);
         await withLaunchOptions({device}, target, {'disk-buffering': 'off', ...exportUrl}, launch => launch());
         await collector.refuse(503, 0);
         await wait(DUPLICATE_OR_LEFTOVER_MS);

@@ -75,7 +75,7 @@ export type ScenarioSteps = {
   afterTap?: () => Promise<void>;
   crashes?: boolean;
   doneTimeout?: number;
-  afterDone?: () => Promise<void>;
+  afterDone?: () => Promise<unknown>;
 };
 
 const restartOnResponsiveDevice = (app: App) =>
