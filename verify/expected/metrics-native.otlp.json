@@ -1,0 +1,69 @@
+{
+  "resourceSpans": [],
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "shop.js"
+          },
+          "metrics": [
+            {
+              "name": "taps",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "1"
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "shop.native"
+          },
+          "metrics": [
+            {
+              "name": "taps",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "3",
+                    "attributes": [
+                      {
+                        "key": "screen",
+                        "value": {
+                          "stringValue": "home"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

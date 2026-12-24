@@ -89,6 +89,39 @@ const pinLog = (r: any) => ({
     .sort(by(a => [a.key])),
 });
 
+const byAttributes = by(p => [JSON.stringify(p.attributes ?? [])]);
+
+const pinPoint = (p: any) => ({
+  ...p,
+  startTimeUnixNano: pinClock(p.startTimeUnixNano),
+  timeUnixNano: pinClock(p.timeUnixNano),
+  ...(p.attributes ? {attributes: [...p.attributes].sort(by(a => [a.key]))} : {}),
+});
+
+const latestPerSeries = (points: any[]) => {
+  const seriesOf = (p: any) => canon({attributes: p.attributes ?? [], start: p.startTimeUnixNano});
+  return points.filter(p => !points.some(other => seriesOf(other) === seriesOf(p) && nano(other) > nano(p)));
+};
+
+const mergeCopies = (metrics: any[]) => {
+  const merged = new Map<string, any>();
+  for (const metric of metrics) {
+    const id = JSON.stringify(metric, (key, value) => (key === 'dataPoints' ? undefined : value));
+    const first = merged.get(id);
+    if (!first) merged.set(id, structuredClone(metric));
+    else for (const key in metric) first[key].dataPoints?.push(...metric[key].dataPoints);
+  }
+  return [...merged.values()];
+};
+
+const tidyMetric = (metric: any) =>
+  Object.fromEntries(
+    Object.entries<any>(metric).map(([key, value]) => [
+      key,
+      value?.dataPoints ? {...value, dataPoints: latestPerSeries(value.dataPoints).map(pinPoint).sort(byAttributes)} : value,
+    ]),
+  );
+
 const SPANS = {
   resources: 'resourceSpans',
   scopes: 'scopeSpans',
@@ -103,12 +136,25 @@ const LOGS = {
   tidy: (logs: any[]) => [...logs].sort(by(x => [nano(x)])).map(pinLog),
 } as const;
 
+const METRICS = {
+  resources: 'resourceMetrics',
+  scopes: 'scopeMetrics',
+  items: 'metrics',
+  tidy: (metrics: any[]) => mergeCopies(metrics).map(tidyMetric).sort(by(x => [x.name])),
+} as const;
+
 export function normalize(requests: OtlpJson[]): OtlpJson {
   const resourceLogs = merge(requests, LOGS);
-  return {resourceSpans: merge(requests, SPANS), ...(resourceLogs.length ? {resourceLogs} : {})};
+  const resourceMetrics = merge(requests, METRICS);
+  for (const r of resourceMetrics) r.scopeMetrics.sort(by(s => [s.scope.name]));
+  return {
+    resourceSpans: merge(requests, SPANS),
+    ...(resourceLogs.length ? {resourceLogs} : {}),
+    ...(resourceMetrics.length ? {resourceMetrics} : {}),
+  };
 }
 
-function merge(requests: OtlpJson[], signal: typeof SPANS | typeof LOGS): any[] {
+function merge(requests: OtlpJson[], signal: typeof SPANS | typeof LOGS | typeof METRICS): any[] {
   const {scopes, items} = signal;
   const resources: any[] = [];
   for (const req of requests)

@@ -17,10 +17,18 @@ export interface SeamLog {
   context?: SeamSpanContext; eventName?: string; severity: number;
   time: HrTime; observedTime: HrTime; attributes: SeamAttribute[]; scope: SeamScope;
 }
+export interface SeamHistogram { count: number; sum?: number; min?: number; max?: number; boundaries: number[]; counts: number[] }
+export interface SeamPoint { start: HrTime; end: HrTime; attributes: SeamAttribute[]; value: number | SeamHistogram }
+export type SeamMetricKind = 'sum' | 'gauge' | 'histogram';
+export interface SeamMetric {
+  name: string; description: string; unit: string; kind: SeamMetricKind; isLong: boolean; isMonotonic: boolean;
+  points: SeamPoint[];
+}
+export interface SeamScopeMetrics { scope: SeamScope; metrics: SeamMetric[] }
 export interface SeamSignal { url: string; headers: SeamAttribute[] }
 export interface SeamConfig {
   serviceName: string; serviceVersion?: string; resourceAttributes: SeamAttribute[];
-  traces?: SeamSignal; logs?: SeamSignal;
+  traces?: SeamSignal; logs?: SeamSignal; metrics?: SeamSignal;
   backgroundInactivityTimeout?: number; maxLifetime?: number;
   sampleRatio?: number; traceRatio?: number;
   ignoreUrls?: string[]; propagateTraceHeaderCorsUrls?: string[];
@@ -29,12 +37,13 @@ export interface SeamConfig {
 export interface SeamSession { id: string; previousId?: string; startTime: number; maxLifetime: number; sampled: boolean }
 export interface SeamInitResult {
   alreadyInitialized: boolean; testMode: boolean; traceRatio: number;
-  ignoreUrls: string[]; propagateTraceHeaderCorsUrls: string[]; logs: boolean; error?: string;
+  ignoreUrls: string[]; propagateTraceHeaderCorsUrls: string[]; logs: boolean; metrics: boolean; error?: string;
 }
 export interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   initialize(config?: SeamConfig): SeamInitResult;
   handOff(spans: SeamSpan[]): void;
   handOffLogs(logs: SeamLog[]): void;
+  handOffMetrics(metrics: SeamScopeMetrics[]): void;
   flush(timeoutMs: number): Promise<void>;
   flushSync(timeoutMs: number): void;
   setGlobalAttributes(set: SeamAttribute[], remove: string[]): SeamAttribute[];

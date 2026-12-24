@@ -1,5 +1,6 @@
 package com.callstack.otel.core
 
+import com.margelo.nitro.callstack.otel.SeamScope
 import com.margelo.nitro.callstack.otel.SeamSpan
 import com.margelo.nitro.callstack.otel.SeamSpanContext
 import io.opentelemetry.api.trace.SpanContext
@@ -30,6 +31,12 @@ private fun traceState(s: String?): TraceState {
 internal fun contextOf(c: SeamSpanContext): SpanContext =
   SpanContext.create(c.traceId, c.spanId, TraceFlags.fromByte(c.traceFlags.toInt().toByte()), traceState(c.traceState))
 
+internal fun scopeInfoOf(scope: SeamScope): InstrumentationScopeInfo =
+  InstrumentationScopeInfo.builder(scope.name)
+    .apply { scope.version?.let(::setVersion); scope.schemaUrl?.let(::setSchemaUrl) }
+    .setAttributes(attributesOf(scope.attributes))
+    .build()
+
 class JsSpanData(private val span: SeamSpan, private val resource: Resource) : ReadableSpan, SpanData {
   private val context by lazy { contextOf(span.context) }
   private val parent by lazy {
@@ -43,12 +50,7 @@ class JsSpanData(private val span: SeamSpan, private val resource: Resource) : R
   private val statusData by lazy {
     StatusData.create(StatusCode.values().getOrElse(span.status.code.toInt()) { StatusCode.UNSET }, span.status.message.orEmpty())
   }
-  private val scope by lazy {
-    InstrumentationScopeInfo.builder(span.scope.name)
-      .apply { span.scope.version?.let(::setVersion); span.scope.schemaUrl?.let(::setSchemaUrl) }
-      .setAttributes(attributesOf(span.scope.attributes))
-      .build()
-  }
+  private val scope by lazy { scopeInfoOf(span.scope) }
 
   override fun getName() = span.name
   override fun getKind() = spanKind

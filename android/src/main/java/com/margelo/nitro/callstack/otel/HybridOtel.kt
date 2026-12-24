@@ -27,6 +27,7 @@ class HybridOtel : HybridOtelSpec() {
         resourceAttributes = attributesOf(it.resourceAttributes),
         traces = it.traces?.let(::signalExport),
         logs = it.logs?.let(::signalExport),
+        metrics = it.metrics?.let(::signalExport),
         backgroundInactivityTimeout = it.backgroundInactivityTimeout?.milliseconds,
         maxLifetime = it.maxLifetime?.milliseconds,
         sampleRatio = it.sampleRatio ?: 1.0,
@@ -43,6 +44,7 @@ class HybridOtel : HybridOtelSpec() {
       r.ignoreUrls.toTypedArray(),
       r.propagateTraceHeaderCorsUrls.toTypedArray(),
       r.logs,
+      r.metrics,
       r.error,
     )
   }
@@ -56,6 +58,10 @@ class HybridOtel : HybridOtelSpec() {
 
   override fun handOffLogs(logs: Array<SeamLog>) {
     OtelCore.instance?.handOffLogs(logs)
+  }
+
+  override fun handOffMetrics(metrics: Array<SeamScopeMetrics>) {
+    OtelCore.instance?.handOffMetrics(metrics)
   }
 
   override fun flushSync(timeoutMs: Double) {

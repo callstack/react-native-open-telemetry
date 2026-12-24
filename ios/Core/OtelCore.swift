@@ -44,6 +44,9 @@ package final class OtelCore {
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
   private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter)?
+  private var metrics: (provider: MeterProviderSdk, exporter: MetricExporter)?
+  private let jsMetrics = DispatchQueue(label: "RNOtel JS metrics", qos: .utility)
+  var meterProvider: MeterProviderSdk? { metrics?.provider }
 
   init(config: CoreConfig, testMode: Bool = false, distroVersion: String = "unknown") {
     var attrs = config.resourceAttributes
@@ -74,6 +77,16 @@ package final class OtelCore {
       let exporter: LogRecordExporter = folder.map { BufferedLogExporter(folder: $0, http: http) } ?? http
       logs = (BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay), exporter)
     }
+    if let export = config.metrics, let url = URL(string: export.url) {
+      let folder = config.diskBuffering ? try? createBufferFolder("metrics") : nil
+      let http = OtlpHttpMetricExporter(endpoint: url, httpClient: OtlpClient(), envVarHeaders: export.headers.map { ($0.key, $0.value) },
+                                        requeueOnFailure: false)
+      let exporter: MetricExporter = folder.map { BufferedMetricExporter(folder: $0, http: http) } ?? http
+      let reader = PeriodicMetricReaderBuilder(exporter: exporter).setInterval(timeInterval: testMode ? 120 : 60).build()
+      metrics = (MeterProviderSdk.builder().registerMetricReader(reader: reader)
+        .registerView(selector: InstrumentSelector.builder().build(), view: View.builder().build())
+        .setResource(resource: resource).setExemplarFilter(exemplarFilter: AlwaysOffFilter()).build(), exporter)
+    }
     sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
                               maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60,
                               sampleRatio: config.sampleRatio, testMode: testMode)
@@ -96,15 +109,23 @@ package final class OtelCore {
     for r in records { logs?.processor.onEmit(logRecord: r) }
   }
 
+  package func handOffMetrics(_ handedOff: [MetricData]) {
+    guard let exporter = metrics?.exporter else { return }
+    jsMetrics.async { _ = exporter.export(metrics: handedOff) }
+  }
+
   package func flush(timeoutMs: Double) {
     let deadline = Date().addingTimeInterval(timeoutMs / 1000)
     func remaining() -> TimeInterval { max(deadline.timeIntervalSinceNow, 0.001) }
     let flushed = DispatchSemaphore(value: 0)
-    DispatchQueue.global(qos: .userInitiated).async { [logs, spans] in
+    DispatchQueue.global(qos: .userInitiated).async { [logs, spans, metrics, jsMetrics] in
       logs?.processor.forceFlush(timeout: remaining())
       spans?.processor.forceFlush(timeout: remaining())
+      jsMetrics.sync {}
+      _ = metrics?.provider.forceFlush()
       _ = logs?.exporter.forceFlush(explicitTimeout: remaining())
       _ = spans?.exporter.flush(explicitTimeout: remaining())
+      _ = metrics?.exporter.flush()
       flushed.signal()
     }
     _ = flushed.wait(timeout: .now() + remaining())
@@ -120,10 +141,10 @@ package final class OtelCore {
       if var s = state { s.alreadyInitialized = true; return s }
       guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
       if !config.diskBuffering { deleteBufferFolders() }
-      let err = validateExport(traces: config.traces, logs: config.logs) ?? validateTraceRatio(config.traceRatio)
+      let err = validateExport(config) ?? validateTraceRatio(config.traceRatio)
       let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
                               ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls,
-                              logs: config.logs != nil)
+                              logs: config.logs != nil, metrics: config.metrics != nil)
       if err == nil { instance = OtelCore(config: config, testMode: testMode, distroVersion: distroVersion) }
       state = result
       return result

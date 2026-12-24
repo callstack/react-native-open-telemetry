@@ -1,8 +1,9 @@
-import {SeverityNumber, type Attributes, type SpanContext} from '@opentelemetry/api';
+import {SeverityNumber, ValueType, type Attributes, type SpanContext} from '@opentelemetry/api';
 import type {InstrumentationScope} from '@opentelemetry/core';
 import type {ReadableLogRecord} from '@opentelemetry/sdk-logs';
+import {DataPointType, type Histogram, type ResourceMetrics} from '@opentelemetry/sdk-metrics';
 import type {ReadableSpan} from '@opentelemetry/sdk-trace';
-import type {AttrValue, SeamAttribute, SeamLog, SeamScope, SeamSpan, SeamSpanContext} from '../native/Otel.nitro';
+import type {AttrValue, SeamAttribute, SeamHistogram, SeamLog, SeamScope, SeamScopeMetrics, SeamSpan, SeamSpanContext} from '../native/Otel.nitro';
 
 const PRIMS = ['string', 'number', 'boolean'];
 const seamValue = (v: unknown): v is AttrValue =>
@@ -39,6 +40,37 @@ export const toSeamLog = (r: ReadableLogRecord): SeamLog => ({
   attributes: attrs(r.attributes as Attributes),
   scope: scopeOf(r.instrumentationScope),
 });
+
+const METRIC_KINDS = {
+  [DataPointType.SUM]: 'sum',
+  [DataPointType.GAUGE]: 'gauge',
+  [DataPointType.HISTOGRAM]: 'histogram',
+} as const;
+
+const toSeamHistogram = ({buckets, ...totals}: Histogram): SeamHistogram => ({...totals, ...buckets});
+
+export const toSeamMetrics = ({scopeMetrics}: ResourceMetrics): SeamScopeMetrics[] =>
+  scopeMetrics.map(({scope, metrics}) => ({
+    scope: scopeOf(scope),
+    metrics: metrics.flatMap(metric => {
+      if (metric.dataPointType === DataPointType.EXPONENTIAL_HISTOGRAM) return [];
+      const {name, description, unit, valueType} = metric.descriptor;
+      return {
+        name,
+        description,
+        unit,
+        kind: METRIC_KINDS[metric.dataPointType],
+        isLong: valueType === ValueType.INT,
+        isMonotonic: metric.dataPointType === DataPointType.SUM && metric.isMonotonic,
+        points: metric.dataPoints.map(({startTime, endTime, attributes, value}) => ({
+          start: startTime,
+          end: endTime,
+          attributes: attrs(attributes),
+          value: typeof value === 'number' ? value : toSeamHistogram(value),
+        })),
+      };
+    }),
+  }));
 
 export function toSeamSpan(span: ReadableSpan): SeamSpan {
   const parent = span.parentSpanContext?.spanId;

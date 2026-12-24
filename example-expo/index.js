@@ -11,6 +11,7 @@ startSdk({
     headers: {'x-api-key': 'test'},
     traces: {url: `${collector}/v1/traces`},
     logs: {url: `${collector}/v1/logs`},
+    ...(webOption('metrics') === 'off' ? {} : {metrics: {url: `${collector}/v1/metrics`, headers: {'x-dataset': 'test'}}}),
   },
   session: {sampleRatio: Number(webOption('session-sample-ratio') ?? 1)},
   traceRatio: Number(webOption('trace-ratio') ?? 1),

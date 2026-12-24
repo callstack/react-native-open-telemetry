@@ -8,6 +8,7 @@ import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.ReactApplication
 import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Promise
+import io.opentelemetry.api.common.Attributes
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
@@ -42,6 +43,11 @@ class HybridTestNative : HybridTestNativeSpec() {
       })
     }
     return promise
+  }
+
+  override fun count(meter: String, name: String, value: Double, attributes: Map<String, String>) {
+    val tags = Attributes.builder().apply { attributes.forEach { (key, tag) -> put(key, tag) } }.build()
+    RNOtel.meter(meter).counterBuilder(name).build().add(value.toLong(), tags)
   }
 
   override fun reload() {

@@ -2,12 +2,20 @@
   "originHash" : "2c128f8da131b6f688d204a82023ec45f28617c47a0244f3e088ec8d96d23e95",
   "pins" : [
     {
+      "identity" : "kscrash",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/kstenerud/KSCrash.git",
+      "state" : {
+        "revision" : "c3882b4db5e810a8ed4148b79cab29a173d4c5c5",
+        "version" : "2.6.1"
+      }
+    },
+    {
       "identity" : "opentelemetry-swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/open-telemetry/opentelemetry-swift",
       "state" : {
-        "revision" : "1e7d845801d4e48a0627afd7203897986393cd16",
-        "version" : "3.0.0"
+        "revision" : "e9d1d6a906482788fd88bc7c8ea744b9f6c69812"
       }
     },
     {
@@ -24,8 +32,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-protobuf.git",
       "state" : {
-        "revision" : "fed2f76413026cb0ae90999a8c9116949dfe6aa6",
-        "version" : "1.41.0"
+        "revision" : "d872f9c7082449ce9319f7c427afc411422be4de",
+        "version" : "1.44.0"
       }
     }
   ],

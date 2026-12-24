@@ -1,5 +1,6 @@
 import {contextManager} from '../setup';
 import {OTLPLogExporter} from '@opentelemetry/exporter-logs-otlp-proto';
+import {OTLPMetricExporter} from '@opentelemetry/exporter-metrics-otlp-proto';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
 import {resourceFromAttributes} from '@opentelemetry/resources';
 import {BatchLogRecordProcessor, LoggerProvider} from '@opentelemetry/sdk-logs';
@@ -9,6 +10,7 @@ import pkg from 'react-native-open-telemetry/package.json';
 import {signals, type SdkConfig, type SdkHandle} from './config';
 import {reportErrors} from './errors.web';
 import {globalAttributesProcessor} from './globalAttributes';
+import {createMeterProvider} from './metrics';
 import {noopHandle} from './noop';
 import {sessionProcessor, sessionSampler, webSession} from './session';
 import {register, startOnce, TAG} from './shared';
@@ -27,12 +29,12 @@ function isHttpUrl(url: string): boolean {
 }
 
 function start(config: SdkConfig | undefined): SdkHandle {
-  const {traces, logs} = signals(config?.exportConfig);
-  if (!config?.serviceName || !(traces || logs)) {
-    console.error(`${TAG} serviceName and exportConfig.traces.url or exportConfig.logs.url are required on web; telemetry is off.`);
+  const {traces, logs, metrics} = signals(config?.exportConfig);
+  if (!config?.serviceName || !(traces || logs || metrics)) {
+    console.error(`${TAG} serviceName and a url in exportConfig.traces, logs or metrics are required on web; telemetry is off.`);
     return noopHandle();
   }
-  const invalid = [traces, logs].find(signal => signal && !isHttpUrl(signal.url));
+  const invalid = [traces, logs, metrics].find(signal => signal && !isHttpUrl(signal.url));
   if (invalid) {
     console.error(`${TAG} invalid export url "${invalid.url}": expected http(s)://host[:port]; telemetry is off.`);
     return noopHandle();
@@ -57,6 +59,11 @@ function start(config: SdkConfig | undefined): SdkHandle {
     resource,
     processors: [globalAttributesProcessor, stampSession, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
   });
+  const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode);
+  if (meterProvider && typeof document !== 'undefined')
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void meterProvider.forceFlush();
+    });
   const handle = register(
     new TracerProvider({
       resource,
@@ -72,6 +79,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     config,
     config.instrumentations,
     loggerProvider,
+    meterProvider,
   );
   if (!loggerProvider) return handle;
   reportErrors(loggerProvider, contextManager);

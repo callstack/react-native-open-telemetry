@@ -102,6 +102,11 @@ would install the unpatched one. Drop the patch and the bundling, and make it a 
 
 ## Errors
 
+Metrics are in the same file, under `resourceMetrics`. `harness/normalize.ts` pins their times and, because a total is exported
+again on every flush, keeps only the latest export of each series. For the same reason the
+harness closes the app after the last test: left open, it would keep exporting to the next target's run on port 4318. The raw headers of each request are in
+`artifacts/raw/<scenario>.<platform>/<n>.<signal>.headers.json`.
+
 Log records are compared like spans. `harness/normalize.ts` pins their times and stack traces, and `iosView` accepts the
 `severityText` that opentelemetry-swift always writes.
 
@@ -367,7 +372,7 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `collector-down` | app never blocks; spans arrive exactly once when the collector is back | 23, 27 | e2e | passing |
 | `native-init-failure` | one error log, no-op SDK, nothing exported | 27 | e2e (android-bare, ios-bare) | passing |
 | `flush-after-reload` | `forceFlush()` resolves across a JS reload; spans arrive once | 27 | e2e (android, ios) | passing |
-| `background-flush` | spans are exported on background without `forceFlush()` | 27 | e2e (android, ios) | passing |
+| `background-flush` | spans and native metrics are exported on background without `forceFlush()` | 27 | e2e (android, ios) | passing |
 | `fast-refresh-idempotent` | fast refresh does not stack the patch: `then`/`setTimeout` keep their identity across refreshes | 27 | e2e (android-dev, ios-dev; local only) | passing (local) |
 | `global-attributes` | a span carries the global attributes set when it started, overwriting its own start values; `null` removes a key | #48 | e2e | passing |
 | `global-attributes-native` | global attributes set in JS reach native spans | #48 | e2e (android, ios) | passing |
@@ -399,15 +404,18 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled | #67 | e2e (android, ios; web) | passing |
 | `js-error-render` | an uncaught render error is reported exactly once | #67 | e2e (android, ios) | passing |
 | `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in | #67 | e2e (android, ios; web) | passing |
-| `disk-offline-relaunch` | a span and a log recorded offline arrive once after a kill and relaunch, with their own session and resource | #52 | e2e (android, ios) | passing |
+| `disk-offline-relaunch` | a span, a log, and a JS and a native counter recorded offline arrive once after a kill and relaunch, with their own session and resource | #52 | e2e (android, ios) | passing |
 | `disk-fatal-error-offline` | a fatal JS error that could not be sent arrives on the next launch | #52 | e2e (android, ios) | passing |
 | `disk-rejected-batch` | a 400 drops only its own batch | #52 | e2e (android, ios) | passing |
 | `disk-buffering-off` | nothing is stored when `diskBuffering` is off | #52 | e2e (android-bare, ios-bare) | passing |
 | `disk-buffering-turned-off`, `disk-buffering-turned-off-without-export` | what was stored before `diskBuffering` was turned off is deleted, not sent, also when the export url is invalid | #52 | e2e (android-bare, ios-bare) | passing |
-| `disk-write-failure` | a batch that cannot be written to disk is sent directly | #52 | e2e (ios) | passing |
+| `disk-write-failure`, `disk-write-failure-metrics` | a batch that cannot be written to disk is sent directly | #52 | e2e (ios) | passing |
 | `disk-size-limit` | each signal keeps 10 MB before the oldest batch is dropped | #52 | e2e (android-bare, ios-bare) | passing |
 | `crash-ios-at-launch` | two crashes in a row, the second at launch, keep their own sessions and versions | #69 | e2e (ios-bare) | passing |
 | `crash-ios-next-launch`, `crash-ios-mach`, `crash-ios-signal` | a native crash is one `app.crash` log record on the next launch, with the session and resource of the launch that crashed | #69 | e2e (ios) | passing |
+| `metrics-js` | every kind of JS instrument is exported with its values, unit, attributes, buckets and scope | #61 | e2e | passing |
+| `metrics-native` | a native and a JS counter with one name are exported under one resource, each in its own scope | #61 | e2e (android, ios) | passing |
+| `metrics-off` | without a metrics url nothing is exported and nothing fails | #61 | e2e (android-bare, ios-bare, web) | passing |
 
 ### Adding a scenario
 

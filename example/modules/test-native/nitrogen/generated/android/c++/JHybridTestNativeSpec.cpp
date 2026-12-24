@@ -13,6 +13,7 @@
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/JPromise.hpp>
 #include <vector>
+#include <unordered_map>
 
 namespace margelo::nitro::callstack::testnative {
 
@@ -77,6 +78,16 @@ namespace margelo::nitro::callstack::testnative {
       });
       return __promise;
     }();
+  }
+  void JHybridTestNativeSpec::count(const std::string& meter, const std::string& name, double value, const std::unordered_map<std::string, std::string>& attributes) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<jni::JString> /* meter */, jni::alias_ref<jni::JString> /* name */, double /* value */, jni::alias_ref<jni::JMap<jni::JString, jni::JString>> /* attributes */)>("count");
+    method(_javaPart, jni::make_jstring(meter), jni::make_jstring(name), value, [&]() -> jni::local_ref<jni::JMap<jni::JString, jni::JString>> {
+      auto __map = jni::JHashMap<jni::JString, jni::JString>::create(attributes.size());
+      for (const auto& __entry : attributes) {
+        __map->put(jni::make_jstring(__entry.first), jni::make_jstring(__entry.second));
+      }
+      return __map;
+    }());
   }
   void JHybridTestNativeSpec::reload() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("reload");

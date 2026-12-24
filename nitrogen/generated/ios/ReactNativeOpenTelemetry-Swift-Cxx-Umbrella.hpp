@@ -16,12 +16,22 @@ namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
 namespace margelo::nitro::callstack::otel { struct SeamConfig; }
 // Forward declaration of `SeamEvent` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamEvent; }
+// Forward declaration of `SeamHistogram` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamHistogram; }
 // Forward declaration of `SeamInitResult` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
 // Forward declaration of `SeamLink` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamLink; }
 // Forward declaration of `SeamLog` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamLog; }
+// Forward declaration of `SeamMetricKind` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { enum class SeamMetricKind; }
+// Forward declaration of `SeamMetric` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamMetric; }
+// Forward declaration of `SeamPoint` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamPoint; }
+// Forward declaration of `SeamScopeMetrics` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamScopeMetrics; }
 // Forward declaration of `SeamScope` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamScope; }
 // Forward declaration of `SeamSession` to properly resolve imports.
@@ -40,10 +50,15 @@ namespace margelo::nitro::callstack::otel { struct SeamStatus; }
 #include "SeamAttribute.hpp"
 #include "SeamConfig.hpp"
 #include "SeamEvent.hpp"
+#include "SeamHistogram.hpp"
 #include "SeamInitResult.hpp"
 #include "SeamLink.hpp"
 #include "SeamLog.hpp"
+#include "SeamMetric.hpp"
+#include "SeamMetricKind.hpp"
+#include "SeamPoint.hpp"
 #include "SeamScope.hpp"
+#include "SeamScopeMetrics.hpp"
 #include "SeamSession.hpp"
 #include "SeamSignal.hpp"
 #include "SeamSpan.hpp"

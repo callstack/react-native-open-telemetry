@@ -43,6 +43,13 @@ public enum RNOtel {
     return p.get(instrumentationName: name, instrumentationVersion: version)
   }
 
+  public static func meter(_ name: String, version: String? = nil) -> any Meter {
+    guard let p = OtelCore.instance?.meterProvider else { return DefaultMeterProvider.instance.get(name: name) }
+    let builder = p.meterBuilder(name: name)
+    if let version { _ = builder.setInstrumentationVersion(instrumentationVersion: version) }
+    return builder.build()
+  }
+
   public static func setGlobalAttributes(_ attributes: [String: AttributeValue]) {
     GlobalAttributes.shared.update(set: attributes, remove: [])
   }

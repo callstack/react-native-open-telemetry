@@ -13,6 +13,7 @@ data class CoreConfig(
   val resourceAttributes: Attributes = Attributes.empty(),
   val traces: SignalExport? = null,
   val logs: SignalExport? = null,
+  val metrics: SignalExport? = null,
   val backgroundInactivityTimeout: Duration? = null,
   val maxLifetime: Duration? = null,
   val sampleRatio: Double = 1.0,
@@ -30,6 +31,7 @@ data class InitResult(
   val ignoreUrls: List<String> = emptyList(),
   val propagateTraceHeaderCorsUrls: List<String> = EVERY_URL,
   val logs: Boolean = false,
+  val metrics: Boolean = false,
 )
 
 fun validateTraceRatio(ratio: Double): String? =

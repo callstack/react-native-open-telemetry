@@ -17,6 +17,7 @@ namespace TestNative { class HybridTestNativeSpec_cxx; }
 #include <string>
 #include <vector>
 #include <NitroModules/Promise.hpp>
+#include <unordered_map>
 
 #include "TestNative-Swift-Cxx-Umbrella.hpp"
 
@@ -83,6 +84,12 @@ namespace margelo::nitro::callstack::testnative {
       }
       auto __value = std::move(__result.value());
       return __value;
+    }
+    inline void count(const std::string& meter, const std::string& name, double value, const std::unordered_map<std::string, std::string>& attributes) override {
+      auto __result = _swiftPart.count(meter, name, std::forward<decltype(value)>(value), attributes);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
     }
     inline void reload() override {
       auto __result = _swiftPart.reload();

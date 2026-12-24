@@ -80,3 +80,24 @@ final class BufferedLogExporter: LogRecordExporter, @unchecked Sendable {
   func forceFlush(explicitTimeout: TimeInterval?) -> ExportResult { disk.forceFlush(explicitTimeout: explicitTimeout) }
   func shutdown(explicitTimeout: TimeInterval?) { disk.shutdown(explicitTimeout: explicitTimeout) }
 }
+
+final class BufferedMetricExporter: MetricExporter, @unchecked Sendable {
+  private let folder: URL
+  private let http: MetricExporter
+  private let disk: PersistenceMetricExporterDecorator
+
+  init(folder: URL, http: MetricExporter) {
+    self.folder = folder
+    self.http = http
+    disk = PersistenceMetricExporterDecorator(metricExporter: http, storageURL: folder, performancePreset: oneFilePerBatch)
+  }
+
+  func export(metrics: [MetricData]) -> ExportResult {
+    let unstored = leftToSend(metrics, in: folder) { _ = disk.export(metrics: $0) }
+    return unstored.isEmpty ? .success : http.export(metrics: unstored)
+  }
+
+  func flush() -> ExportResult { disk.flush() }
+  func shutdown() -> ExportResult { disk.shutdown() }
+  func getAggregationTemporality(for instrument: InstrumentType) -> AggregationTemporality { http.getAggregationTemporality(for: instrument) }
+}

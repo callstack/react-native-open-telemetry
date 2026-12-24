@@ -17,6 +17,10 @@ internal fun Application.startOtel() {
       headers = mapOf("x-api-key" to "test")
       traces { url = testOption("export-url") ?: "http://10.0.2.2:4318/v1/traces" }
       logs { url = "http://10.0.2.2:4318/v1/logs" }
+      if (testOption("metrics") != "off") metrics {
+        url = "http://10.0.2.2:4318/v1/metrics"
+        headers = mapOf("x-dataset" to "test")
+      }
     }
   }
   RNOtel.tracer("opentelemetry.example")

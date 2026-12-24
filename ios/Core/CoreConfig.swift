@@ -15,6 +15,8 @@ package struct CoreConfig {
   var resourceAttributes: [String: AttributeValue] = [:]
   var traces: SignalExport?
   var logs: SignalExport?
+  var metrics: SignalExport?
+  var signals: [SignalExport] { [traces, logs, metrics].compactMap { $0 } }
   var backgroundInactivityTimeout: TimeInterval? = nil
   var maxLifetime: TimeInterval? = nil
   var sampleRatio = 1.0
@@ -23,12 +25,12 @@ package struct CoreConfig {
   var propagateTraceHeaderCorsUrls = everyUrl
   var diskBuffering = true
   package init(serviceName: String, serviceVersion: String? = nil, resourceAttributes: [String: AttributeValue] = [:],
-               traces: SignalExport? = nil, logs: SignalExport? = nil,
+               traces: SignalExport? = nil, logs: SignalExport? = nil, metrics: SignalExport? = nil,
                backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil,
                sampleRatio: Double = 1, traceRatio: Double = 1,
                ignoreUrls: [String] = [], propagateTraceHeaderCorsUrls: [String] = everyUrl, diskBuffering: Bool = true) {
     self.serviceName = serviceName; self.serviceVersion = serviceVersion; self.resourceAttributes = resourceAttributes
-    self.traces = traces; self.logs = logs
+    self.traces = traces; self.logs = logs; self.metrics = metrics
     self.backgroundInactivityTimeout = backgroundInactivityTimeout; self.maxLifetime = maxLifetime
     self.sampleRatio = sampleRatio; self.traceRatio = traceRatio
     self.ignoreUrls = ignoreUrls; self.propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls
@@ -44,6 +46,7 @@ package struct InitResult: Equatable {
   package var ignoreUrls: [String] = []
   package var propagateTraceHeaderCorsUrls = everyUrl
   package var logs = false
+  package var metrics = false
 }
 
 func validateTraceRatio(_ ratio: Double) -> String? {

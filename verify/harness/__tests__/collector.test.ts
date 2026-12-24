@@ -34,7 +34,7 @@ test('collector refuses then accepts', async () => {
   expect(spans.map((s: any) => s.name)).toEqual(['second']);
   expect(fs.existsSync(path.join(dir, 's.js.otlp.json'))).toBe(true);
   expect(fs.existsSync(path.join(dir, 'raw', 's.js', '0.json'))).toBe(true);
-  expect(fs.existsSync(path.join(dir, 'raw', 's.js', '0.headers.json'))).toBe(true);
+  expect(fs.existsSync(path.join(dir, 'raw', 's.js', '0.traces.headers.json'))).toBe(true);
 });
 
 test('collector answers CORS preflight', async () => {
@@ -76,12 +76,12 @@ test('begin clears stale raw files; headers are kept per request', async () => {
   await post(body('b'));
   await c.end();
   const raw = path.join(dir, 'raw', 'r.js');
-  expect(fs.existsSync(path.join(raw, '0.headers.json'))).toBe(true);
-  expect(fs.existsSync(path.join(raw, '1.headers.json'))).toBe(true);
+  expect(fs.existsSync(path.join(raw, '0.traces.headers.json'))).toBe(true);
+  expect(fs.existsSync(path.join(raw, '1.traces.headers.json'))).toBe(true);
   c.begin('r', 'js');
   await post(body('c'));
   await c.end();
-  expect(fs.readdirSync(raw).sort()).toEqual(['0.headers.json', '0.json']);
+  expect(fs.readdirSync(raw).sort()).toEqual(['0.json', '0.traces.headers.json']);
 });
 
 test('begin rejects unsafe scenario/platform names', async () => {

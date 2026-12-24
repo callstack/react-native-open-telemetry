@@ -11,6 +11,7 @@ import {getOtel} from '../native/otel';
 import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
 import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
 import {reportErrors} from './errors';
+import {createMeterProvider} from './metrics';
 import {noopHandle} from './noop';
 import {sessionProcessor, sessionSampler, type Session} from './session';
 import {register, startOnce, TAG} from './shared';
@@ -18,14 +19,15 @@ import {register, startOnce, TAG} from './shared';
 const toSeamSignal = ({url, headers}: SignalExport): SeamSignal => ({url, headers: attrs(headers)});
 
 function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
-  const {traces, logs} = signals(c.exportConfig);
-  if (!c.serviceName || !(traces || logs)) return undefined;
+  const {traces, logs, metrics} = signals(c.exportConfig);
+  if (!c.serviceName || !(traces || logs || metrics)) return undefined;
   return {
     serviceName: c.serviceName,
     ...(c.serviceVersion ? {serviceVersion: c.serviceVersion} : {}),
     resourceAttributes: attrs(c.resourceAttributes),
     ...(traces ? {traces: toSeamSignal(traces)} : {}),
     ...(logs ? {logs: toSeamSignal(logs)} : {}),
+    ...(metrics ? {metrics: toSeamSignal(metrics)} : {}),
     ...c.session,
     ...(c.traceRatio !== undefined ? {traceRatio: c.traceRatio} : {}),
     ...(c.ignoreUrls ? {ignoreUrls: c.ignoreUrls} : {}),
@@ -64,7 +66,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   if (result.error) {
     if (result.alreadyInitialized) return noopHandle();
     if (config && !seam) {
-      console.error(`${TAG} serviceName and exportConfig.traces.url or exportConfig.logs.url are required to initialize native; telemetry is off.`);
+      console.error(`${TAG} serviceName and a url in exportConfig.traces, logs or metrics are required to initialize native; telemetry is off.`);
     } else {
       console.error(`${TAG} native init failed; telemetry is off: ${result.error}`);
     }
@@ -99,7 +101,12 @@ function start(config: SdkConfig | undefined): SdkHandle {
     });
     reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
   }
-  return register(provider, result, config?.instrumentations, loggerProvider);
+  const meterProvider = result.metrics ? createMeterProvider(handOff, emptyResource(), result.testMode) : undefined;
+  if (meterProvider)
+    AppState.addEventListener('change', state => {
+      if (state === 'background') void meterProvider.forceFlush();
+    });
+  return register(provider, result, config?.instrumentations, loggerProvider, meterProvider);
 }
 
 export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);

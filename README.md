@@ -12,6 +12,7 @@ Best in class observability brought to React Native.
 
 * **Telemetry without lock-in**. Send to **any OTLP compliant backend** including [vendors](https://opentelemetry.io/ecosystem/vendors/)
 * [**Tracing** API](https://opentelemetry.io/docs/specs/otel/trace/api/)
+* [**Metrics** API](https://opentelemetry.io/docs/specs/otel/metrics/api/) in JS and native code, exported together
 * **One trace across JS and Native**, exported together
 * Context carried through `await`, promises and timers
 * **Sessions**: `session.id` and `session.previous_id` on every JS and native span
@@ -97,6 +98,7 @@ class MainApplication : Application(), ReactApplication {
                 headers = mapOf("x-api-key" to KEY)
                 traces { url = "https://my-collector.com:4318/v1/traces" }
                 logs { url = "https://my-collector.com:4318/v1/logs" }
+                metrics { url = "https://my-collector.com:4318/v1/metrics" }
             }
         }
 
@@ -118,7 +120,8 @@ RNOtel.start { c in
   c.serviceVersion = "1.0.0"
   c.export = .init(headers: ["x-api-key": KEY],
                    traces: .init(url: "https://my-collector.com:4318/v1/traces"),
-                   logs: .init(url: "https://my-collector.com:4318/v1/logs"))
+                   logs: .init(url: "https://my-collector.com:4318/v1/logs"),
+                   metrics: .init(url: "https://my-collector.com:4318/v1/metrics"))
 }
 ```
 
@@ -141,6 +144,7 @@ startReactNativeSdk({
     headers: { 'x-api-key': KEY },
     traces: { url: 'https://my-collector.com:4318/v1/traces' },
     logs: { url: 'https://my-collector.com:4318/v1/logs' },
+    metrics: { url: 'https://my-collector.com:4318/v1/metrics' },
   },
 });
 
@@ -159,7 +163,36 @@ function App() {
 }
 ```
 
-Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. `traces` and `logs` also take their own `headers`, which win over the shared ones.
+Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. Each signal also takes its own `headers`, which win over the shared ones.
+
+### Metrics
+
+With a `metrics` url set, every OpenTelemetry instrument works: counters, up-down counters, gauges, histograms and the observable ones. In Swift, build observable ones with `ofDoubles()`: with an `Int` they [export 0](#known-limitations).
+
+```js
+import { metrics } from '@opentelemetry/api';
+
+const adds = metrics.getMeter('shop.cart').createCounter('cart.adds', { unit: '{item}' });
+adds.add(1, { 'app.screen.name': 'Checkout' });
+```
+
+```kt
+RNOtel.meter("shop.native").counterBuilder("native.taps").build().add(1)
+```
+
+```swift
+var taps = RNOtel.meter("shop.native").counterBuilder(name: "native.taps").build()
+taps.add(value: 1)
+```
+
+Metrics are exported every 60 seconds and when the app goes to the background (web: when the page is hidden), as running totals (cumulative temporality). Totals start from zero on each launch, and JS ones also on each JS reload. What was recorded since the last export is lost if the app is killed. On iOS that can include JS metrics recorded just before the app went to the background, because iOS may suspend JS before it hands them over.
+
+* **Start the SDK first.** A meter requested before `startReactNativeSdk()` or `RNOtel.start` never records.
+* **Name a metric in one place.** Don't create the same metric name in the same meter from both JS and native code: they would overwrite each other.
+* **Metrics don't carry `session.id` or global attributes**, because each new value would create another time series. Add the attributes you want to group by yourself.
+* **Keep attribute values few.** A metric holds 2,000 combinations of attributes per launch. JS and Android add the rest up in one series marked `otel.metric.overflow`; metrics recorded in Swift drop them.
+* **[Sampling](#sampling) doesn't apply to metrics**: every session exports them, so totals stay complete.
+* **Every device sends the same resource.** Backends that identify a series by its resource and attributes, such as Prometheus, then mix up the totals of different devices. If yours does, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or remove it by aggregating in your Collector.
 
 ### Errors
 
@@ -216,7 +249,7 @@ Child spans always follow their parent, across JS and native, so a trace that is
 
 ### Offline
 
-On Android and iOS, spans and logs are written to disk before they are sent, and deleted once the server has answered. What could not be sent is sent later or on the next launch, with the session and resource it was recorded with. It is on by default; turn it off where you init the SDK:
+On Android and iOS, spans, logs and metrics are written to disk before they are sent, and deleted once the server has answered. What could not be sent is sent later or on the next launch, with the session and resource it was recorded with. It is on by default; turn it off where you init the SDK:
 
 ```kt
 RNOtel.start(this) { diskBuffering { enabled = false } }
@@ -232,7 +265,7 @@ startReactNativeSdk({ diskBuffering: { enabled: false } }); // no effect on web
 
 Each signal keeps about 10 MB for up to 18 hours, unencrypted in the app's cache folder: once it holds more, a new batch (4 MB at most) replaces the oldest. Android can hold more for a while, because each new batch removes only one old one. What cannot be stored, for example on a full disk, is sent directly, and lost if that fails. Starting the SDK with `diskBuffering` off deletes what earlier launches stored, crash reports included, without sending it; from JS, this needs an export `url`.
 
-Spans and logs reach the disk within 5 seconds, or at once when the app goes to the background: what is newer is lost if the app is killed. If the app is killed between a send and its answer, that batch is sent twice.
+Spans and logs reach the disk within 5 seconds, metrics within 60 seconds, and all of them when the app goes to the background (JS metrics on iOS: [if there is time](#metrics)): what is newer is lost if the app is killed. If the app is killed between a send and its answer, that batch is sent twice.
 
 ### Network
 
@@ -250,7 +283,7 @@ RNOtel.start { c in c.ignoreUrls = ["*/health"]; c.propagateTraceHeaderCorsUrls 
 startReactNativeSdk({ ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: ['https://api.my-app.com/*'] });
 ```
 
-An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URL is never traced.
+An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URLs are never traced.
 
 **Requests made by native code** are traced too. On iOS this is automatic for `URLSession`: nothing to wrap, and requests of third-party SDKs are included, so set the lists above if you don't want them. The request is a child of the active span:
 
@@ -381,6 +414,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 * **Expo Router** (SDK 58) queues navigations in React state and runs them later, so the active span is lost: the `navigation` span and the new screen's first spans start new traces, even when a press span opened the screen. To see one flow together, search by `session.id`; in a Grafana dashboard, query each trace in one Traces panel and add the Merge transformation. If you sample, use `session.sampleRatio` instead of `traceRatio`, so related traces are kept or dropped together.
 * **React Navigation**: when a screen is opened from inside an effect (such as a redirect in `useEffect`), spans started in the new screen's first effects still carry the previous `app.screen.name`. Opening it from a press or after an `await` is not affected.
 * **User actions**: `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced.
+* **Metrics**: on iOS, observable instruments created in native code export 0 when they record an `Int`; use `ofDoubles()`. On Android, a histogram whose `min` or `max` is 0 is exported without that field, unless `diskBuffering` is off.
 * **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 
 ## Contributing

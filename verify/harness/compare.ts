@@ -51,6 +51,11 @@ function spansOf(o: OtlpJson): Map<string, any> {
     for (const sl of rl.scopeLogs ?? [])
       for (const r of sl.logRecords ?? [])
         m.set(`log ${logs++}`, {...r, name: r.eventName, resource: rl.resource, scope: sl.scope, scopeSchemaUrl: sl.schemaUrl});
+  let metrics = 0;
+  for (const rm of o.resourceMetrics ?? [])
+    for (const sm of rm.scopeMetrics ?? [])
+      for (const metric of sm.metrics ?? [])
+        m.set(`metric ${metrics++}`, {...metric, resource: rm.resource, scope: sm.scope, scopeSchemaUrl: sm.schemaUrl});
   return m;
 }
 
@@ -78,6 +83,7 @@ function iosView(e: any, a: any): [any, any] {
     if (a.severityText === IOS_SEVERITY_TEXT[a.severityNumber]) delete a.severityText;
     return [e, a];
   }
+  if (!e.spanId) return [e, a];
   if (e.scope.name === OKHTTP) {
     e.scope = URL_SESSION;
     e.attributes = without(OKHTTP_ONLY, e.attributes);

@@ -1,10 +1,12 @@
 import {diag, TraceFlags} from '@opentelemetry/api';
+import {ExportResultCode, type ExportResult} from '@opentelemetry/core';
 import type {LogRecordProcessor, ReadableLogRecord} from '@opentelemetry/sdk-logs';
+import type {PushMetricExporter, ResourceMetrics} from '@opentelemetry/sdk-metrics';
 import type {ReadableSpan, SpanProcessor} from '@opentelemetry/sdk-trace';
 import type {Otel} from '../native/Otel.nitro';
-import {toSeamLog, toSeamSpan} from './toSeamSpan';
+import {toSeamLog, toSeamMetrics, toSeamSpan} from './toSeamSpan';
 
-export class NativeHandOffProcessor implements SpanProcessor, LogRecordProcessor {
+export class NativeHandOffProcessor implements SpanProcessor, LogRecordProcessor, PushMetricExporter {
   private reported = false;
   constructor(private readonly native: Otel) {}
   onStart(): void {}
@@ -14,6 +16,10 @@ export class NativeHandOffProcessor implements SpanProcessor, LogRecordProcessor
   }
   onEmit(record: ReadableLogRecord): void {
     this.attempt(() => this.native.handOffLogs([toSeamLog(record)]));
+  }
+  export(metrics: ResourceMetrics, onResult: (result: ExportResult) => void): void {
+    this.attempt(() => this.native.handOffMetrics(toSeamMetrics(metrics)));
+    onResult({code: ExportResultCode.SUCCESS});
   }
   private attempt(handOff: () => void): void {
     try {

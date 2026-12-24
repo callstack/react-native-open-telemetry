@@ -3,6 +3,7 @@ package com.callstack.otel.core
 import android.util.Log
 import io.opentelemetry.contrib.disk.buffering.storage.SignalStorage
 import io.opentelemetry.contrib.disk.buffering.storage.impl.FileLogRecordStorage
+import io.opentelemetry.contrib.disk.buffering.storage.impl.FileMetricStorage
 import io.opentelemetry.contrib.disk.buffering.storage.impl.FileSpanStorage
 import io.opentelemetry.contrib.disk.buffering.storage.impl.FileStorageConfiguration
 import io.opentelemetry.exporter.internal.FailedExportException.HttpExportException
@@ -10,6 +11,9 @@ import io.opentelemetry.exporter.internal.RetryUtil
 import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.logs.data.LogRecordData
 import io.opentelemetry.sdk.logs.export.LogRecordExporter
+import io.opentelemetry.sdk.metrics.data.MetricData
+import io.opentelemetry.sdk.metrics.export.AggregationTemporalitySelector
+import io.opentelemetry.sdk.metrics.export.MetricExporter
 import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SpanExporter
 import java.io.File
@@ -28,7 +32,7 @@ private val STORAGE = FileStorageConfiguration.builder().setDeleteItemsOnIterati
   .setMaxFileSize(MAX_BATCH_BYTES).setMaxFolderSize(EVICT_ABOVE_BYTES + MAX_BATCH_BYTES).build()
 
 internal fun deleteBuffers(cacheDir: File) {
-  thread(name = "RNOtel disk buffer cleanup") { for (name in listOf("spans", "logs")) File(cacheDir, "opentelemetry/$name").deleteRecursively() }
+  thread(name = "RNOtel disk buffer cleanup") { for (name in listOf("spans", "logs", "metrics")) File(cacheDir, "opentelemetry/$name").deleteRecursively() }
 }
 
 private class DiskBuffer<T : Any>(
@@ -92,6 +96,14 @@ internal class BufferedSpanExporter(dir: File, private val http: SpanExporter) :
 internal class BufferedLogExporter(dir: File, private val http: LogRecordExporter) : LogRecordExporter {
   private val buffer = DiskBuffer({ FileLogRecordStorage.create(File(dir, "logs"), STORAGE) }, http::export)
   override fun export(logs: Collection<LogRecordData>) = buffer.export(logs)
+  override fun flush() = buffer.flush()
+  override fun shutdown(): CompletableResultCode = http.shutdown()
+}
+
+internal class BufferedMetricExporter(dir: File, private val http: MetricExporter) :
+  MetricExporter, AggregationTemporalitySelector by http {
+  private val buffer = DiskBuffer({ FileMetricStorage.create(File(dir, "metrics"), STORAGE) }, http::export)
+  override fun export(metrics: Collection<MetricData>) = buffer.export(metrics)
   override fun flush() = buffer.flush()
   override fun shutdown(): CompletableResultCode = http.shutdown()
 }

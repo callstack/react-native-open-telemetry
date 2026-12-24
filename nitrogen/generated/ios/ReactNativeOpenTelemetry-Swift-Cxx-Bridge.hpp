@@ -16,12 +16,22 @@ namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
 namespace margelo::nitro::callstack::otel { struct SeamConfig; }
 // Forward declaration of `SeamEvent` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamEvent; }
+// Forward declaration of `SeamHistogram` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamHistogram; }
 // Forward declaration of `SeamInitResult` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
 // Forward declaration of `SeamLink` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamLink; }
 // Forward declaration of `SeamLog` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamLog; }
+// Forward declaration of `SeamMetricKind` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { enum class SeamMetricKind; }
+// Forward declaration of `SeamMetric` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamMetric; }
+// Forward declaration of `SeamPoint` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamPoint; }
+// Forward declaration of `SeamScopeMetrics` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamScopeMetrics; }
 // Forward declaration of `SeamScope` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamScope; }
 // Forward declaration of `SeamSession` to properly resolve imports.
@@ -44,10 +54,15 @@ namespace ReactNativeOpenTelemetry { class HybridOtelSpec_cxx; }
 #include "SeamAttribute.hpp"
 #include "SeamConfig.hpp"
 #include "SeamEvent.hpp"
+#include "SeamHistogram.hpp"
 #include "SeamInitResult.hpp"
 #include "SeamLink.hpp"
 #include "SeamLog.hpp"
+#include "SeamMetric.hpp"
+#include "SeamMetricKind.hpp"
+#include "SeamPoint.hpp"
 #include "SeamScope.hpp"
+#include "SeamScopeMetrics.hpp"
 #include "SeamSession.hpp"
 #include "SeamSignal.hpp"
 #include "SeamSpan.hpp"
@@ -312,6 +327,68 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
   using std__vector_SeamLog_ = std::vector<SeamLog>;
   inline std::vector<SeamLog> create_std__vector_SeamLog_(size_t size) noexcept {
     std::vector<SeamLog> vector;
+    vector.reserve(size);
+    return vector;
+  }
+  
+  // pragma MARK: std::variant<double, SeamHistogram>
+  /**
+   * Wrapper struct for `std::variant<double, SeamHistogram>`.
+   * std::variant cannot be used in Swift because of a Swift bug.
+   * Not even specializing it works. So we create a wrapper struct.
+   */
+  struct std__variant_double__SeamHistogram_ final {
+    std::variant<double, SeamHistogram> variant;
+    std__variant_double__SeamHistogram_(std::variant<double, SeamHistogram> variant): variant(variant) { }
+    operator std::variant<double, SeamHistogram>() const noexcept {
+      return variant;
+    }
+    inline size_t index() const noexcept {
+      return variant.index();
+    }
+    inline double get_0() const noexcept {
+      return std::get<0>(variant);
+    }
+    inline SeamHistogram get_1() const noexcept {
+      return std::get<1>(variant);
+    }
+  };
+  inline std__variant_double__SeamHistogram_ create_std__variant_double__SeamHistogram_(double value) noexcept {
+    return std__variant_double__SeamHistogram_(value);
+  }
+  inline std__variant_double__SeamHistogram_ create_std__variant_double__SeamHistogram_(const SeamHistogram& value) noexcept {
+    return std__variant_double__SeamHistogram_(value);
+  }
+  
+  // pragma MARK: std::vector<SeamPoint>
+  /**
+   * Specialized version of `std::vector<SeamPoint>`.
+   */
+  using std__vector_SeamPoint_ = std::vector<SeamPoint>;
+  inline std::vector<SeamPoint> create_std__vector_SeamPoint_(size_t size) noexcept {
+    std::vector<SeamPoint> vector;
+    vector.reserve(size);
+    return vector;
+  }
+  
+  // pragma MARK: std::vector<SeamMetric>
+  /**
+   * Specialized version of `std::vector<SeamMetric>`.
+   */
+  using std__vector_SeamMetric_ = std::vector<SeamMetric>;
+  inline std::vector<SeamMetric> create_std__vector_SeamMetric_(size_t size) noexcept {
+    std::vector<SeamMetric> vector;
+    vector.reserve(size);
+    return vector;
+  }
+  
+  // pragma MARK: std::vector<SeamScopeMetrics>
+  /**
+   * Specialized version of `std::vector<SeamScopeMetrics>`.
+   */
+  using std__vector_SeamScopeMetrics_ = std::vector<SeamScopeMetrics>;
+  inline std::vector<SeamScopeMetrics> create_std__vector_SeamScopeMetrics_(size_t size) noexcept {
+    std::vector<SeamScopeMetrics> vector;
     vector.reserve(size);
     return vector;
   }

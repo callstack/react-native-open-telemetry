@@ -24,8 +24,6 @@
               "kind": 1,
               "startTimeUnixNano": "1767225600000000000",
               "endTimeUnixNano": "1767225600000010000",
-              "status": {},
-              "flags": 257,
               "attributes": [
                 {
                   "key": "session.id",
@@ -33,7 +31,46 @@
                     "stringValue": "0c000000000000000000000000000001"
                   }
                 }
-              ]
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "metrics": [
+            {
+              "name": "headers",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asDouble": 1
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
             }
           ]
         }
