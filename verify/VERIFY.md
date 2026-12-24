@@ -9,7 +9,7 @@ bun run e2e:local          # web, android-bare and ios-bare side by side
 ```
 
 It rebuilds `lib/` and the app (`build:e2e:*` in the app's `package.json`, which CI runs too), then runs
-`bun run e2e --target <target>`. That command on its own tests the last build. The `e2e:*` scripts (macOS) wait for e2e runs in other worktrees, because port 4318 is shared.
+`bunx e2e run --target <target>`. That command on its own tests the last build. The `e2e:*` scripts (macOS) wait for e2e runs in other worktrees, because port 4318 is shared.
 
 Web needs a Playwright Chromium once (`bunx e2e-web install chromium`); the runner exports and serves the Expo app itself
 (below). The Expo app (`example-expo/`) is CNG: `android/` and `ios/` are generated, not committed.
@@ -206,7 +206,7 @@ HybridObjects: no native `testMode` line, scenarios get no `native`).
   `process`). That one form is what the Babel plugin (`example/inlineTestMode.js`, on every platform) and Jest's real
   `process` both see. The e2e config builds with `OTEL_TEST_MODE=1`.
 - **Runner:** the `web` target (`web({browser: 'chromium'})`) starts `bun run web:e2e` in `example-expo/`
-  (`expo export -p web` + `expo serve` on `localhost:4173`); its log is `verify/e2e/.e2e/logs/web.log`. `app.restart()`
+  (`expo export -p web` + `expo serve` on `localhost:4173`); its log is `.e2e/logs/web.log`. `app.restart()`
   opens a new page, the cold start. The collector answers CORS (`OPTIONS` 204, `allow-headers: *`).
 - **Probe:** `babel-preset-expo` keeps native `async` on web; `example-expo/babel.config.js` adds the two async
   plugins for the web platform, so the bundle has no native `async`/`for await`; no `com.callstack.context.degraded`
@@ -320,7 +320,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
   cd example/ios && OTEL_TEST_MODE=1 xcodebuild -workspace OpenTelemetryExample.xcworkspace -scheme OpenTelemetryExample \
     -configuration Debug -sdk iphonesimulator -derivedDataPath build build
   cd example && OTEL_TEST_MODE=1 bunx react-native start   # keep running; Android also: adb reverse tcp:8081 tcp:8081
-  E2E_DEV=1 bun run e2e --target android-dev --grep=fast-refresh-idempotent   # then ios-dev: both edit the same file
+  E2E_DEV=1 bunx e2e run --target android-dev --grep=fast-refresh-idempotent   # then ios-dev: both edit the same file
   ```
 
   If watchman reports recrawls, restart Metro: a dead watch never delivers the edit.

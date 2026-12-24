@@ -1,11 +1,10 @@
-import './dirname';
 import {execFileSync, spawn} from 'node:child_process';
 import {test as mobileBase} from '@e2e-dev/mobile';
 import {test as webBase} from '@e2e-dev/web';
 import {describe, expect, type App, type Screen, type ServiceValue} from 'e2e';
 import {TEST_SESSION_TIMEOUTS} from '../../src/internal/testMode';
 import {COLLECTOR_PORT, type startCollector} from '../harness/collector';
-import {compareToExpected} from '../harness/compare';
+import {assertExpected} from '../harness/compare';
 import type {Target} from '../harness/scenario';
 import {allScenarios} from '../scenarios';
 
@@ -148,8 +147,7 @@ export async function expectScenario(
   } finally {
     actual = await collector.end();
   }
-  const r = compareToExpected(name, platformOf(target), actual, {draft: process.env.VERIFY_E2E_DRAFT === '1'});
-  if (!r.ok) throw new Error('\n' + r.report);
+  assertExpected(name, platformOf(target), actual, {draft: process.env.VERIFY_E2E_DRAFT === '1'});
 }
 
 export async function tapFlush(screen: Screen, n: number, timeout = 10_000) {

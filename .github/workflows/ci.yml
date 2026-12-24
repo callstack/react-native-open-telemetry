@@ -107,14 +107,14 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           pre-emulator-launch-script: until adb shell settings put global hide_error_dialogs 1; do sleep 1; done > /dev/null 2>&1 &
-          script: bun run e2e --target android-bare
+          script: bunx e2e run --target android-bare
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: verify-artifacts-e2e-android-bare
           path: |
             verify/artifacts/
-            verify/e2e/.e2e/
+            .e2e/
           if-no-files-found: ignore
           include-hidden-files: true
 
@@ -225,14 +225,14 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           pre-emulator-launch-script: until adb shell settings put global hide_error_dialogs 1; do sleep 1; done > /dev/null 2>&1 &
-          script: bun run e2e --target android-expo
+          script: bunx e2e run --target android-expo
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: verify-artifacts-e2e-android-expo
           path: |
             verify/artifacts/
-            verify/e2e/.e2e/
+            .e2e/
           if-no-files-found: ignore
           include-hidden-files: true
 
@@ -322,7 +322,7 @@ jobs:
           E2E_IOS_APP: ${{ github.workspace }}/OpenTelemetryExample.app
           E2E_IOS_EXPO_APP: ${{ github.workspace }}/OpenTelemetryExpo.app
           AGENT_DEVICE_DAEMON_STARTUP_TIMEOUT_MS: '600000'
-        run: bun run e2e --target ${{ matrix.target }}
+        run: bunx e2e run --target ${{ matrix.target }}
       - name: Diagnose the simulator log
         if: failure()
         timeout-minutes: 4
@@ -334,7 +334,7 @@ jobs:
           path: |
             ~/.agent-device/
             verify/artifacts/
-            verify/e2e/.e2e/
+            .e2e/
           if-no-files-found: ignore
           include-hidden-files: true
 
@@ -351,13 +351,13 @@ jobs:
         working-directory: example-expo
       - run: bun run prepare
       - run: bunx e2e-web install chromium --with-deps
-      - run: bun run e2e --target web
+      - run: bunx e2e run --target web
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: verify-artifacts-e2e-web
           path: |
             verify/artifacts/
-            verify/e2e/.e2e/
+            .e2e/
           if-no-files-found: ignore
           include-hidden-files: true

@@ -31,7 +31,7 @@ const CORS = {
 };
 
 export async function startCollector(opts: {port?: number; artifactsDir?: string} = {}) {
-  const dir = opts.artifactsDir ?? path.join(__dirname, '..', 'artifacts');
+  const dir = opts.artifactsDir ?? 'verify/artifacts';
   const runs = new Map<string, Run>();
   const collectorFor = (platform: string) => {
     const current = () => {

@@ -67,7 +67,7 @@ Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun inst
 
 1. **After every edit:** `bun verify`.
 2. **When a piece works:** `bun run e2e:<target> --grep=<scenario>` for the scenarios it affects, on one target it changes.
-   It rebuilds the package and the app, waits for other e2e runs on this machine, then tests. `bun run e2e` alone tests
+   It rebuilds the package and the app, waits for other e2e runs on this machine, then tests. `bunx e2e run` alone tests
    the last build, so it passes on broken code.
 3. **For every new test:** break the change, run the same command and see that test fail. Restore the change and run it again.
 4. **Once, when the code is final** (after cleanup, review and rebase): the full suite for every target in the table. If
@@ -90,7 +90,7 @@ sessions own the ones already booted.
 | Result | Meaning and next step |
 | --- | --- |
 | exit 0 and the scenario is listed as passed | valid for that target only; a skipped scenario proves nothing |
-| `expected … got …` | the SDK is wrong: fix the code. The expected file changes only when the intended output changed, and the author reviews it |
+| `strictly deep-equal`, then `+ actual - expected` | the SDK is wrong: fix the code. The expected file changes only when the intended output changed, and the author reviews it |
 | exit 3, or only `xcrun` and action timeouts | the device or the port: read the first error, fix it, run again. It says nothing about the code |
 | `git diff --exit-code nitrogen/` | generated code changed: commit `nitrogen/` |
 | `npm pack is missing` | `lib/` is stale: `bun run prepare` |

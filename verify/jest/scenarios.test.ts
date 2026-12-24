@@ -3,7 +3,7 @@ import {defaultResource, resourceFromAttributes} from '@opentelemetry/resources'
 import {SimpleSpanProcessor, TracerProvider} from '@opentelemetry/sdk-trace';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
 import {startCollector} from '../harness/collector';
-import {compareToExpected, pendingScenarios} from '../harness/compare';
+import {assertExpected} from '../harness/compare';
 import {at} from '../harness/scenario';
 import {sequentialIds, sequentialSessionId} from '../../src/internal/testMode';
 import {sessionProcessor} from '../../src/sdk/session';
@@ -16,7 +16,7 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
-  if (s.pending || pendingScenarios.has(s.name)) {
+  if (s.pending) {
     test.todo(`${s.name} [js]`);
     continue;
   }
@@ -36,10 +36,9 @@ for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
       await s.run({tracer: provider.getTracer('verify'), getTracer: (n, v, o) => provider.getTracer(n, v, o), getMeter: createNoopMeter, at});
       await provider.forceFlush();
     } finally {
-      actual = await collector.end();
+      actual = collector.end();
       await provider.shutdown();
     }
-    const r = compareToExpected(s.name, 'js', actual);
-    if (!r.ok) throw new Error('\n' + r.report);
+    assertExpected(s.name, 'js', actual);
   });
 }
