@@ -117,7 +117,7 @@ export type ScenarioSteps = {
   afterTap?: () => Promise<void>;
   crashes?: boolean;
   doneTimeout?: number;
-  afterDone?: () => Promise<void>;
+  afterDone?: () => Promise<unknown>;
 };
 
 const restartOnResponsiveDevice = (app: App) =>
@@ -192,7 +192,7 @@ export async function appExit(device: Device, target: string) {
     platformOf(target) === 'android'
       ? execFileSync('adb', ['-s', deviceId, 'shell', 'ps -A -o NAME'], {encoding: 'utf8'})
       : execFileSync('xcrun', ['simctl', 'spawn', deviceId, 'launchctl', 'list'], {encoding: 'utf8'});
-  await until(() => !processes().split(/[\s:[]+/).includes(bundleIdOf(target)), 15_000);
+  return until(() => !processes().split(/[\s:[]+/).includes(bundleIdOf(target)), 15_000);
 }
 
 const iosStreams = new Map<string, {lines: string[]}>();

@@ -4,6 +4,7 @@ import androidx.annotation.Keep
 import com.callstack.otel.RNOtel
 import com.callstack.otel.core.AppStart
 import com.callstack.otel.core.CoreConfig
+import com.callstack.otel.core.CrashReporting
 import com.callstack.otel.core.EVERY_URL
 import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.OtelCore
@@ -22,6 +23,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Keep
 class HybridOtel : HybridOtelSpec() {
   override fun initialize(config: SeamConfig?): SeamInitResult {
+    CrashReporting.jsReportedFatalError = false
     val r = RNOtel.initialize(checkNotNull(NitroModules.applicationContext), config?.let {
       CoreConfig(
         serviceName = it.serviceName,
@@ -67,6 +69,7 @@ class HybridOtel : HybridOtelSpec() {
   }
 
   override fun flushSync(timeoutMs: Double) {
+    CrashReporting.jsReportedFatalError = true
     OtelCore.instance?.flush(timeoutMs.toLong())
   }
 

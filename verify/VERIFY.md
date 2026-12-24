@@ -128,11 +128,11 @@ deliver. A crash or a relaunch while refusing stands for "offline".
 
 - `disk-offline-relaunch` rotates the session first and relaunches the bare apps with another `service.version`: the new
   process has session `0c…01` and version 2, so the file proves that stored items keep their own session and resource.
-- `disk-fatal-error-offline` compares with `js-error-uncaught`'s file, so on iOS it also fails when the error is reported as a crash too.
+- `disk-fatal-error-offline` compares with `js-error-uncaught`'s file, so it also fails when the error is reported as a crash too.
 - `disk-buffering-off` turns buffering off for the first launch only, so anything it had stored would be sent by the second.
 - `disk-buffering-turned-off` compares with the same file: whatever the launch with buffering off sent or left behind fails it.
   `-without-export` gives that launch an invalid url, so telemetry is off and the buffers still have to go.
-  On iOS the app crashes before that launch, so a crash report that survives it fails too.
+  The app crashes before that launch, so a crash report that survives it fails too.
 - `disk-write-failure` (iOS) makes the buffer folders read-only, which stands for a full disk, and compares with
   `js-rejection-unhandled`'s file. A disk image that was really full was checked once on macOS, also with an empty file left behind.
 - `disk-size-limit` stores five 3.2 MB batches offline: 9.2 MB before the fourth evicts nothing, 12.2 MB before the fifth evicts the
@@ -145,12 +145,12 @@ deliver. A crash or a relaunch while refusing stands for "offline".
 ## Native crashes
 
 `crashes.e2e.ts` crashes the app through TestNative, relaunches it (the bare app as another `service.version`), waits for the record,
-then relaunches once more. The expected files prove five things:
+then relaunches once more. The expected files prove five things (the last only on iOS):
 
-- the session is `0c…02`: the relaunched process gives `0c…01` to its own session, so the crash kept the other one;
+- the session is `0c…02` (on Android the test sends the app to the background first): the relaunched process gives `0c…01` to its own session, so the crash kept the other one;
 - the resource has no version 2, so it is the one of the launch that crashed;
 - there is one record: the last relaunch kills a running app, which is not a crash;
-- each kind of crash has its own type and message: an `NSException` (`crash-ios-next-launch`), a Mach exception (`crash-ios-mach`) and a
+- each kind of crash has its own type and message: a JVM exception (`crash-android-next-launch`), an `NSException` (`crash-ios-next-launch`), a Mach exception (`crash-ios-mach`) and a
   signal (`crash-ios-signal`). TestNative passes a fixed file and line, because the message contains them;
 - the report was not cut: `normalize.ts` pins it to `stack with binary images` only when it lists the image of `UIKitCore`. The main
   thread is always in it, and it comes after the app's images: upstream's default size limit and image list cut it off.
@@ -158,6 +158,17 @@ then relaunches once more. The expected files prove five things:
 `crash-ios-at-launch` (bare) crashes version 1, then version 2 on the line after `RNOtel.start`, before anything was sent. Each record must
 have its own session and version. It passes without the session in KSCrash's config, because `start` takes longer than upstream's
 queue. Checked once with an `abort()` right after KSCrash's install: without it the record has no session.
+
+On Android:
+
+- `crash-android-next-launch` renames the stored crash to 1970 before the relaunch, so it fails when crashes expire like other batches.
+  This needs an emulator with `su` (a `google_apis` image). Battery, heap and storage values are pinned to `measured`.
+- `crash-android-unreportable` throws an exception whose message cannot be read, so upstream's handler fails. The app must still close: if
+  the previous handler is not called, it freezes. A full heap does the same, but not every time.
+- `crash-android-after-js-error` handles a fatal JS error in the app's own `ErrorUtils` handler, then crashes natively. Both are reported.
+- TestNative crashes one second after the tap, because the e2e tool fails a tap that closes the app at once.
+- Checked once in a release build with R8: a crash on another thread, a stack overflow and a failed 2 GB allocation are reported, and
+  with Sentry 8.69.1 or Crashlytics 21.1.1 started before or after us both store the crash.
 
 ## Expo app
 
@@ -427,6 +438,9 @@ e2e targets are android, ios and web unless the Runners column names them.
 | `disk-buffering-turned-off`, `disk-buffering-turned-off-without-export` | what was stored before `diskBuffering` was turned off is deleted, not sent, also when the export url is invalid | #52 | e2e (android-bare, ios-bare) | passing |
 | `disk-write-failure`, `disk-write-failure-metrics` | a batch that cannot be written to disk is sent directly | #52 | e2e (ios) | passing |
 | `disk-size-limit` | each signal keeps 10 MB before the oldest batch is dropped | #52 | e2e (android-bare, ios-bare) | passing |
+| `crash-android-next-launch` | an uncaught JVM exception is one `app.crash` log record on the next launch, however late, with the session and resource of the launch that crashed | #68 | e2e (android) | passing |
+| `crash-android-after-js-error` | a crash after a fatal JS error that the app handled itself is still reported | #68 | e2e (android) | passing |
+| `crash-android-unreportable` | the app still closes when the crash cannot be reported | #68 | e2e (android) | passing |
 | `crash-ios-at-launch` | two crashes in a row, the second at launch, keep their own sessions and versions | #69 | e2e (ios-bare) | passing |
 | `crash-ios-next-launch`, `crash-ios-mach`, `crash-ios-signal` | a native crash is one `app.crash` log record on the next launch, with the session and resource of the launch that crashed | #69 | e2e (ios) | passing |
 | `metrics-js` | every kind of JS instrument is exported with its values, unit, attributes, buckets and scope | #61 | e2e | passing |

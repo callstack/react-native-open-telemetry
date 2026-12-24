@@ -18,6 +18,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
+private const val UNTIL_TAP_IS_CONFIRMED_MS = 1_000L
+
 @DoNotStrip
 @Keep
 class HybridTestNative : HybridTestNativeSpec() {
@@ -55,7 +57,10 @@ class HybridTestNative : HybridTestNativeSpec() {
   }
 
   override fun crash(kind: String) {
-    Handler(Looper.getMainLooper()).post { throw IllegalStateException(kind) }
+    val error = if (kind != "unreportable") IllegalStateException(kind) else object : RuntimeException() {
+      override val message get() = throw IllegalStateException("no message")
+    }
+    Handler(Looper.getMainLooper()).postDelayed({ throw error }, UNTIL_TAP_IS_CONFIRMED_MS)
   }
 
   private fun nanos(t: DoubleArray) = t[0].toLong() * 1_000_000_000L + t[1].toLong()

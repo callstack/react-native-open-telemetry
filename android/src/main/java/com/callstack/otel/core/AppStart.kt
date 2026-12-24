@@ -38,7 +38,7 @@ private class ReservedIds(private val ids: IdGenerator) : IdGenerator {
   override fun generateSpanId() = nextSpanId.getAndSet(null) ?: ids.generateSpanId()
 }
 
-private class Rum(override val openTelemetry: OpenTelemetry, override val sessionProvider: SessionProvider) : OpenTelemetryRum {
+internal class Rum(override val openTelemetry: OpenTelemetry, override val sessionProvider: SessionProvider) : OpenTelemetryRum {
   override val clock = DeviceClock
   override fun emitEvent(eventName: String, body: String, attributes: Attributes) {}
   override fun shutdown() {}
