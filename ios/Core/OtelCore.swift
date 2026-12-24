@@ -82,6 +82,9 @@ package final class OtelCore {
       .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions)
     if let spans { b = b.add(spanProcessor: spans.processor) }
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
+    if config.diskBuffering, let logs, let folder = try? createBufferFolder("crashes") {
+      CrashReporting.start(in: folder, processor: logs.processor, resource: resource, sessions: sessions)
+    }
     network = traceNetwork(tracerProvider.get(instrumentationName: "NSURLSession", instrumentationVersion: "1.0.0"), config: config)
   }
 

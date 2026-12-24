@@ -8,19 +8,17 @@ private let oneFilePerBatch = PersistencePerformancePreset(
   maxFileAgeForRead: 18 * 60 * 60, maxObjectsInFile: 500, maxObjectSize: 4 * megabyte, synchronousWrite: true,
   initialExportDelay: 1, defaultExportDelay: 5, minExportDelay: 1, maxExportDelay: 20, exportDelayChangeRate: 0.1)
 
-private func bufferFolder(_ name: String) throws -> URL {
+private func buffersFolder() throws -> URL {
   try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-    .appendingPathComponent("opentelemetry/\(name)", isDirectory: true)
+    .appendingPathComponent("opentelemetry", isDirectory: true)
 }
 
 func deleteBufferFolders() {
-  DispatchQueue.global(qos: .utility).async {
-    for name in ["spans", "logs"] { try? FileManager.default.removeItem(at: bufferFolder(name)) }
-  }
+  DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(at: buffersFolder()) }
 }
 
 func createBufferFolder(_ name: String) throws -> URL {
-  let url = try bufferFolder(name)
+  let url = try buffersFolder().appendingPathComponent(name, isDirectory: true)
   try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
   return url
 }
