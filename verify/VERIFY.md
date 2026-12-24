@@ -240,7 +240,7 @@ keep them, unless the scenario names them in `automaticScopes`. Their IDs start 
 - `lifecycle-background-foreground` compares the three events. iOS has them under `ios.app.state` (`iosView`).
 - `app-start-cold` (Android) and `app-start-cold-ios` have a file each, because upstream records different spans. The app comes back
   from the background once, so they also cover `hot` and `app.resume`, and that upstream's other activity spans are dropped.
-- `app-start-cold-js-init` (Expo) proves that a JS init has no native span, and that `getAppStart()` still has the start time.
+- `app-start-cold-js-init` (Expo) proves that a JS init has no native span, and that `markAppReady()` still has the start time.
 - Times are pinned to whether the span lasted, and iOS launch measurements to `measured`. The scenario itself fails when the process did not start
   before its JS, or when `getAppStart()` still returns a start after the app was away.
 

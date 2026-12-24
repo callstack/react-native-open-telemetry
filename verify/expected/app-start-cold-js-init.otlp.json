@@ -14,13 +14,13 @@
       "scopeSpans": [
         {
           "scope": {
-            "name": "app-start"
+            "name": "react-native-open-telemetry/app-start"
           },
           "spans": [
             {
               "traceId": "0a000000000000000000000000000001",
               "spanId": "0a00000000000001",
-              "name": "home.first_layout",
+              "name": "app.ready",
               "kind": 1,
               "startTimeUnixNano": "0",
               "endTimeUnixNano": "1000",

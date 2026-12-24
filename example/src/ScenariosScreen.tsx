@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState, type Dispatch, type SetStateAction} from 'react';
 import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
-import {getAppStart, setGlobalAttributes} from 'react-native-open-telemetry';
+import {getAppStart, markAppReady, setGlobalAttributes} from 'react-native-open-telemetry';
 import {UserActionInstrumentation, type UserActionInstrumentationConfig} from 'react-native-open-telemetry/user-action';
 import {getOtel} from '../../src/native/otel';
 import {at, type PressTargets, type ScenarioNavigation} from '../../verify/harness/scenario';
@@ -106,6 +106,7 @@ async function runScenario(
     setGlobalAttributes,
     backgrounded: backgrounded(onWait),
     getAppStart,
+    markAppReady,
     navigation,
     renderCrash,
     pressed: pressed(showPressTargets),

@@ -8,7 +8,7 @@ import reactNativeRejectionTracking from 'react-native/Libraries/promiseRejectio
 import {MARKER} from '../../context/patch';
 import {DEGRADED_ATTR, markDegraded} from '../../context/scope';
 import {getOtel} from '../../native/otel';
-import {getAppStart} from '../appStart';
+import {getAppStart, markAppReady} from '../appStart';
 import {setGlobalAttributes} from '../globalAttributes';
 import {startReactNativeSdk} from '../start';
 
@@ -545,13 +545,17 @@ describe('errors', () => {
   });
 });
 
-test('getAppStart lets a span cover the whole start as a child of the native start span', () => {
+test('markAppReady records the whole start once, as a child of the native start span', () => {
   const {spans, otel} = fakeOtel();
   startReactNativeSdk(CONFIG);
-  const {startTime, context: parent} = getAppStart()!;
-  trace.getTracer('t').startSpan('home.first_layout', {startTime}, parent).end();
-  const [{context: {traceId}, parentSpanId, start, end}] = spans as [SeamSpan];
-  expect([traceId, parentSpanId]).toEqual(['0d'.repeat(16), '0d'.repeat(8)]);
+  jest.mocked(otel.getAppStart).mockReturnValueOnce(undefined);
+  markAppReady();
+  expect(spans).toEqual([]);
+  markAppReady();
+  markAppReady();
+  const [{name, context: {traceId}, parentSpanId, start, end}] = spans as [SeamSpan];
+  expect(spans).toHaveLength(1);
+  expect([name, traceId, parentSpanId]).toEqual(['app.ready', '0d'.repeat(16), '0d'.repeat(8)]);
   expect(end[0]! - start[0]!).toBeGreaterThanOrEqual(1);
   jest.mocked(otel.getAppStart).mockReturnValue({startTime: Date.now()});
   expect(getAppStart()!.context).toBe(ROOT_CONTEXT);

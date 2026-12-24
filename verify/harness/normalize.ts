@@ -61,7 +61,7 @@ const pinHttpScope = (scope: any) =>
 
 export const LIFECYCLE_EVENTS = 'react-native-open-telemetry/lifecycle';
 export const START_SPANS = 'io.opentelemetry.lifecycle';
-export const APP_START = 'app-start';
+export const APP_START = 'react-native-open-telemetry/app-start';
 const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS, START_SPANS];
 
 const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {

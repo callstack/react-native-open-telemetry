@@ -14,49 +14,6 @@
       "scopeSpans": [
         {
           "scope": {
-            "name": "app-start"
-          },
-          "spans": [
-            {
-              "traceId": "0d000000000000000000000000000001",
-              "spanId": "0a00000000000001",
-              "parentSpanId": "0d00000000000001",
-              "name": "home.first_layout",
-              "kind": 1,
-              "startTimeUnixNano": "0",
-              "endTimeUnixNano": "1000",
-              "attributes": [
-                {
-                  "key": "session.id",
-                  "value": {
-                    "stringValue": "0c000000000000000000000000000001"
-                  }
-                }
-              ],
-              "status": {}
-            },
-            {
-              "traceId": "0d000000000000000000000000000001",
-              "spanId": "0a00000000000002",
-              "parentSpanId": "0a00000000000001",
-              "name": "js.bundle",
-              "kind": 1,
-              "startTimeUnixNano": "0",
-              "endTimeUnixNano": "1000",
-              "attributes": [
-                {
-                  "key": "session.id",
-                  "value": {
-                    "stringValue": "0c000000000000000000000000000001"
-                  }
-                }
-              ],
-              "status": {}
-            }
-          ]
-        },
-        {
-          "scope": {
             "name": "io.opentelemetry.lifecycle"
           },
           "spans": [
@@ -297,6 +254,49 @@
                 },
                 {
                   "key": "session.previous_id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/app-start"
+          },
+          "spans": [
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "parentSpanId": "0d00000000000001",
+              "name": "app.ready",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0a00000000000002",
+              "parentSpanId": "0a00000000000001",
+              "name": "js.bundle",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
                   "value": {
                     "stringValue": "0c000000000000000000000000000001"
                   }
