@@ -584,7 +584,7 @@ needs to measure the second.
 | first render and layout of the first screen | no span | |
 | all of the above | `app.ready` | the app, by calling `markAppReady()` |
 
-- **Native spans are upstream's.** `MincoreLaunchInstrumentation` (opentelemetry-swift 3.0.0) and `ActivityLifecycleInstrumentation`
+- **Native spans are upstream's.** `MincoreLaunchInstrumentation` (opentelemetry-swift) and `ActivityLifecycleInstrumentation`
   (opentelemetry-android 1.9.0-alpha), with their names and labels. They end when the native side is up: at the first native frame on iOS, when
   the activity has resumed on Android. With 1 s of extra JS both ended about 1 s before React content (release builds,
   5 cold launches each), and neither end can be configured. Ending them at React content ourselves was rejected: when an app is
