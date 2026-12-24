@@ -208,7 +208,7 @@ HybridObjects: no native `testMode` line, scenarios get no `native`).
   plugins for the web platform, so the bundle has no native `async`/`for await`; no `com.callstack.context.degraded`
   scope attribute in any web file.
 - **Files:** web compares against the same `<name>.otlp.json` as every other platform, with no exceptions. The proto
-  exporter and the web resource (`service.name` only in test mode) change nothing visible.
+  exporter changes nothing visible.
 - **collector-down:** the OTel JS exporter retries a 503 inside the export (backoff 1 s ×1.5, ±20 %), so the first
   `flush` resolves after the three refusals (~4.7 s; up to 5.7 s): the web flush timeout is 10 s.
 - **nest-timers-microtasks:** browsers have no `setImmediate`; there the `immediate` step is one more `setTimeout(0)`,
@@ -357,8 +357,10 @@ One file per guarantee in `verify/scenarios/`, named after it, with one exact `v
 every platform compares against. It is drafted with `VERIFY_UPDATE=1` (or `VERIFY_E2E_DRAFT=1` for e2e-only scenarios,
 from Android or web) and reviewed by the author. `pending` scenarios report as `todo`; un-pend a scenario once it passes.
 
-Every file uses the JS runner's resource, `service.name` only. Native test mode builds the resource from config only and
-the example inits with no `serviceVersion`, so native-first device runs match the same files.
+Every file uses the JS runner's resource, `service.name` only. Apps send the resource they send in production;
+`harness/normalize.ts` drops the ones that differ per platform (`PLATFORM_ATTRIBUTES`) before comparing. Any other attribute the SDK adds fails
+every scenario.
+`platform-resource.e2e.ts` checks them.
 
 e2e targets are android, ios and web unless the Runners column names them.
 

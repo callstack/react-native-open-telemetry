@@ -1,5 +1,6 @@
 import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
+import {defaultResource} from '@opentelemetry/resources';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {MARKER} from '../../context/patch';
 import {contextManager} from '../../setup';
@@ -140,6 +141,7 @@ test('resource, user processors and the global provider', () => {
   trace.getTracer('t').startSpan('s').end();
   const span = exporter.getFinishedSpans()[0]!;
   expect(span.resource.attributes).toEqual({
+    ...defaultResource().attributes,
     'deployment.environment.name': 'prod',
     'service.name': 'shop',
     'service.version': '1.2.3',
@@ -148,7 +150,7 @@ test('resource, user processors and the global provider', () => {
   });
 });
 
-test('test mode: 0a ids and no distro attributes', () => {
+test('test mode: 0a ids', () => {
   process.env.OTEL_TEST_MODE = '1';
   const exporter = new InMemorySpanExporter();
   const h = startReactNativeSdk({...CONFIG, spanProcessors: [new SimpleSpanProcessor({exporter})]});
@@ -156,7 +158,6 @@ test('test mode: 0a ids and no distro attributes', () => {
   const span = exporter.getFinishedSpans()[0]!;
   expect(span.spanContext().traceId).toBe('0a' + '1'.padStart(30, '0'));
   expect(span.spanContext().spanId).toBe('0a' + '1'.padStart(14, '0'));
-  expect(span.resource.attributes).toEqual({'service.name': 'shop'});
 });
 
 function fakeBrowser() {

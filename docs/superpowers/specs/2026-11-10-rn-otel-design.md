@@ -339,7 +339,11 @@ OTel data model.
 - **Resource identity:** one resource, owned by native. JS spans exported by
   native carry it; JS does not add its own `telemetry.sdk.*` values. Our SDK identifies
   itself with the semantic-convention distro attributes `telemetry.distro.name` /
-  `telemetry.distro.version` (`telemetry.sdk.*` stays otel-java / opentelemetry-swift's).
+  `telemetry.distro.version` (`telemetry.sdk.*` stays otel-java / opentelemetry-swift's; web has opentelemetry-js's).
+  Native adds the platform: `os.type`, `os.name`, `os.version`, `device.manufacturer`, `device.model.identifier`, and
+  `android.os.api_level` on Android. No device or installation ID is read or stored, which rules out upstream's
+  `AndroidResource` and `DeviceResourceProvider`. iOS always says `iOS`: upstream reads `UIDevice` by blocking on the main
+  thread, and we may be on the JS thread holding the init lock.
   Carry `schemaUrl` for resource and scope.
 - **Clock:** both
   sides use wall-clock epoch time. JS keeps upstream `sdk-trace` timing: each span starts at
@@ -514,7 +518,7 @@ The metrics data model (Stable) says *"All metric data streams within OTLP MUST 
 A stream is a resource, scope, metric name and attributes.
 - **JS and native** share a resource, so the same name in the same meter from both is two writers. Documented, not detected.
 - **Several JS runtimes** each build their own `MeterProvider`, so the same instrument in two of them is two writers. Rare.
-- **A fleet** is many writers: every install sends the same resource. Measured with Prometheus 3.17.0 (OTLP receiver): two devices with
+- **A fleet** is many writers: installs differ at most by model and OS version. Measured with Prometheus 3.17.0 (OTLP receiver): two devices with
   totals of 600 and 18 read back as 18, and as 618 once each had its own `service.instance.id`. Such an id makes one series
   per launch, so it is not added by default; the README explains the choice.
 - **`session.id` and global attributes are not added** to metrics: each new value would start another series.
@@ -734,9 +738,9 @@ export directly from JS. Web
 builds its own `sdk-trace` `TracerProvider` + `BatchSpanProcessor` + upstream
 `@opentelemetry/exporter-trace-otlp-proto` (fetch), not `startBrowserSdk`. Why:
 browser-sdk 0.9.1 takes no `idGenerator` (no `0a` test-mode IDs, so no exact web goldens),
-adds `telemetry.sdk.*` to the resource (against 4.3), also starts a Logs SDK, exports JSON
+also starts a Logs SDK, exports JSON
 (loses NaN), and returns no `tracerProvider`/`forceFlush` for our handle. The resource is
-`service.*` + `resourceAttributes` + `telemetry.distro.*` (outside test mode). `start`
+upstream's `defaultResource()` (`telemetry.sdk.*`) + `resourceAttributes` + `service.*` + `telemetry.distro.*`. `start`
 re-registers our context manager if another one took the global slot. The package's
 `exports` `browser` condition points Metro web (Expo web) at `index.web.js`.
 

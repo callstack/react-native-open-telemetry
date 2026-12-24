@@ -2,6 +2,7 @@ import Foundation
 import OpenTelemetryApi
 import OpenTelemetryProtocolExporterHttp
 import OpenTelemetrySdk
+import ResourceExtension
 import URLSessionInstrumentation
 
 final class SequentialIds: IdGenerator, @unchecked Sendable {
@@ -16,6 +17,15 @@ final class SequentialIds: IdGenerator, @unchecked Sendable {
 }
 
 let distroName = "react-native-open-telemetry"
+
+private let platformAttributes: [String: AttributeValue] = {
+  let os = OperatingSystemDataSource()
+  var attributes: [String: AttributeValue] = [
+    "os.type": .string(os.type), "os.name": .string("iOS"), "os.version": .string(os.version), "device.manufacturer": .string("Apple"),
+  ]
+  attributes["device.model.identifier"] = DeviceDataSource().model.map { .string($0) }
+  return attributes
+}()
 
 private final class LazyExporter: SpanExporter, @unchecked Sendable {
   private let lock = NSLock()
@@ -50,14 +60,12 @@ package final class OtelCore {
   var meterProvider: MeterProviderSdk? { metrics?.provider }
 
   init(config: CoreConfig, testMode: Bool = false, distroVersion: String = "unknown") {
-    var attrs = config.resourceAttributes
+    var attrs = platformAttributes.merging(config.resourceAttributes) { $1 }
     attrs["service.name"] = .string(config.serviceName)
     if let v = config.serviceVersion { attrs["service.version"] = .string(v) }
-    if !testMode {
-      attrs["telemetry.distro.name"] = .string(distroName)
-      attrs["telemetry.distro.version"] = .string(distroVersion)
-    }
-    resource = testMode ? Resource(attributes: attrs) : Resource().merging(other: Resource(attributes: attrs))
+    attrs["telemetry.distro.name"] = .string(distroName)
+    attrs["telemetry.distro.version"] = .string(distroVersion)
+    resource = Resource().merging(other: Resource(attributes: attrs))
 
     let scheduleDelay: TimeInterval = testMode ? 120 : 5
     if let traces = config.traces {
