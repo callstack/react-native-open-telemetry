@@ -66,18 +66,22 @@ flowchart LR
 Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun install --frozen-lockfile`.
 
 1. **After every edit:** `bun verify`.
-2. **Before saying that something works:** `bun run e2e:<target>` for every target in the table. It rebuilds the package
-   and the app, waits for other e2e runs on this machine, then tests. `bun verify --e2e` alone tests the last build, so it
-   passes on broken code.
+2. **When a piece works:** `bun run e2e:<target> --grep=<scenario>` for the scenarios it affects, on one target it changes.
+   It rebuilds the package and the app, waits for other e2e runs on this machine, then tests. `bun verify --e2e` alone tests
+   the last build, so it passes on broken code.
 3. **For every new test:** break the change, run the same command and see that test fail. Restore the change and run it again.
-4. **On the PR:** every CI job is green.
+4. **Once, when the code is final** (after cleanup, review and rebase): the full suite for every target in the table. If
+   shipped code changes after that, run it again.
+5. **On the PR:** every CI job is green. CI runs all five targets, and `main` requires them.
 
 | Changed | Targets |
 | --- | --- |
 | `*.web.ts` only | `web` |
-| `android/` only | `android-bare`, `android-expo` |
-| `ios/` only | `ios-bare`, `ios-expo` |
-| anything else that ships or that the example apps use | `web`, `android-bare`, `android-expo`, `ios-bare`, `ios-expo` |
+| `android/` only | `android-bare` |
+| `ios/` only | `ios-bare` |
+| anything else that ships or that the example apps use | `web`, `android-bare`, `ios-bare` |
+| `example-expo/`, `app.plugin.js`, `metro/`, or a scenario that only Expo runs | also `android-expo`, `ios-expo` |
+| `android/consumer-rules.pro` | also `android-expo` |
 | docs only | none |
 
 Create your own simulator or emulator, pass it as `E2E_IOS_DEVICE` or `E2E_ANDROID_DEVICE`, and delete it when done. Other
