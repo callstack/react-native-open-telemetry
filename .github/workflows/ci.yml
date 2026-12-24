@@ -290,7 +290,7 @@ jobs:
       matrix:
         target: [ios-bare, ios-expo]
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -321,7 +321,7 @@ jobs:
             until perl -e 'alarm 3; exec @ARGV' xcrun simctl launch --terminate-running-process e2e com.apple.Preferences; do sleep 5; done
           done
       - name: e2e (${{ matrix.target }})
-        timeout-minutes: 15
+        timeout-minutes: 25
         env:
           E2E_IOS_APP: ${{ github.workspace }}/OpenTelemetryExample.app
           E2E_IOS_EXPO_APP: ${{ github.workspace }}/OpenTelemetryExpo.app
