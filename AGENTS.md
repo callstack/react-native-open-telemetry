@@ -68,10 +68,10 @@ Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun inst
 1. **After every edit:** `bun verify`.
 2. **Before saying that something works:** `bun run e2e:<target>` for every target in the table. It rebuilds the package
    and the app, waits for other e2e runs on this machine, then tests. `bun verify --e2e` alone tests the last build, so it
-   passes on broken code.
-3. **For every new test:** break the change, run the same command and see that test fail. Restore the change and run it again.
-4. **On the PR:** every CI job is green. CI runs all five targets and `main` accepts no merge without them, so the Expo targets
-   run locally only where the table names them.
+   passes on broken code. While iterating, add `--grep=<scenario>`; finish with a full run.
+3. **For every new test:** break the change, run the same command with `--grep=<scenario>` and see that test fail. Restore the
+   change and run it without `--grep`.
+4. **On the PR:** every CI job is green. CI runs all five targets, and `main` requires them.
 
 | Changed | Targets |
 | --- | --- |
@@ -79,7 +79,8 @@ Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun inst
 | `android/` only | `android-bare` |
 | `ios/` only | `ios-bare` |
 | anything else that ships or that the example apps use | `web`, `android-bare`, `ios-bare` |
-| `example-expo/`, `app.plugin.js`, `metro/`, `android/consumer-rules.pro`, or a scenario that only Expo runs | also `android-expo`, `ios-expo` |
+| `example-expo/`, `app.plugin.js`, `metro/`, or a scenario that only Expo runs | also `android-expo`, `ios-expo` |
+| `android/consumer-rules.pro` | also `android-expo` |
 | docs only | none |
 
 Create your own simulator or emulator, pass it as `E2E_IOS_DEVICE` or `E2E_ANDROID_DEVICE`, and delete it when done. Other
