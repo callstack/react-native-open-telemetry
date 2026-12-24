@@ -8,6 +8,7 @@ package com.callstack.otel.core
 
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionProvider
+import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.context.Context
 import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.trace.ReadWriteSpan
@@ -16,7 +17,10 @@ import io.opentelemetry.sdk.trace.SpanProcessor
 import kotlin.random.Random
 import kotlin.time.Duration
 
-data class LinkedSession(override val id: String, override val startTimestamp: Long, val previousId: String?, val sampled: Boolean) : Session
+data class LinkedSession(override val id: String, override val startTimestamp: Long, val previousId: String?, val sampled: Boolean) : Session {
+  val attributes: Attributes
+    get() = Attributes.builder().put("session.id", id).apply { previousId?.let { put("session.previous_id", it) } }.build()
+}
 
 class SessionManager(
   private val clock: Clock,
@@ -27,6 +31,8 @@ class SessionManager(
 ) : SpanProcessor, SessionProvider {
   private var session: LinkedSession? = null
   private var foreground = true
+  @Volatile var leftForeground = false
+    private set
   private var backgroundStartNanos = 0L
   private var expiredOnForeground = false
 
@@ -47,6 +53,7 @@ class SessionManager(
   @Synchronized fun onBackground() {
     if (foreground) backgroundStartNanos = clock.nanoTime()
     foreground = false
+    leftForeground = true
   }
 
   private fun hasTimedOut() =
@@ -56,9 +63,7 @@ class SessionManager(
   private fun hasExpired(s: Session) = clock.now() - s.startTimestamp >= maxLifetime.inWholeNanoseconds || hasTimedOut()
 
   override fun onStart(parentContext: Context, span: ReadWriteSpan) {
-    val s = current()
-    span.setAttribute("session.id", s.id)
-    s.previousId?.let { span.setAttribute("session.previous_id", it) }
+    span.setAllAttributes(current().attributes)
   }
 
   override fun isStartRequired() = true

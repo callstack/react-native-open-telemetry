@@ -8,6 +8,7 @@ import {attrs} from '../handoff/toSeamSpan';
 import {sequentialIds} from '../internal/testMode';
 import type {Otel, SeamConfig, SeamSignal} from '../native/Otel.nitro';
 import {getOtel} from '../native/otel';
+import {attachAppStart} from './appStart';
 import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
 import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
 import {reportErrors} from './errors';
@@ -79,6 +80,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   }
 
   attachGlobalAttributes(native);
+  attachAppStart(native);
   const session = nativeSession(native);
   const stampSession = sessionProcessor(session);
   const handOff = new NativeHandOffProcessor(native);

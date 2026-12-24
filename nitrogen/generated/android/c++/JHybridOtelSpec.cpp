@@ -13,14 +13,16 @@ namespace margelo::nitro::callstack::otel { struct SeamInitResult; }
 namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
 // Forward declaration of `SeamSession` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSession; }
+// Forward declaration of `SeamAppStart` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamAppStart; }
+// Forward declaration of `SeamSpanContext` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamSpanContext; }
 // Forward declaration of `SeamConfig` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamConfig; }
 // Forward declaration of `SeamSignal` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSignal; }
 // Forward declaration of `SeamSpan` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamSpan; }
-// Forward declaration of `SeamSpanContext` to properly resolve imports.
-namespace margelo::nitro::callstack::otel { struct SeamSpanContext; }
 // Forward declaration of `SeamEvent` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamEvent; }
 // Forward declaration of `SeamLink` to properly resolve imports.
@@ -56,14 +58,16 @@ namespace margelo::nitro::callstack::otel { struct SeamHistogram; }
 #include "JAttrValue.hpp"
 #include "SeamSession.hpp"
 #include "JSeamSession.hpp"
+#include "SeamAppStart.hpp"
+#include "JSeamAppStart.hpp"
+#include "SeamSpanContext.hpp"
+#include "JSeamSpanContext.hpp"
 #include "SeamConfig.hpp"
 #include "JSeamConfig.hpp"
 #include "SeamSignal.hpp"
 #include "JSeamSignal.hpp"
 #include "SeamSpan.hpp"
 #include "JSeamSpan.hpp"
-#include "SeamSpanContext.hpp"
-#include "JSeamSpanContext.hpp"
 #include "SeamEvent.hpp"
 #include "JSeamEvent.hpp"
 #include "SeamLink.hpp"
@@ -218,6 +222,16 @@ namespace margelo::nitro::callstack::otel {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JSeamSession>()>("getSession");
     auto __result = method(_javaPart);
     return __result->toCpp();
+  }
+  std::optional<SeamAppStart> JHybridOtelSpec::getAppStart() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JSeamAppStart>()>("getAppStart");
+    auto __result = method(_javaPart);
+    return __result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt;
+  }
+  bool JHybridOtelSpec::claimAppReady() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jboolean()>("claimAppReady");
+    auto __result = method(_javaPart);
+    return static_cast<bool>(__result);
   }
 
 } // namespace margelo::nitro::callstack::otel

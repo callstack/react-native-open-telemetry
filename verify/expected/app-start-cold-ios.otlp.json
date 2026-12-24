@@ -1,0 +1,312 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "io.opentelemetry.lifecycle"
+          },
+          "spans": [
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0d00000000000001",
+              "name": "app.start",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "app.start.app_init.duration",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.determined_by",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.outcome",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "app.start.page_ins.after_text_sample",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.page_ins.before_text_sample",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.pages.text.page_in_ratio",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.pages.text.paged_in",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.pages.text.resident_at_end",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.pages.text.sampled",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.pages.text.total",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.pre_init.duration",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.render.duration",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.start.type",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0d00000000000002",
+              "parentSpanId": "0d00000000000001",
+              "name": "app.start.pre_init",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0d00000000000003",
+              "parentSpanId": "0d00000000000001",
+              "name": "app.start.app_init",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0d00000000000004",
+              "parentSpanId": "0d00000000000001",
+              "name": "app.start.render",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0d00000000000005",
+              "parentSpanId": "0d00000000000004",
+              "name": "app.start.scene_setup",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "0d000000000000000000000000000002",
+              "spanId": "0d00000000000006",
+              "name": "app.resume",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "app.resume.background.duration",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.resume.outcome",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                },
+                {
+                  "key": "app.resume.page_ins",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.resume.pages.text.page_in_ratio",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.resume.pages.text.paged_in",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.resume.pages.text.resident_at_end",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.resume.pages.text.sampled",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.resume.pages.text.total",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "app.resume.type",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000002"
+                  }
+                },
+                {
+                  "key": "session.previous_id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/app-start"
+          },
+          "spans": [
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "parentSpanId": "0d00000000000001",
+              "name": "app.ready",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0a00000000000002",
+              "parentSpanId": "0a00000000000001",
+              "name": "js.bundle",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -50,6 +50,22 @@ class HybridOtel: HybridOtelSpec {
       .compactMap { key, value in seamValue(value).map { SeamAttribute(key: key, value: $0) } }
   }
 
+  func getAppStart() throws -> SeamAppStart? {
+    guard let core = OtelCore.instance, !AppStart.startedInBackground, !core.sessions.leftForeground else { return nil }
+    return SeamAppStart(startTime: AppStart.startTime.timeIntervalSince1970 * 1000,
+                        spanContext: core.appStart.spanContext.map {
+                          SeamSpanContext(traceId: $0.traceId.hexString, spanId: $0.spanId.hexString,
+                                          traceFlags: Double($0.traceFlags.byte), traceState: nil)
+                        })
+  }
+
+  private static var appReady = false
+
+  func claimAppReady() throws -> Bool {
+    defer { Self.appReady = true }
+    return !Self.appReady
+  }
+
   func getSession() throws -> SeamSession {
     guard let sessions = OtelCore.instance?.sessions else { throw RuntimeError.error(withMessage: "not initialized") }
     let s = sessions.current()

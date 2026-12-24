@@ -8,6 +8,7 @@ import reactNativeRejectionTracking from 'react-native/Libraries/promiseRejectio
 import {MARKER} from '../../context/patch';
 import {DEGRADED_ATTR, markDegraded} from '../../context/scope';
 import {getOtel} from '../../native/otel';
+import {getAppStart, markAppReady} from '../appStart';
 import {setGlobalAttributes} from '../globalAttributes';
 import {startReactNativeSdk} from '../start';
 
@@ -39,6 +40,8 @@ function fakeOtel({
   const handedMetrics: SeamScopeMetrics[] = [];
   const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
   const otel = {
+    getAppStart: jest.fn(() => ({startTime: Date.now() - 2_000, spanContext: {traceId: '0d'.repeat(16), spanId: '0d'.repeat(8), traceFlags: 1}})),
+    claimAppReady: jest.fn(() => true),
     getSession: jest.fn(() => ({...session})),
     initialize(cfg?: SeamConfig) {
       calls.push(cfg);
@@ -541,4 +544,46 @@ describe('errors', () => {
     expect(ExceptionsManager.handleException).toBe(reactNativeHandler);
     expect(rejectionTracking).toBeUndefined();
   });
+});
+
+test('markAppReady records the whole start once, as a child of the native start span', () => {
+  const {spans, otel} = fakeOtel();
+  startReactNativeSdk(CONFIG);
+  jest.mocked(otel.getAppStart).mockReturnValueOnce(undefined);
+  markAppReady();
+  expect(otel.claimAppReady).not.toHaveBeenCalled();
+  markAppReady();
+  jest.mocked(otel.claimAppReady).mockReturnValue(false);
+  markAppReady();
+  const [{name, context: {traceId}, parentSpanId, start, end}] = spans as [SeamSpan];
+  expect(spans).toHaveLength(1);
+  expect([name, traceId, parentSpanId]).toEqual(['app.ready', '0d'.repeat(16), '0d'.repeat(8)]);
+  expect(end[0]! - start[0]!).toBeGreaterThanOrEqual(1);
+  jest.mocked(otel.getAppStart).mockReturnValue({startTime: Date.now()});
+  expect(getAppStart()!.context).toBe(ROOT_CONTEXT);
+});
+
+test('markAppReady adds js.bundle only when React Native measured it', () => {
+  const {spans} = fakeOtel();
+  startReactNativeSdk(CONFIG);
+  const measure = (timing: object) => {
+    Object.defineProperty(performance, 'rnStartupTiming', {value: timing, configurable: true});
+    markAppReady();
+    return spans.splice(0).map(s => [s.name, s.parentSpanId]);
+  };
+  expect(measure({executeJavaScriptBundleEntryPointStart: undefined, endTime: undefined})).toEqual([['app.ready', '0d'.repeat(8)]]);
+  expect(measure({executeJavaScriptBundleEntryPointStart: 5, endTime: 9})).toEqual([
+    ['js.bundle', expect.not.stringMatching('0d'.repeat(8))],
+    ['app.ready', '0d'.repeat(8)],
+  ]);
+  delete (performance as {rnStartupTiming?: object}).rnStartupTiming;
+});
+
+test('getAppStart is undefined when nobody waited for the start', () => {
+  const {otel} = fakeOtel();
+  startReactNativeSdk(CONFIG);
+  jest.mocked(otel.getAppStart).mockReturnValue({startTime: Date.now() - 61_000});
+  expect(getAppStart()).toBeUndefined();
+  jest.mocked(otel.getAppStart).mockReturnValue(undefined);
+  expect(getAppStart()).toBeUndefined();
 });

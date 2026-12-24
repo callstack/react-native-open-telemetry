@@ -59,17 +59,37 @@ function pinHttpSpan(s: any) {
 const pinHttpScope = (scope: any) =>
   scope?.name ? {...scope, name: scope.name.replace(/(browser-instrumentation)\/(xhr|fetch)$/, '$1')} : scope;
 
+export const LIFECYCLE_EVENTS = 'react-native-open-telemetry/lifecycle';
+export const START_SPANS = 'io.opentelemetry.lifecycle';
+export const APP_START = 'react-native-open-telemetry/app-start';
+const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS, START_SPANS];
+
+const MS_PRECISION_SPAN = 'js.bundle';
+
 const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {
   'react-native-open-telemetry/navigation': 1n,
   'react-native-open-telemetry/user-action': 500_000_000n,
+  [APP_START]: 1n,
+  [START_SPANS]: 1n,
 };
 
 const pinLiveClock = (scope = '') => (s: any) => {
   const minNanos = LIVE_CLOCK_MIN_NANOS[scope];
   if (!minNanos) return s;
-  const lasted = BigInt(s.endTimeUnixNano) - BigInt(s.startTimeUnixNano) >= minNanos;
+  const lasted = s.name === MS_PRECISION_SPAN || BigInt(s.endTimeUnixNano) - BigInt(s.startTimeUnixNano) >= minNanos;
   return {...s, startTimeUnixNano: '0', endTimeUnixNano: lasted ? '1000' : '0'};
 };
+
+const pinStart = (scope = '') => (s: any) =>
+  scope !== START_SPANS
+    ? s
+    : {
+        ...s,
+        attributes: s.attributes.map((a: any) =>
+          /^app\.(start|resume)\.(?!outcome$)/.test(a.key) ? {...a, value: {stringValue: 'measured'}} : a,
+        ),
+        ...(s.events ? {events: s.events.map((e: any, i: number) => ({...e, timeUnixNano: String(i)}))} : {}),
+      };
 
 const pinClock = (time: string | undefined) => (Number(time) > 0 ? 'now' : time);
 
@@ -127,7 +147,7 @@ const SPANS = {
   scopes: 'scopeSpans',
   items: 'spans',
   tidy: (spans: any[], scope?: string) =>
-    spans.map(pinLiveClock(scope)).map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId])),
+    spans.map(pinStart(scope)).map(pinLiveClock(scope)).map(pinHttpSpan).map(sortSpan).sort(by(x => [x.spanId])),
 } as const;
 const LOGS = {
   resources: 'resourceLogs',
@@ -142,6 +162,18 @@ const METRICS = {
   items: 'metrics',
   tidy: (metrics: any[]) => mergeCopies(metrics).map(tidyMetric).sort(by(x => [x.name])),
 } as const;
+
+export function withoutAutomatic(request: OtlpJson, automaticScopes: string[] = []): OtlpJson | undefined {
+  const hidden = AUTOMATIC_SCOPES.filter(scope => !automaticScopes.includes(scope));
+  const shown: OtlpJson = {};
+  for (const {resources, scopes} of [SPANS, LOGS, METRICS]) {
+    const kept = request[resources]
+      ?.map((r: any) => ({...r, [scopes]: r[scopes].filter((s: any) => !hidden.includes(s.scope?.name))}))
+      .filter((r: any) => r[scopes].length);
+    if (kept?.length) shown[resources] = kept;
+  }
+  return Object.keys(shown).length ? shown : undefined;
+}
 
 export function normalize(requests: OtlpJson[]): OtlpJson {
   const resourceLogs = merge(requests, LOGS);

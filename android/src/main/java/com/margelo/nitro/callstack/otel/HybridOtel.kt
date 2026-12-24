@@ -2,6 +2,7 @@ package com.margelo.nitro.callstack.otel
 
 import androidx.annotation.Keep
 import com.callstack.otel.RNOtel
+import com.callstack.otel.core.AppStart
 import com.callstack.otel.core.CoreConfig
 import com.callstack.otel.core.EVERY_URL
 import com.callstack.otel.core.GlobalAttributes
@@ -14,6 +15,7 @@ import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Promise
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 
 @DoNotStrip
@@ -76,6 +78,17 @@ class HybridOtel : HybridOtelSpec() {
   override fun setGlobalAttributes(set: Array<SeamAttribute>, remove: Array<String>): Array<SeamAttribute> =
     seamAttributesOf(GlobalAttributes.update(attributesOf(set), remove.toList()))
 
+  override fun getAppStart(): SeamAppStart? {
+    val core = OtelCore.instance ?: return null
+    if (AppStart.startedInBackground || core.sessions.leftForeground) return null
+    return SeamAppStart(
+      AppStart.processStartMillis().toDouble(),
+      core.appStart.spanContext?.let { SeamSpanContext(it.traceId, it.spanId, it.traceFlags.asByte().toDouble(), null) },
+    )
+  }
+
+  override fun claimAppReady() = appReady.compareAndSet(false, true)
+
   override fun getSession(): SeamSession {
     val sessions = checkNotNull(OtelCore.instance) { "not initialized" }.sessions
     val s = sessions.current()
@@ -83,4 +96,8 @@ class HybridOtel : HybridOtelSpec() {
   }
 
   private val io = CoroutineScope(Dispatchers.IO)
+
+  private companion object {
+    val appReady = AtomicBoolean()
+  }
 }

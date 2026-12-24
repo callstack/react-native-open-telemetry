@@ -137,7 +137,7 @@ export async function expectScenario(
   test.skip(!s.targets.includes(platformOf(target)) && !s.targets.includes(target as Target), `${name} does not run on ${target}`);
   await (steps.launch ? steps.launch() : restartOnResponsiveDevice(app));
 
-  collector.begin(name, platformOf(target));
+  collector.begin(name, platformOf(target), s.automaticScopes);
   steps.afterBegin?.();
   let actual;
   try {
@@ -167,10 +167,10 @@ const AWAY_MS = TEST_SESSION_TIMEOUTS.backgroundInactivityTimeout + 2_000;
 export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 export const away = () => wait(AWAY_MS);
 
-export async function goAwayAndBack(device: Device, screen: Screen, target: string) {
+export async function goAwayAndBack(device: Device, screen: Screen, target: string, whileAway: () => Promise<unknown> = away) {
   await expect(screen.getByTestId('waiting-background')).toBeVisible();
   await device.home();
-  await away();
+  await whileAway();
   const open = () => device.openApp(bundleIdOf(target));
   await open().catch(open);
 }

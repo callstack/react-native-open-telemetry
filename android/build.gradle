@@ -102,6 +102,8 @@ dependencies {
   api platform("io.opentelemetry:opentelemetry-bom:1.68.0")
   api "io.opentelemetry:opentelemetry-api"
   api "io.opentelemetry.android:session:1.9.0"
+  implementation "io.opentelemetry.android.instrumentation:android-instrumentation:1.9.0"
+  implementation "io.opentelemetry.android.instrumentation:activity:1.9.0-alpha"
   implementation "io.opentelemetry:opentelemetry-sdk"
   implementation "io.opentelemetry:opentelemetry-exporter-common"
   implementation "io.opentelemetry.contrib:opentelemetry-disk-buffering:1.63.0-alpha"

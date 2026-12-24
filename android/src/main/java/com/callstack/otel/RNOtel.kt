@@ -37,6 +37,7 @@ object RNOtel {
       if (processName() != app.packageName) return
       val r = initialize(app, RNOtelConfig().apply(block).toCore())
       if (r.error != null && !r.alreadyInitialized) Log.e(TAG, "init failed; telemetry is off: ${r.error}")
+      if (!r.alreadyInitialized) OtelCore.instance?.appStart?.install(app)
     } catch (e: Exception) {
       Log.e(TAG, "init failed; telemetry is off", e)
     }
@@ -49,10 +50,12 @@ object RNOtel {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
           override fun onStart(owner: LifecycleOwner) {
             OtelCore.instance?.sessions?.onForeground()
+            OtelCore.instance?.emitAppState("foreground")
           }
 
           override fun onStop(owner: LifecycleOwner) {
             OtelCore.instance?.sessions?.onBackground()
+            OtelCore.instance?.emitAppState("background")
             OtelCore.instance?.forceFlush()
           }
         })

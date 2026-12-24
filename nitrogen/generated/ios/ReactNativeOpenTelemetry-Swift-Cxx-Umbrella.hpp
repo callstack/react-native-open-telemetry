@@ -10,6 +10,8 @@
 // Forward declarations of C++ defined types
 // Forward declaration of `HybridOtelSpec` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { class HybridOtelSpec; }
+// Forward declaration of `SeamAppStart` to properly resolve imports.
+namespace margelo::nitro::callstack::otel { struct SeamAppStart; }
 // Forward declaration of `SeamAttribute` to properly resolve imports.
 namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
 // Forward declaration of `SeamConfig` to properly resolve imports.
@@ -47,6 +49,7 @@ namespace margelo::nitro::callstack::otel { struct SeamStatus; }
 
 // Include C++ defined types
 #include "HybridOtelSpec.hpp"
+#include "SeamAppStart.hpp"
 #include "SeamAttribute.hpp"
 #include "SeamConfig.hpp"
 #include "SeamEvent.hpp"

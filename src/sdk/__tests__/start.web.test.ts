@@ -4,6 +4,7 @@ import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trac
 import {MARKER} from '../../context/patch';
 import {contextManager} from '../../setup';
 import pkg from '../../../package.json';
+import type {getAppStart} from '../appStart.web';
 import {webSession} from '../session';
 import {startReactNativeSdk} from '../start.web';
 
@@ -280,4 +281,52 @@ test.each([NaN, -0.1, 1.5])('invalid traceRatio %s: one error and a no-op handle
   expect(isNoop(startReactNativeSdk({...CONFIG, traceRatio}))).toBe(true);
   expect(err).toHaveBeenCalledTimes(1);
   expect(String(err.mock.calls[0])).toMatch(/invalid traceRatio/);
+});
+
+test('markAppReady waits for the SDK, then records the page load once', () => {
+  const exporter = new InMemorySpanExporter();
+  let start = startReactNativeSdk;
+  let markAppReady = () => {};
+  jest.isolateModules(() => {
+    start = require('../start.web').startReactNativeSdk;
+    markAppReady = require('../appStart.web').markAppReady;
+  });
+  markAppReady();
+  start({...CONFIG, spanProcessors: [new SimpleSpanProcessor({exporter})]});
+  markAppReady();
+  markAppReady();
+  const [ready, ...rest] = exporter.getFinishedSpans();
+  expect(rest).toEqual([]);
+  expect([ready!.name, ready!.startTime[0]]).toEqual(['app.ready', Math.floor(performance.timeOrigin / 1000)]);
+});
+
+test('getAppStart is the page load, unless the page was ever hidden or loaded long ago', () => {
+  let changed = () => {};
+  const page = ((globalThis as any).document = {
+    visibilityState: 'visible',
+    addEventListener: (_: string, listener: () => void) => (changed = listener),
+  });
+  const load = (): typeof getAppStart => {
+    let loaded: any;
+    jest.isolateModules(() => (loaded = require('../appStart.web')));
+    expect(loaded.getAppStart()).toBeUndefined();
+    loaded.attachAppStart();
+    return loaded.getAppStart;
+  };
+  const show = (visibilityState: string) => {
+    page.visibilityState = visibilityState;
+    changed();
+  };
+  const opened = load();
+  expect(opened()!.startTime).toBe(performance.timeOrigin);
+  jest.spyOn(Date, 'now').mockReturnValueOnce(performance.timeOrigin + 61_000);
+  expect(opened()).toBeUndefined();
+  show('hidden');
+  show('visible');
+  expect(opened()).toBeUndefined();
+  page.visibilityState = 'hidden';
+  const openedInBackground = load();
+  show('visible');
+  expect(openedInBackground()).toBeUndefined();
+  delete (globalThis as any).document;
 });

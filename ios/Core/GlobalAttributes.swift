@@ -9,6 +9,8 @@ package final class GlobalAttributes: SpanProcessor, @unchecked Sendable {
   package let isStartRequired = true
   package let isEndRequired = false
 
+  var attributes: [String: AttributeValue] { lock.withLock { current } }
+
   @discardableResult
   package func update(set: [String: AttributeValue], remove: [String]) -> [String: AttributeValue] {
     lock.withLock {
@@ -19,7 +21,7 @@ package final class GlobalAttributes: SpanProcessor, @unchecked Sendable {
   }
 
   package func onStart(parentContext: SpanContext?, span: ReadableSpan) {
-    span.setAttributes(lock.withLock { current })
+    span.setAttributes(attributes)
   }
 
   package func onEnd(span: ReadableSpan) {}

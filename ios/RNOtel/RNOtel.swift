@@ -1,6 +1,5 @@
 import Foundation
 import OpenTelemetryApi
-import UIKit
 
 public enum RNOtel {
   #if OTEL_TEST_MODE
@@ -14,28 +13,13 @@ public enum RNOtel {
     configure(c)
     let r = initialize(c.toCore())
     if let err = r.error, !r.alreadyInitialized { NSLog("RNOtel init failed; telemetry is off: %@", err) }
+    if !r.alreadyInitialized, let core = OtelCore.instance { core.appStart.install(appTracerProvider: core.tracerProvider) }
   }
-
-  private static var observer: NSObjectProtocol?
-  private static let lock = NSLock()
 
   package static func initialize(_ config: CoreConfig?) -> InitResult {
     let r = OtelCore.initialize(config, testMode: testMode, distroVersion: packageVersion)
-    if let core = OtelCore.instance { lock.withLock { if observer == nil { observer = flushOnBackground(core) } } }
+    if !r.alreadyInitialized, let core = OtelCore.instance { AppLifecycle(core: core).observe() }
     return r
-  }
-
-  private static func flushOnBackground(_ core: OtelCore) -> NSObjectProtocol {
-    NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { _ in
-      let app = UIApplication.shared
-      var task = UIBackgroundTaskIdentifier.invalid
-      let end = { if task != .invalid { app.endBackgroundTask(task); task = .invalid } }
-      task = app.beginBackgroundTask(withName: "RNOtel flush", expirationHandler: end)
-      DispatchQueue.global(qos: .utility).async {
-        core.flush(timeoutMs: 10_000)
-        DispatchQueue.main.async(execute: end)
-      }
-    }
   }
 
   public static func tracer(_ name: String, version: String? = nil) -> any Tracer {

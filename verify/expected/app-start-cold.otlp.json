@@ -1,0 +1,168 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "io.opentelemetry.lifecycle"
+          },
+          "spans": [
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0d00000000000001",
+              "name": "AppStart",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
+                  "key": "start.type",
+                  "value": {
+                    "stringValue": "cold"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0d000000000000000000000000000002",
+              "spanId": "0d00000000000002",
+              "name": "AppStart",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "activity.name",
+                  "value": {
+                    "stringValue": "MainActivity"
+                  }
+                },
+                {
+                  "key": "app.screen.name",
+                  "value": {
+                    "stringValue": "MainActivity"
+                  }
+                },
+                {
+                  "key": "app.screen.previous.name",
+                  "value": {
+                    "stringValue": "ScreenStackFragment"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000002"
+                  }
+                },
+                {
+                  "key": "session.previous_id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
+                  "key": "start.type",
+                  "value": {
+                    "stringValue": "hot"
+                  }
+                }
+              ],
+              "events": [
+                {
+                  "timeUnixNano": "0",
+                  "name": "activityPreStarted"
+                },
+                {
+                  "timeUnixNano": "1",
+                  "name": "activityStarted"
+                },
+                {
+                  "timeUnixNano": "2",
+                  "name": "activityPostStarted"
+                },
+                {
+                  "timeUnixNano": "3",
+                  "name": "activityPreResumed"
+                },
+                {
+                  "timeUnixNano": "4",
+                  "name": "activityResumed"
+                },
+                {
+                  "timeUnixNano": "5",
+                  "name": "activityPostResumed"
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/app-start"
+          },
+          "spans": [
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "parentSpanId": "0d00000000000001",
+              "name": "app.ready",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0d000000000000000000000000000001",
+              "spanId": "0a00000000000002",
+              "parentSpanId": "0a00000000000001",
+              "name": "js.bundle",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

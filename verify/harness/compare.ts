@@ -83,6 +83,7 @@ function iosView(e: any, a: any): [any, any] {
     if (a.severityText === IOS_SEVERITY_TEXT[a.severityNumber]) delete a.severityText;
     return [e, a];
   }
+  for (const attribute of e.attributes ?? []) if (attribute.key === 'android.app.state') attribute.key = 'ios.app.state';
   if (!e.spanId) return [e, a];
   if (e.scope.name === OKHTTP) {
     e.scope = URL_SESSION;

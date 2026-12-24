@@ -1,4 +1,4 @@
-import {metrics, trace} from '@opentelemetry/api';
+import {metrics, trace, type Context} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
 import type {LoggerProvider} from '@opentelemetry/sdk-logs';
 import type {MeterProvider} from '@opentelemetry/sdk-metrics';
@@ -11,6 +11,13 @@ import {instrumentNetwork, type NetworkConfig} from './network';
 import {noopHandle, noopMeterProvider} from './noop';
 
 export const TAG = '[react-native-open-telemetry]';
+
+export type AppStart = {startTime: number; context: Context};
+
+const MAX_START_MS = 60_000;
+
+export const recentStart = (start: AppStart): AppStart | undefined =>
+  Date.now() - start.startTime > MAX_START_MS ? undefined : start;
 
 export function register(
   provider: TracerProvider,
