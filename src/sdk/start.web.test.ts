@@ -1,4 +1,4 @@
-import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, metrics, propagation, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {defaultResource} from '@opentelemetry/resources';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
@@ -34,13 +34,18 @@ beforeEach(() => {
   delete marker.warned;
   trace.disable();
   metrics.disable();
+  propagation.disable();
   delete process.env.OTEL_TEST_MODE;
   fetchMock = jest.fn(async () => ({ok: true, status: 200, headers: {get: () => null}, text: async () => ''}));
   (globalThis as any).fetch = fetchMock;
   err = jest.spyOn(console, 'error').mockImplementation(() => {});
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  delete (globalThis as any).document;
+  delete (globalThis as any).localStorage;
+});
 
 const isNoop = (h: ReturnType<typeof startReactNativeSdk>) =>
   !h.tracerProvider.getTracer('t').startSpan('s').isRecording();
@@ -86,8 +91,6 @@ test('metrics are exported to their url with their headers when the page is hidd
   expect(fetchMock.mock.calls.map(([sent]) => sent)).toEqual([url]);
   expect(fetchMock.mock.calls[0][1].headers).toMatchObject({'x-api-key': 'k', 'x-dataset': 'm'});
   await h.shutdown();
-  delete (globalThis as any).document;
-  delete (globalThis as any).localStorage;
 });
 
 test('instrumentations send spans and logs through this SDK', async () => {
@@ -172,28 +175,97 @@ function fakeBrowser() {
     },
   };
   (globalThis as any).document = page;
-  (globalThis as any).localStorage = {getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v)};
+  (globalThis as any).localStorage = {getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k)};
   return page;
 }
+
+describe('consent', () => {
+  const EXPORT = {
+    traces: {url: 'https://c.example.com/v1/traces'},
+    logs: {url: 'https://c.example.com/v1/logs'},
+    metrics: {url: 'https://c.example.com/v1/metrics'},
+  };
+  const start = (enabled?: boolean) => {
+    delete (globalThis as any)[MARKER].handle;
+    trace.disable();
+    metrics.disable();
+    propagation.disable();
+    return startReactNativeSdk({serviceName: 'shop', exportConfig: EXPORT, propagateTraceHeaderCorsUrls: ['https://api.example.com/*'], enabled});
+  };
+  const exported = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith('https://c.')).length;
+  beforeEach(() => void fakeBrowser());
+
+  test('while off nothing is recorded, stored, sent or propagated; enable() starts recording', async () => {
+    const h = start(false);
+    const adds = metrics.getMeter('cart').createCounter('adds');
+    adds.add(5);
+    expect(isNoop(h)).toBe(true);
+    await fetch('https://api.example.com/orders');
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).has('traceparent')).toBe(false);
+    await h.forceFlush();
+    expect(exported()).toBe(0);
+    expect(localStorage.getItem('otel.session')).toBeNull();
+    h.enable();
+    adds.add(1);
+    const {resourceMetrics} = await (h.meterProvider as any)._sharedState.metricCollectors[0].collect();
+    expect(resourceMetrics.scopeMetrics[0].metrics[0].dataPoints[0].value).toBe(1);
+    expect(isNoop(h)).toBe(false);
+    await fetch('https://api.example.com/orders');
+    expect(new Headers(fetchMock.mock.calls.at(-1)[1]?.headers).has('traceparent')).toBe(true);
+    await h.forceFlush();
+    expect(exported()).toBe(2);
+    h.disable();
+    expect(localStorage.getItem('otel.session')).toBeNull();
+  });
+
+  test('the last choice wins over the config on the next load', () => {
+    start(false).enable();
+    expect(isNoop(start(false))).toBe(false);
+    start().disable();
+    expect(isNoop(start(true))).toBe(true);
+  });
+
+  test('disable() drops what was not sent, also a request waiting for its retry', async () => {
+    jest.useFakeTimers();
+    fetchMock.mockImplementation(async () => ({ok: false, status: 503, headers: {get: () => null}, text: async () => ''}));
+    const h = start();
+    h.tracerProvider.getTracer('t').startSpan('retried').end();
+    void h.forceFlush().catch(() => {});
+    await jest.advanceTimersByTimeAsync(10);
+    const before = exported();
+    expect(before).toBeGreaterThan(0);
+    h.tracerProvider.getTracer('t').startSpan('queued').end();
+    h.disable();
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(exported()).toBe(before);
+    jest.useRealTimers();
+  });
+
+  test('a choice made in another tab applies here', () => {
+    const listeners: Record<string, (event: unknown) => void> = {};
+    Object.assign(globalThis, {window: {addEventListener: (type: string, listener: (event: unknown) => void) => (listeners[type] = listener)}});
+    const h = start();
+    delete (globalThis as any).window;
+    listeners.storage!({key: 'otel.enabled', newValue: 'false'});
+    expect(isNoop(h)).toBe(true);
+  });
+});
 
 describe('web session', () => {
   let now: jest.SpyInstance;
   let n: number;
   const newId = () => `s${++n}`;
+  const on = () => true;
   beforeEach(() => {
     n = 0;
     now = jest.spyOn(Date, 'now').mockReturnValue(0);
   });
-  afterEach(() => {
-    delete (globalThis as any).document;
-    delete (globalThis as any).localStorage;
-  });
 
   test('a reload keeps the stored session until its max lifetime, then links the next one', () => {
     fakeBrowser();
-    expect(webSession(100, 1_000, 1, newId)()).toMatchObject({id: 's1'});
+    expect(webSession(100, 1_000, 1, newId, on).current()).toMatchObject({id: 's1'});
     now.mockReturnValue(999);
-    const afterReload = webSession(100, 1_000, 1, newId);
+    const {current: afterReload} = webSession(100, 1_000, 1, newId, on);
     expect(afterReload()).toMatchObject({id: 's1'});
     now.mockReturnValue(1_000);
     expect(afterReload()).toMatchObject({id: 's2', previousId: 's1'});
@@ -201,7 +273,7 @@ describe('web session', () => {
 
   test('hidden for the background inactivity timeout rotates; a shorter hide does not', () => {
     const page = fakeBrowser();
-    const current = webSession(100, 10_000, 1, newId);
+    const {current} = webSession(100, 10_000, 1, newId, on);
     page.setVisibility('hidden');
     now.mockReturnValue(99);
     page.setVisibility('visible');
@@ -215,26 +287,26 @@ describe('web session', () => {
 
   test('a stored session left hidden past the timeout is not resumed on the next load', () => {
     const page = fakeBrowser();
-    webSession(100, 10_000, 1, newId)();
+    webSession(100, 10_000, 1, newId, on).current();
     page.setVisibility('hidden');
     now.mockReturnValue(100);
     page.visibilityState = 'visible';
-    expect(webSession(100, 10_000, 1, newId)()).toMatchObject({id: 's2', previousId: 's1'});
+    expect(webSession(100, 10_000, 1, newId, on).current()).toMatchObject({id: 's2', previousId: 's1'});
   });
 
   test('the sampling decision is drawn once per session and survives a reload', () => {
     fakeBrowser();
     const random = jest.spyOn(Math, 'random').mockReturnValue(0.4);
-    expect(webSession(100, 1_000, 0.5, newId)()).toMatchObject({id: 's1', sampled: true});
+    expect(webSession(100, 1_000, 0.5, newId, on).current()).toMatchObject({id: 's1', sampled: true});
     random.mockReturnValue(0.6);
-    const afterReload = webSession(100, 1_000, 0.5, newId);
+    const {current: afterReload} = webSession(100, 1_000, 0.5, newId, on);
     expect(afterReload()).toMatchObject({id: 's1', sampled: true});
     now.mockReturnValue(1_000);
     expect(afterReload()).toMatchObject({id: 's2', sampled: false});
   });
 
   test('works without localStorage or document', () => {
-    const current = webSession(100, 1_000, 1, newId);
+    const {current} = webSession(100, 1_000, 1, newId, on);
     expect(current()).toMatchObject({id: 's1'});
     now.mockReturnValue(1_000);
     expect(current()).toMatchObject({id: 's2', previousId: 's1'});
@@ -311,7 +383,7 @@ test('getAppStart is the page load, unless the page was ever hidden or loaded lo
     let loaded: any;
     jest.isolateModules(() => (loaded = require('./appStart.web')));
     expect(loaded.getAppStart()).toBeUndefined();
-    loaded.attachAppStart();
+    loaded.attachAppStart(true);
     return loaded.getAppStart;
   };
   const show = (visibilityState: string) => {
@@ -329,5 +401,4 @@ test('getAppStart is the page load, unless the page was ever hidden or loaded lo
   const openedInBackground = load();
   show('visible');
   expect(openedInBackground()).toBeUndefined();
-  delete (globalThis as any).document;
 });

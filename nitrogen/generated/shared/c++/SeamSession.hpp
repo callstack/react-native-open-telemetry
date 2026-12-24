@@ -42,13 +42,11 @@ namespace margelo::nitro::callstack::otel {
   public:
     std::string id     SWIFT_PRIVATE;
     std::optional<std::string> previousId     SWIFT_PRIVATE;
-    double startTime     SWIFT_PRIVATE;
-    double maxLifetime     SWIFT_PRIVATE;
     bool sampled     SWIFT_PRIVATE;
 
   public:
     SeamSession() = default;
-    explicit SeamSession(std::string id, std::optional<std::string> previousId, double startTime, double maxLifetime, bool sampled): id(id), previousId(previousId), startTime(startTime), maxLifetime(maxLifetime), sampled(sampled) {}
+    explicit SeamSession(std::string id, std::optional<std::string> previousId, bool sampled): id(id), previousId(previousId), sampled(sampled) {}
 
   public:
     friend bool operator==(const SeamSession& lhs, const SeamSession& rhs) = default;
@@ -66,8 +64,6 @@ namespace margelo::nitro {
       return margelo::nitro::callstack::otel::SeamSession(
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "id"))),
         JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "previousId"))),
-        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "startTime"))),
-        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sampled")))
       );
     }
@@ -75,8 +71,6 @@ namespace margelo::nitro {
       jsi::Object obj(runtime);
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "id"), JSIConverter<std::string>::toJSI(runtime, arg.id));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "previousId"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.previousId));
-      obj.setProperty(runtime, PropNameIDCache::get(runtime, "startTime"), JSIConverter<double>::toJSI(runtime, arg.startTime));
-      obj.setProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime"), JSIConverter<double>::toJSI(runtime, arg.maxLifetime));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "sampled"), JSIConverter<bool>::toJSI(runtime, arg.sampled));
       return obj;
     }
@@ -90,8 +84,6 @@ namespace margelo::nitro {
       }
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "id")))) return false;
       if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "previousId")))) return false;
-      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "startTime")))) return false;
-      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sampled")))) return false;
       return true;
     }

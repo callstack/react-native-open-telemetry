@@ -12,12 +12,21 @@ const wildcardToRegExp = (pattern: string) =>
 
 type ReactNativeXhr = {setTrackingName?(name: string): void};
 
-export function instrumentNetwork(tracerProvider: TracerProvider, {ignoreUrls = [], propagateTraceHeaderCorsUrls = []}: NetworkConfig): void {
+export function instrumentNetwork(
+  tracerProvider: TracerProvider,
+  {ignoreUrls = [], propagateTraceHeaderCorsUrls = []}: NetworkConfig,
+  isEnabled: () => boolean,
+): void {
   const config = {
     ignoreUrls: ignoreUrls.map(wildcardToRegExp),
     propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls.map(wildcardToRegExp),
   };
-  propagation.setGlobalPropagator(new W3CTraceContextPropagator());
+  const propagator = new W3CTraceContextPropagator();
+  const inject = propagator.inject.bind(propagator);
+  propagator.inject = (...args) => {
+    if (isEnabled()) inject(...args);
+  };
+  propagation.setGlobalPropagator(propagator);
   (globalThis.XMLHttpRequest?.prototype as ReactNativeXhr | undefined)?.setTrackingName?.('XMLHttpRequest');
   new XhrInstrumentation(config).enable({tracerProvider});
   const fetchRunsOnXhr = 'polyfill' in fetch;

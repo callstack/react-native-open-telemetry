@@ -452,6 +452,21 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
     return Func_void_std__exception_ptr_Wrapper(std::move(value));
   }
   
+  // pragma MARK: std::optional<SeamSession>
+  /**
+   * Specialized version of `std::optional<SeamSession>`.
+   */
+  using std__optional_SeamSession_ = std::optional<SeamSession>;
+  inline std::optional<SeamSession> create_std__optional_SeamSession_(const SeamSession& value) noexcept {
+    return std::optional<SeamSession>(value);
+  }
+  inline bool has_value_std__optional_SeamSession_(const std::optional<SeamSession>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline SeamSession get_std__optional_SeamSession_(const std::optional<SeamSession>& optional) noexcept {
+    return optional.value();
+  }
+  
   // pragma MARK: std::optional<SeamAppStart>
   /**
    * Specialized version of `std::optional<SeamAppStart>`.
@@ -515,13 +530,13 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
     return Result<std::vector<SeamAttribute>>::withError(error);
   }
   
-  // pragma MARK: Result<SeamSession>
-  using Result_SeamSession_ = Result<SeamSession>;
-  inline Result_SeamSession_ create_Result_SeamSession_(const SeamSession& value) noexcept {
-    return Result<SeamSession>::withValue(value);
+  // pragma MARK: Result<std::optional<SeamSession>>
+  using Result_std__optional_SeamSession__ = Result<std::optional<SeamSession>>;
+  inline Result_std__optional_SeamSession__ create_Result_std__optional_SeamSession__(const std::optional<SeamSession>& value) noexcept {
+    return Result<std::optional<SeamSession>>::withValue(value);
   }
-  inline Result_SeamSession_ create_Result_SeamSession_(const std::exception_ptr& error) noexcept {
-    return Result<SeamSession>::withError(error);
+  inline Result_std__optional_SeamSession__ create_Result_std__optional_SeamSession__(const std::exception_ptr& error) noexcept {
+    return Result<std::optional<SeamSession>>::withError(error);
   }
   
   // pragma MARK: Result<std::optional<SeamAppStart>>

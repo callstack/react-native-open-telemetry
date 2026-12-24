@@ -1,34 +1,46 @@
 /// <reference lib="dom" />
-import {ParentBasedSampler, SamplingDecision, TraceIdRatioBasedSampler, type Sampler} from '@opentelemetry/sdk-trace';
+import {AlwaysOffSampler, ParentBasedSampler, TraceIdRatioBasedSampler, type Sampler} from '@opentelemetry/sdk-trace';
 import {stampProcessor} from './stampProcessor';
 
 export type Session = {id: string; previousId?: string; sampled: boolean};
 type StoredSession = Session & {startTime: number; hiddenAt?: number};
 
-export const sessionProcessor = (current: () => Session) =>
+export const sessionProcessor = (current: () => Session | undefined) =>
   stampProcessor(() => {
-    const {id, previousId} = current();
+    const session = current();
+    if (!session) return {};
+    const {id, previousId} = session;
     return {'session.id': id, ...(previousId ? {'session.previous_id': previousId} : {})};
   });
 
-export function sessionSampler(current: () => Session, traceRatio: number): Sampler {
-  const traces = new TraceIdRatioBasedSampler(traceRatio);
-  return new ParentBasedSampler({
-    root: {
-      shouldSample: (context, traceId) =>
-        current().sampled ? traces.shouldSample(context, traceId) : {decision: SamplingDecision.NOT_RECORD},
+export function sessionSampler(current: () => Session | undefined, traceRatio: number): Sampler {
+  const off = new AlwaysOffSampler();
+  const kept = new ParentBasedSampler({root: new TraceIdRatioBasedSampler(traceRatio)});
+  const dropped = new ParentBasedSampler({root: off});
+  return {
+    shouldSample: (...args) => {
+      const session = current();
+      const sampler = session ? (session.sampled ? kept : dropped) : off;
+      return sampler.shouldSample(...args);
     },
-  });
+  };
 }
 
 const KEY = 'otel.session';
 
-function load(): StoredSession | undefined {
+export function readStored<T>(key: string): T | undefined {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? undefined;
+    return JSON.parse(localStorage.getItem(key) ?? 'null') ?? undefined;
   } catch {
     return undefined;
   }
+}
+
+export function store(key: string, value: unknown): void {
+  try {
+    if (value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
 }
 
 export const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
@@ -38,13 +50,10 @@ export function webSession(
   maxLifetime: number,
   sampleRatio: number,
   newId: (previousId?: string) => string,
-): () => Session {
-  let s = load();
-  const save = () => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(s));
-    } catch {}
-  };
+  isEnabled: () => boolean,
+): {current(): Session | undefined; end(): void} {
+  let s = readStored<StoredSession>(KEY);
+  const save = () => store(KEY, s);
   const current = (): StoredSession => {
     const now = Date.now();
     if (!s || now - s.startTime >= maxLifetime || (s.hiddenAt !== undefined && now - s.hiddenAt >= backgroundInactivityTimeout)) {
@@ -59,11 +68,17 @@ export function webSession(
     }
     return s;
   };
+  const end = () => {
+    s = undefined;
+    save();
+  };
   const onVisibilityChange = () => {
+    if (!isEnabled()) return;
     current().hiddenAt = isHidden() ? Date.now() : undefined;
     save();
   };
-  onVisibilityChange();
+  if (isEnabled()) onVisibilityChange();
+  else end();
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
-  return current;
+  return {current: () => (isEnabled() ? current() : undefined), end};
 }

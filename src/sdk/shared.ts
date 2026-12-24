@@ -22,6 +22,8 @@ export const recentStart = (start: AppStart): AppStart | undefined =>
 export function register(
   provider: TracerProvider,
   network: NetworkConfig,
+  isEnabled: () => boolean,
+  setEnabled: (enabled: boolean) => void,
   instrumentations: Instrumentation[] = [],
   loggerProvider?: LoggerProvider,
   meterProvider?: MeterProvider,
@@ -34,7 +36,7 @@ export function register(
   if (meterProvider && !metrics.setGlobalMeterProvider(meterProvider)) {
     console.error(`${TAG} another meter provider is already registered; metrics.getMeter() will not reach this SDK.`);
   }
-  instrumentNetwork(provider, network);
+  instrumentNetwork(provider, network, isEnabled);
   const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {
     for (const instrumentation of instrumentations)
       try {
@@ -48,6 +50,8 @@ export function register(
   return {
     tracerProvider: provider,
     meterProvider: meterProvider ?? noopMeterProvider,
+    enable: () => setEnabled(true),
+    disable: () => setEnabled(false),
     forceFlush: async () => void (await Promise.all([provider.forceFlush(), meterProvider?.forceFlush()])),
     shutdown: async () => {
       forEachInstrumentation('disable', i => i.disable());

@@ -29,6 +29,7 @@ export interface SdkConfig {
   ignoreUrls?: string[];
   propagateTraceHeaderCorsUrls?: string[];
   diskBuffering?: {enabled?: boolean};
+  enabled?: boolean;
   spanProcessors?: SpanProcessor[];
   instrumentations?: Instrumentation[];
 }
@@ -36,6 +37,8 @@ export interface SdkConfig {
 export interface SdkHandle {
   tracerProvider: TracerProvider;
   meterProvider: MeterProvider;
+  enable(): void;
+  disable(): void;
   forceFlush(): Promise<void>;
   shutdown(): Promise<void>;
 }

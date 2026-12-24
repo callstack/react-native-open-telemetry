@@ -56,7 +56,10 @@ data class SeamConfig(
   val propagateTraceHeaderCorsUrls: Array<String>?,
   @DoNotStrip
   @Keep
-  val diskBuffering: Boolean?
+  val diskBuffering: Boolean?,
+  @DoNotStrip
+  @Keep
+  val enabled: Boolean?
 ) {
   /* primary constructor */
 
@@ -76,6 +79,7 @@ data class SeamConfig(
       && Objects.deepEquals(this.ignoreUrls, other.ignoreUrls)
       && Objects.deepEquals(this.propagateTraceHeaderCorsUrls, other.propagateTraceHeaderCorsUrls)
       && Objects.deepEquals(this.diskBuffering, other.diskBuffering)
+      && Objects.deepEquals(this.enabled, other.enabled)
   }
 
   override fun hashCode(): Int {
@@ -92,7 +96,8 @@ data class SeamConfig(
       traceRatio,
       ignoreUrls,
       propagateTraceHeaderCorsUrls,
-      diskBuffering
+      diskBuffering,
+      enabled
     ).contentDeepHashCode()
   }
 
@@ -104,8 +109,8 @@ data class SeamConfig(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: Array<String>?, propagateTraceHeaderCorsUrls: Array<String>?, diskBuffering: Boolean?): SeamConfig {
-      return SeamConfig(serviceName, serviceVersion, resourceAttributes, traces, logs, metrics, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, diskBuffering)
+    private fun fromCpp(serviceName: String, serviceVersion: String?, resourceAttributes: Array<SeamAttribute>, traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: Array<String>?, propagateTraceHeaderCorsUrls: Array<String>?, diskBuffering: Boolean?, enabled: Boolean?): SeamConfig {
+      return SeamConfig(serviceName, serviceVersion, resourceAttributes, traces, logs, metrics, backgroundInactivityTimeout, maxLifetime, sampleRatio, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, diskBuffering, enabled)
     }
   }
 }

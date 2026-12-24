@@ -9,6 +9,8 @@ import {sequentialIds, sequentialSessionId} from '../src/internal/testMode';
 import {sessionProcessor} from '../src/sdk/session';
 import {allScenarios} from './scenarios';
 
+const SESSION = {id: sequentialSessionId(), sampled: true};
+
 let server: Awaited<ReturnType<typeof startCollector>>;
 beforeAll(async () => {
   server = await startCollector({port: 0});
@@ -25,7 +27,7 @@ for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
       idGenerator: sequentialIds('0a'),
       resource: defaultResource().merge(resourceFromAttributes({'service.name': 'verify'})),
       spanProcessors: [
-        sessionProcessor(() => ({id: sequentialSessionId(), sampled: true})),
+        sessionProcessor(() => SESSION),
         new SimpleSpanProcessor({exporter: new OTLPTraceExporter({url: server.url + '/v1/traces'})}),
       ],
     });

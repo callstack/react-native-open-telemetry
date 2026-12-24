@@ -20,7 +20,8 @@ public protocol HybridOtelSpec_protocol: HybridObject {
   func flush(timeoutMs: Double) throws -> Promise<Void>
   func flushSync(timeoutMs: Double) throws -> Void
   func setGlobalAttributes(set: [SeamAttribute], remove: [String]) throws -> [SeamAttribute]
-  func getSession() throws -> SeamSession
+  func getSession() throws -> SeamSession?
+  func setEnabled(enabled: Bool) throws -> Void
   func getAppStart() throws -> SeamAppStart?
   func claimAppReady() throws -> Bool
 }

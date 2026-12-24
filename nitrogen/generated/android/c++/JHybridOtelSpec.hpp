@@ -61,7 +61,8 @@ namespace margelo::nitro::callstack::otel {
     std::shared_ptr<Promise<void>> flush(double timeoutMs) override;
     void flushSync(double timeoutMs) override;
     std::vector<SeamAttribute> setGlobalAttributes(const std::vector<SeamAttribute>& set, const std::vector<std::string>& remove) override;
-    SeamSession getSession() override;
+    std::optional<SeamSession> getSession() override;
+    void setEnabled(bool enabled) override;
     std::optional<SeamAppStart> getAppStart() override;
     bool claimAppReady() override;
 

@@ -8,8 +8,8 @@ let marked = false;
 let wasHidden = isHidden();
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => (wasHidden ||= isHidden()));
 
-export function attachAppStart(): void {
-  started = true;
+export function attachAppStart(enabled: boolean): void {
+  started = enabled;
 }
 
 export const getAppStart = (): AppStart | undefined =>

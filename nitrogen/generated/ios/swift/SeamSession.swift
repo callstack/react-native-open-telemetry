@@ -18,14 +18,14 @@ public extension SeamSession {
   /**
    * Create a new instance of `SeamSession`.
    */
-  init(id: String, previousId: String?, startTime: Double, maxLifetime: Double, sampled: Bool) {
+  init(id: String, previousId: String?, sampled: Bool) {
     self.init(std.string(id), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = previousId {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
       } else {
         return .init()
       }
-    }(), startTime, maxLifetime, sampled)
+    }(), sampled)
   }
 
   @inline(__always)
@@ -43,16 +43,6 @@ public extension SeamSession {
         return nil
       }
     }()
-  }
-  
-  @inline(__always)
-  var startTime: Double {
-    return self.__startTime
-  }
-  
-  @inline(__always)
-  var maxLifetime: Double {
-    return self.__maxLifetime
   }
   
   @inline(__always)
