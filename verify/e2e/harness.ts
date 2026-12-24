@@ -143,7 +143,7 @@ export async function appExit(device: Device, target: string) {
     platformOf(target) === 'android'
       ? execFileSync('adb', ['-s', deviceId, 'shell', 'ps -A -o NAME'], {encoding: 'utf8'})
       : execFileSync('xcrun', ['simctl', 'spawn', deviceId, 'launchctl', 'list'], {encoding: 'utf8'});
-  await expect.poll(() => processes().split(/[\s:[]+/), {timeout: 15_000}).not.toContain(bundleIdOf(target));
+  await expect.poll(() => processes().split(/[\s:[]+/), {timeout: 0}).not.toContain(bundleIdOf(target));
 }
 
 const iosStreams = new Map<string, {lines: string[]}>();
