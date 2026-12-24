@@ -2,7 +2,7 @@ import {contextManager} from '../setup';
 import {OTLPLogExporter} from '@opentelemetry/exporter-logs-otlp-proto';
 import {OTLPMetricExporter} from '@opentelemetry/exporter-metrics-otlp-proto';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
-import {resourceFromAttributes} from '@opentelemetry/resources';
+import {defaultResource, resourceFromAttributes} from '@opentelemetry/resources';
 import {BatchLogRecordProcessor, LoggerProvider} from '@opentelemetry/sdk-logs';
 import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@opentelemetry/sdk-trace';
 import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
@@ -47,12 +47,13 @@ function start(config: SdkConfig | undefined): SdkHandle {
   }
   const testMode = isTestModeBuild();
   const {serviceName, serviceVersion, resourceAttributes, spanProcessors = [], session} = config;
-  const resource = resourceFromAttributes({
+  const resource = defaultResource().merge(resourceFromAttributes({
     ...resourceAttributes,
     'service.name': serviceName,
     ...(serviceVersion ? {'service.version': serviceVersion} : {}),
-    ...(testMode ? {} : {'telemetry.distro.name': 'react-native-open-telemetry', 'telemetry.distro.version': pkg.version}),
-  });
+    'telemetry.distro.name': 'react-native-open-telemetry',
+    'telemetry.distro.version': pkg.version,
+  }));
   const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
   const current = webSession(backgroundInactivityTimeout, maxLifetime, session?.sampleRatio ?? 1, testMode ? sequentialSessionId : newSessionId);
   const stampSession = sessionProcessor(current);

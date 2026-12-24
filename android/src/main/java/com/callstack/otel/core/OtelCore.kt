@@ -1,9 +1,11 @@
 package com.callstack.otel.core
 
+import android.os.Build
 import android.os.SystemClock
 import com.margelo.nitro.callstack.otel.SeamLog
 import com.margelo.nitro.callstack.otel.SeamScopeMetrics
 import com.margelo.nitro.callstack.otel.SeamSpan
+import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.logs.Severity
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.context.Context
@@ -76,18 +78,24 @@ private class LazyMetricExporter(private val build: () -> MetricExporter) :
 
 private const val TEST_SCHEDULE_DELAY_SECONDS = 120L
 
+private val platformAttributes = Attributes.builder()
+  .put("os.type", "linux")
+  .put("os.name", "Android")
+  .put("os.version", Build.VERSION.RELEASE)
+  .put("android.os.api_level", Build.VERSION.SDK_INT.toString())
+  .put("device.manufacturer", Build.MANUFACTURER)
+  .put("device.model.identifier", Build.MODEL)
+  .build()
+
 class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
-  val resource: Resource = (if (testMode) Resource.empty() else Resource.getDefault()).merge(
+  val resource: Resource = Resource.getDefault().merge(
     Resource.create(
-      config.resourceAttributes.toBuilder()
+      platformAttributes.toBuilder()
+        .putAll(config.resourceAttributes)
         .put("service.name", config.serviceName)
         .apply { config.serviceVersion?.let { put("service.version", it) } }
-        .apply {
-          if (!testMode) {
-            put("telemetry.distro.name", DISTRO_NAME)
-            put("telemetry.distro.version", distroVersion)
-          }
-        }
+        .put("telemetry.distro.name", DISTRO_NAME)
+        .put("telemetry.distro.version", distroVersion)
         .build(),
     ),
   )

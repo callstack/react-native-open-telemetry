@@ -39,5 +39,5 @@ Pod::Spec.new do |s|
   spm_dependency(s,
     url: opentelemetry_swift,
     requirement: { kind: 'revision', revision: 'e9d1d6a906482788fd88bc7c8ea744b9f6c69812' },
-    products: ['Crash', 'OpenTelemetryProtocolExporterHTTP', 'OpenTelemetrySdk', 'MincoreLaunchInstrumentation', 'PersistenceExporter', 'Sessions', 'URLSessionInstrumentation'])
+    products: ['Crash', 'OpenTelemetryProtocolExporterHTTP', 'OpenTelemetrySdk', 'MincoreLaunchInstrumentation', 'PersistenceExporter', 'ResourceExtension', 'Sessions', 'URLSessionInstrumentation'])
 end

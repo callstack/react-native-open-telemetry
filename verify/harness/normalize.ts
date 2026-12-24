@@ -59,6 +59,14 @@ function pinHttpSpan(s: any) {
 const pinHttpScope = (scope: any) =>
   scope?.name ? {...scope, name: scope.name.replace(/(browser-instrumentation)\/(xhr|fetch)$/, '$1')} : scope;
 
+const PLATFORM_ATTRIBUTES = [
+  'android.os.api_level', 'device.manufacturer', 'device.model.identifier', 'os.name', 'os.type', 'os.version',
+  'telemetry.distro.name', 'telemetry.distro.version', 'telemetry.sdk.language', 'telemetry.sdk.name', 'telemetry.sdk.version',
+];
+
+const withoutPlatform = (resource: any) =>
+  resource?.attributes ? {...resource, attributes: resource.attributes.filter((a: any) => !PLATFORM_ATTRIBUTES.includes(a.key))} : resource;
+
 export const LIFECYCLE_EVENTS = 'react-native-open-telemetry/lifecycle';
 export const START_SPANS = 'io.opentelemetry.lifecycle';
 export const APP_START = 'react-native-open-telemetry/app-start';
@@ -191,10 +199,11 @@ function merge(requests: OtlpJson[], signal: typeof SPANS | typeof LOGS | typeof
   const resources: any[] = [];
   for (const req of requests)
     for (const rs of req[signal.resources] ?? []) {
+      const resource = withoutPlatform(rs.resource);
       let r = resources.find(
-        x => eq(x.resource, rs.resource) && x.schemaUrl === rs.schemaUrl,
+        x => eq(x.resource, resource) && x.schemaUrl === rs.schemaUrl,
       );
-      if (!r) resources.push((r = {...rs, [scopes]: []}));
+      if (!r) resources.push((r = {...rs, resource, [scopes]: []}));
       for (const raw of rs[scopes] ?? []) {
         const ss = {...raw, scope: pinHttpScope(raw.scope)};
         let s = r[scopes].find(

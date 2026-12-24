@@ -166,6 +166,22 @@ function App() {
 
 Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. Each signal also takes its own `headers`, which win over the shared ones.
 
+### Resource
+
+Every span, log and metric says which app and platform it came from. The SDK adds these [resource attributes](https://opentelemetry.io/docs/concepts/resources/) to your `serviceName`, `serviceVersion` and `resourceAttributes`:
+
+| | Android | iOS | Web |
+| --- | --- | --- | --- |
+| `os.name` | `Android` | `iOS` (also on iPad) | – |
+| `os.type` | `linux` | `darwin` | – |
+| `os.version` | `16` | `27.0.0` | – |
+| `android.os.api_level` | `36` | – | – |
+| `device.manufacturer` | `Google` | `Apple` | – |
+| `device.model.identifier` | `Pixel 9` | `iPhone18,3` | – |
+| `telemetry.sdk.language` | `java` | `swift` | `webjs` |
+
+The SDK doesn't collect a device or installation ID.
+
 ### Metrics
 
 With a `metrics` url set, every OpenTelemetry instrument works: counters, up-down counters, gauges, histograms and the observable ones. In Swift, build observable ones with `ofDoubles()`: with an `Int` they [export 0](#known-limitations).
@@ -193,7 +209,7 @@ Metrics are exported every 60 seconds and when the app goes to the background (w
 * **Metrics don't carry `session.id` or global attributes**, because each new value would create another time series. Add the attributes you want to group by yourself.
 * **Keep attribute values few.** A metric holds 2,000 combinations of attributes per launch. JS and Android add the rest up in one series marked `otel.metric.overflow`; metrics recorded in Swift drop them.
 * **[Sampling](#sampling) doesn't apply to metrics**: every session exports them, so totals stay complete.
-* **Every device sends the same resource.** Backends that identify a series by its resource and attributes, such as Prometheus, then mix up the totals of different devices. If yours does, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or remove it by aggregating in your Collector.
+* **Prometheus mixes up the totals of different devices**, whatever their model, because it tells senders apart only by `service.name`, `service.namespace` and `service.instance.id`. If your backend does the same, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or remove it by aggregating in your Collector.
 
 ### Errors
 
