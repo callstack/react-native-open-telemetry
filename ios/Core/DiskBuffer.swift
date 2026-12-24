@@ -13,8 +13,8 @@ private func buffersFolder() throws -> URL {
     .appendingPathComponent("opentelemetry", isDirectory: true)
 }
 
-func deleteBufferFolders() {
-  DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(at: buffersFolder()) }
+func deleteBuffers(_ path: String = "") {
+  try? FileManager.default.removeItem(at: buffersFolder().appendingPathComponent(path))
 }
 
 func deleteSignalBufferFolders(_ config: CoreConfig) {
@@ -39,14 +39,14 @@ func createBufferFolder(_ name: String) throws -> URL {
 
 private func jsonSize(_ items: [some Encodable]) -> Int? { try? JSONEncoder().encode(items).count }
 
-private func leftToSend<Item: Encodable>(_ batch: [Item], in folder: URL, store: ([Item]) -> Void) -> [Item] {
+private func leftToSend<Item: Encodable>(_ batch: [Item], in folder: URL, client: OtlpClient, store: ([Item]) -> Void) -> [Item] {
   guard !batch.isEmpty else { return [] }
   guard let size = jsonSize(batch) else {
     let byEncodable = Dictionary(grouping: batch) { jsonSize([$0]) != nil }
-    return byEncodable[false, default: []] + leftToSend(byEncodable[true, default: []], in: folder, store: store)
+    return byEncodable[false, default: []] + leftToSend(byEncodable[true, default: []], in: folder, client: client, store: store)
   }
   let start = Date()
-  store(batch)
+  guard client.whileOpen({ store(batch) }) != nil else { return batch }
   let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
   let isStored = files.contains {
     let file = try? $0.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
@@ -57,17 +57,19 @@ private func leftToSend<Item: Encodable>(_ batch: [Item], in folder: URL, store:
 
 final class BufferedSpanExporter: SpanExporter, @unchecked Sendable {
   private let folder: URL
+  private let client: OtlpClient
   private let http: SpanExporter
   private let disk: PersistenceSpanExporterDecorator
 
-  init(folder: URL, http: SpanExporter) {
+  init(folder: URL, client: OtlpClient, http: SpanExporter) {
     self.folder = folder
+    self.client = client
     self.http = http
     disk = PersistenceSpanExporterDecorator(spanExporter: http, storageURL: folder, performancePreset: oneFilePerBatch)
   }
 
   func export(spans: [SpanData], explicitTimeout: TimeInterval?) -> SpanExporterResultCode {
-    let unstored = leftToSend(spans, in: folder) { _ = disk.export(spans: $0, explicitTimeout: explicitTimeout) }
+    let unstored = leftToSend(spans, in: folder, client: client) { _ = disk.export(spans: $0, explicitTimeout: explicitTimeout) }
     return unstored.isEmpty ? .success : http.export(spans: unstored, explicitTimeout: explicitTimeout)
   }
 
@@ -77,17 +79,19 @@ final class BufferedSpanExporter: SpanExporter, @unchecked Sendable {
 
 final class BufferedLogExporter: LogRecordExporter, @unchecked Sendable {
   private let folder: URL
+  private let client: OtlpClient
   private let http: LogRecordExporter
   private let disk: PersistenceLogExporterDecorator
 
-  init(folder: URL, http: LogRecordExporter) {
+  init(folder: URL, client: OtlpClient, http: LogRecordExporter) {
     self.folder = folder
+    self.client = client
     self.http = http
     disk = PersistenceLogExporterDecorator(logRecordExporter: http, storageURL: folder, performancePreset: oneFilePerBatch)
   }
 
   func export(logRecords: [ReadableLogRecord], explicitTimeout: TimeInterval?) -> ExportResult {
-    let unstored = leftToSend(logRecords, in: folder) { _ = disk.export(logRecords: $0, explicitTimeout: explicitTimeout) }
+    let unstored = leftToSend(logRecords, in: folder, client: client) { _ = disk.export(logRecords: $0, explicitTimeout: explicitTimeout) }
     return unstored.isEmpty ? .success : http.export(logRecords: unstored, explicitTimeout: explicitTimeout)
   }
 
@@ -97,17 +101,19 @@ final class BufferedLogExporter: LogRecordExporter, @unchecked Sendable {
 
 final class BufferedMetricExporter: MetricExporter, @unchecked Sendable {
   private let folder: URL
+  private let client: OtlpClient
   private let http: MetricExporter
   private let disk: PersistenceMetricExporterDecorator
 
-  init(folder: URL, http: MetricExporter) {
+  init(folder: URL, client: OtlpClient, http: MetricExporter) {
     self.folder = folder
+    self.client = client
     self.http = http
     disk = PersistenceMetricExporterDecorator(metricExporter: http, storageURL: folder, performancePreset: oneFilePerBatch)
   }
 
   func export(metrics: [MetricData]) -> ExportResult {
-    let unstored = leftToSend(metrics, in: folder) { _ = disk.export(metrics: $0) }
+    let unstored = leftToSend(metrics, in: folder, client: client) { _ = disk.export(metrics: $0) }
     return unstored.isEmpty ? .success : http.export(metrics: unstored)
   }
 

@@ -6,7 +6,6 @@ import Sessions
 package struct AppSession {
   package let id: String
   package let previousId: String?
-  package let startTime: Date
   package let sampled: Bool
 
   var attributes: [String: AttributeValue] {
@@ -19,12 +18,13 @@ package struct AppSession {
 package final class SessionTracker: SpanProcessor, @unchecked Sendable {
   package let isStartRequired = true
   package let isEndRequired = false
-  package let maxLifetime: TimeInterval
   private let manager: SessionManager
   private let lock = NSLock()
+  private var enabled = false
+  package var isEnabled: Bool { lock.withLock { enabled } }
   private var backgroundedAt: Date?
-  private var wasBackgrounded = false
-  package var leftForeground: Bool { lock.withLock { wasBackgrounded } }
+  private var interrupted = false
+  package var startInterrupted: Bool { lock.withLock { interrupted } }
   private let backgroundInactivityTimeout: TimeInterval
   private let sequence = SequentialIds(prefix: "0c")
   private let sampleRatio: Double
@@ -32,7 +32,6 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
   private var testIds: [String: String]?
 
   init(backgroundInactivityTimeout: TimeInterval, maxLifetime: TimeInterval, sampleRatio: Double, testMode: Bool) {
-    self.maxLifetime = maxLifetime
     self.sampleRatio = sampleRatio
     self.backgroundInactivityTimeout = backgroundInactivityTimeout
     manager = SessionManager(configuration: SessionConfig(sessionTimeout: TimeInterval(Int32.max), maxLifetime: maxLifetime,
@@ -42,10 +41,18 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
     testIds = testMode ? [:] : nil
   }
 
+  func setEnabled(_ enabled: Bool) {
+    lock.withLock {
+      self.enabled = enabled
+      interrupted = interrupted || !enabled
+    }
+    manager.endSession()
+  }
+
   func onBackground() {
     lock.withLock {
       backgroundedAt = Date()
-      wasBackgrounded = true
+      interrupted = true
     }
   }
 
@@ -54,13 +61,14 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
       defer { backgroundedAt = nil }
       return backgroundedAt
     }
-    if let at, Date().timeIntervalSince(at) >= backgroundInactivityTimeout { manager.resetSession() }
+    if isEnabled, let at, Date().timeIntervalSince(at) >= backgroundInactivityTimeout { manager.resetSession() }
   }
 
-  package func current() -> AppSession {
+  package func current() -> AppSession? {
+    guard isEnabled else { return nil }
     let s = manager.getSession()
     return lock.withLock {
-      AppSession(id: reported(s.id), previousId: s.previousId.map(reported), startTime: s.startTime, sampled: isSampled(s.id))
+      AppSession(id: reported(s.id), previousId: s.previousId.map(reported), sampled: isSampled(s.id))
     }
   }
 
@@ -80,7 +88,7 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
   }
 
   package func onStart(parentContext: SpanContext?, span: ReadableSpan) {
-    span.setAttributes(current().attributes)
+    if let session = current() { span.setAttributes(session.attributes) }
   }
 
   package func onEnd(span: ReadableSpan) {}

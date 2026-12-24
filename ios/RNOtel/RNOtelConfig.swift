@@ -7,6 +7,7 @@ public final class RNOtelConfig {
   public var traceRatio = 1.0
   public var ignoreUrls: [String] = []
   public var propagateTraceHeaderCorsUrls = everyUrl
+  public var enabled = true
   public var export = Export()
   public var session = Session()
   public var diskBuffering = DiskBuffering()
@@ -56,6 +57,6 @@ public final class RNOtelConfig {
                backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime,
                sampleRatio: session.sampleRatio, traceRatio: traceRatio,
                ignoreUrls: ignoreUrls, propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls,
-               diskBuffering: diskBuffering.enabled)
+               diskBuffering: diskBuffering.enabled, enabled: enabled)
   }
 }
