@@ -90,6 +90,12 @@ namespace margelo::nitro::callstack::testnative {
         std::rethrow_exception(__result.error());
       }
     }
+    inline void crash(const std::string& kind) override {
+      auto __result = _swiftPart.crash(kind);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
 
   private:
     TestNative::HybridTestNativeSpec_cxx _swiftPart;

@@ -16,6 +16,7 @@ public protocol HybridTestNativeSpec_protocol: HybridObject {
   func doWork(traceparent: String, start: [Double], end: [Double]) throws -> String
   func request(url: String, traceparent: String) throws -> Promise<String>
   func reload() throws -> Void
+  func crash(kind: String) throws -> Void
 }
 
 public extension HybridTestNativeSpec_protocol {

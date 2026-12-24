@@ -41,6 +41,10 @@ abstract class HybridTestNativeSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun reload(): Unit
+  
+  @DoNotStrip
+  @Keep
+  abstract fun crash(kind: String): Unit
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

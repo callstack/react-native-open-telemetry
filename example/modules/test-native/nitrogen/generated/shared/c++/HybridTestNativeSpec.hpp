@@ -53,6 +53,7 @@ namespace margelo::nitro::callstack::testnative {
       virtual std::string doWork(const std::string& traceparent, const std::vector<double>& start, const std::vector<double>& end) = 0;
       virtual std::shared_ptr<Promise<std::string>> request(const std::string& url, const std::string& traceparent) = 0;
       virtual void reload() = 0;
+      virtual void crash(const std::string& kind) = 0;
 
     protected:
       // Hybrid Setup
