@@ -70,14 +70,16 @@ Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun inst
    and the app, waits for other e2e runs on this machine, then tests. `bun verify --e2e` alone tests the last build, so it
    passes on broken code.
 3. **For every new test:** break the change, run the same command and see that test fail. Restore the change and run it again.
-4. **On the PR:** every CI job is green.
+4. **On the PR:** every CI job is green. CI runs all five targets and `main` accepts no merge without them, so the Expo targets
+   run locally only where the table names them.
 
 | Changed | Targets |
 | --- | --- |
 | `*.web.ts` only | `web` |
-| `android/` only | `android-bare`, `android-expo` |
-| `ios/` only | `ios-bare`, `ios-expo` |
-| anything else that ships or that the example apps use | `web`, `android-bare`, `android-expo`, `ios-bare`, `ios-expo` |
+| `android/` only | `android-bare` |
+| `ios/` only | `ios-bare` |
+| anything else that ships or that the example apps use | `web`, `android-bare`, `ios-bare` |
+| `example-expo/`, `app.plugin.js`, `metro/`, `android/consumer-rules.pro`, or a scenario that only Expo runs | also `android-expo`, `ios-expo` |
 | docs only | none |
 
 Create your own simulator or emulator, pass it as `E2E_IOS_DEVICE` or `E2E_ANDROID_DEVICE`, and delete it when done. Other
