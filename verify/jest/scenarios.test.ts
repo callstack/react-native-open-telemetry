@@ -2,18 +2,18 @@ import {createNoopMeter} from '@opentelemetry/api';
 import {resourceFromAttributes} from '@opentelemetry/resources';
 import {SimpleSpanProcessor, TracerProvider} from '@opentelemetry/sdk-trace';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
-import {startCollector, type Collector} from '../harness/collector';
+import {connectCollector, startCollector} from '../harness/collector';
 import {compareToExpected, pendingScenarios} from '../harness/compare';
 import {at} from '../harness/scenario';
 import {sequentialIds, sequentialSessionId} from '../../src/internal/testMode';
 import {sessionProcessor} from '../../src/sdk/session';
 import {allScenarios} from '../scenarios';
 
-let collector: Collector;
+let server: Awaited<ReturnType<typeof startCollector>>;
 beforeAll(async () => {
-  collector = await startCollector({port: 0});
+  server = await startCollector({port: 0});
 });
-afterAll(() => collector.close());
+afterAll(() => server.close());
 
 for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
   if (s.pending || pendingScenarios.has(s.name)) {
@@ -26,10 +26,11 @@ for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
       resource: resourceFromAttributes({'service.name': 'verify'}),
       spanProcessors: [
         sessionProcessor(() => ({id: sequentialSessionId(), sampled: true})),
-        new SimpleSpanProcessor({exporter: new OTLPTraceExporter({url: collector.url + '/v1/traces'})}),
+        new SimpleSpanProcessor({exporter: new OTLPTraceExporter({url: server.url + '/v1/traces'})}),
       ],
     });
-    collector.begin(s.name, 'js');
+    const collector = connectCollector(server.url, 'js');
+    await collector.begin(s.name);
     let actual;
     try {
       await s.run({tracer: provider.getTracer('verify'), getTracer: (n, v, o) => provider.getTracer(n, v, o), getMeter: createNoopMeter, at});

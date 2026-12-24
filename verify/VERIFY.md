@@ -5,6 +5,7 @@ of the example apps in test mode, so build and test together:
 
 ```sh
 bun run e2e:android-bare   # or e2e:web, e2e:android-expo, e2e:ios-bare, e2e:ios-expo
+bun run e2e:local          # web, android-bare and ios-bare side by side
 ```
 
 It rebuilds `lib/` and the app (`build:e2e:*` in the app's `package.json`, which CI runs too), then runs
@@ -71,7 +72,9 @@ so explicit times, default times and `addEvent(name, perfNumber)` stay correct. 
 `performance.now()` values into wall-clock with `timeOrigin` alone (e.g. `@opentelemetry/core` `hrTime()` without
 an argument) can be off by that skew on iOS.
 
-The fake collector listens on port 4318; the app reaches it at `10.0.2.2` (Android emulator) or `localhost` (iOS simulator).
+One fake collector serves every target of a run on port 4318; the app reaches it at `10.0.2.2` (Android emulator) or `localhost` (iOS simulator).
+It keeps one scenario per platform and tells platforms apart by `telemetry.sdk.language` in the resource. `e2e/run.ts` starts it and one `e2e run` per platform: platforms run side by side, and
+targets of the same platform one after the other, because they share the scenario and the device. `workers` stays 1, as it is a limit per run: with more, a free worker joins a platform that already has one.
 
 ## CI
 
@@ -316,7 +319,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
   cd example/ios && OTEL_TEST_MODE=1 xcodebuild -workspace OpenTelemetryExample.xcworkspace -scheme OpenTelemetryExample \
     -configuration Debug -sdk iphonesimulator -derivedDataPath build build
   cd example && OTEL_TEST_MODE=1 bunx react-native start   # keep running; Android also: adb reverse tcp:8081 tcp:8081
-  E2E_DEV=1 bunx e2e run --config verify/e2e/e2e.config.ts --target android-dev,ios-dev fast-refresh-idempotent
+  E2E_DEV=1 E2E_TARGET=android-dev bun verify --e2e e2e --grep=fast-refresh-idempotent   # then ios-dev: both edit the same file
   ```
 
   If watchman reports recrawls, restart Metro: a dead watch never delivers the edit.

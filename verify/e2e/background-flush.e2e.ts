@@ -9,7 +9,7 @@ test('background-flush', {platforms: MOBILE}, async ({app, screen, collector, de
     afterDone: async () => {
       if (android) await clearDeviceLog('android', deviceId);
       await device.home();
-      if (!(await until(() => collector.received('traces') > 0 && collector.received('metrics') > 0, 15_000)))
+      if (!(await until(async () => (await collector.received('traces')) > 0 && (await collector.received('metrics')) > 0, 15_000)))
         throw new Error('spans and metrics not exported within 15 s of going to background');
       const open = () => device.openApp(bundleIdOf(target));
       await open().catch(open);

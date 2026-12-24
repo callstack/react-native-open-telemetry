@@ -7,12 +7,13 @@ const FATAL_CRASH_MS = 4_000;
 
 test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('disk-offline-relaunch', target, {app, screen, collector}, {
-    afterBegin: () => collector.refuse(503, Infinity),
+    afterBegin: () => collector.refuse(503),
     afterTap: () => goAwayAndBack(device, screen, target),
     afterDone: async () => {
       await relaunchAsNewVersion(app, device, target);
-      collector.refuse(503, 0);
-      await until(() => (['traces', 'logs', 'metrics'] as const).every(signal => collector.received(signal) > 0), 30_000);
+      await collector.refuse(503, 0);
+      const allReceived = async () => (await Promise.all((['traces', 'logs', 'metrics'] as const).map(collector.received))).every(n => n > 0);
+      await until(allReceived, 30_000);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });
@@ -20,11 +21,11 @@ test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collecto
 
 test('disk-fatal-error-offline', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
   await expectScenario('js-error-uncaught', target, {app, screen, collector}, {
-    afterBegin: () => collector.refuse(503, Infinity),
+    afterBegin: () => collector.refuse(503),
     afterTap: async () => {
       await wait(FATAL_CRASH_MS);
       await app.restart();
-      collector.refuse(503, 0);
+      await collector.refuse(503, 0);
     },
     crashes: true,
     afterDone: () => wait(DUPLICATE_OR_LEFTOVER_MS),
@@ -40,10 +41,10 @@ test('disk-rejected-batch', {platforms: MOBILE}, async ({app, screen, collector,
 test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
     launch: () => withLaunchOptions(device, target, {'disk-buffering': 'off'}, launch => launch()),
-    afterBegin: () => collector.refuse(503, Infinity),
+    afterBegin: () => collector.refuse(503),
     afterDone: async () => {
       await app.restart();
-      collector.refuse(503, 0);
+      await collector.refuse(503, 0);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });
@@ -52,14 +53,14 @@ test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, 
 for (const [title, exportUrl] of [['disk-buffering-turned-off', {}], ['disk-buffering-turned-off-without-export', {'export-url': 'not a url'}]] as const)
   test(title, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
     await expectScenario('disk-buffering-off', target, {app, screen, collector}, {
-      afterBegin: () => collector.refuse(503, Infinity),
+      afterBegin: () => collector.refuse(503),
       afterDone: async () => {
         if (platformOf(target) === 'ios') {
           await screen.getByTestId('scenario-crash-ios-signal').tap();
           await appExit(device, target);
         }
         await withLaunchOptions(device, target, {'disk-buffering': 'off', ...exportUrl}, launch => launch());
-        collector.refuse(503, 0);
+        await collector.refuse(503, 0);
         await wait(DUPLICATE_OR_LEFTOVER_MS);
         await app.restart();
         await wait(DUPLICATE_OR_LEFTOVER_MS);
@@ -83,11 +84,11 @@ for (const [title, scenario] of [['disk-write-failure', 'js-rejection-unhandled'
 
 test('disk-size-limit', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
   await expectScenario('disk-size-limit', target, {app, screen, collector}, {
-    afterBegin: () => collector.refuse(503, Infinity),
+    afterBegin: () => collector.refuse(503),
     afterDone: async () => {
       await app.restart();
-      collector.refuse(503, 0);
-      await until(() => collector.received() >= 4, 30_000);
+      await collector.refuse(503, 0);
+      await until(async () => (await collector.received()) >= 4, 30_000);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });

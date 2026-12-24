@@ -4,6 +4,7 @@ import {test as mobileBase} from '@e2e-dev/mobile';
 import {test as webBase} from '@e2e-dev/web';
 import {describe, expect, type App, type Screen} from 'e2e';
 import {TEST_SESSION_TIMEOUTS} from '../../src/internal/testMode';
+import type {Collector} from '../harness/collector';
 import type {Target} from '../harness/scenario';
 
 if (process.env.VERIFY_UPDATE === '1')
@@ -13,10 +14,9 @@ const verifyDir = path.join(import.meta.dirname, '..');
 process.env.VERIFY_DIR = verifyDir;
 (globalThis as any).__dirname ??= path.join(verifyDir, 'harness');
 
-const {startCollector} = await import('../harness/collector');
+const {COLLECTOR_PORT, connectCollector} = await import('../harness/collector');
 const {compareToExpected} = await import('../harness/compare');
 export const {allScenarios} = await import('../scenarios');
-type Collector = Awaited<ReturnType<typeof startCollector>>;
 
 const LONG_PRESS_MS = 2500;
 const ANDROID_OPTION_FILES = '/sdcard/Android/data/opentelemetry.example/files/otel-';
@@ -46,8 +46,6 @@ export async function withLaunchOptions(
   }
 }
 
-export const COLLECTOR_PORT = 4318;
-
 export const bundleIdOf = (targetName: string) => (targetName.endsWith('-expo') ? 'opentelemetry.example.expo' : 'opentelemetry.example');
 
 export const platformOf = (targetName: string) => targetName.split('-')[0] as 'android' | 'ios' | 'web';
@@ -55,11 +53,8 @@ export const platformOf = (targetName: string) => targetName.split('-')[0] as 'a
 export const MOBILE = ['android', 'ios'];
 
 const collector = [
-  async ({}, use: (c: Collector) => Promise<void>) => {
-    const c = await startCollector({port: COLLECTOR_PORT, artifactsDir: path.join(verifyDir, 'artifacts')});
-    await use(c);
-    await c.close();
-  },
+  async ({platform}: {platform: string}, use: (c: Collector) => Promise<void>) =>
+    use(connectCollector(`http://localhost:${COLLECTOR_PORT}`, platform)),
   {scope: 'worker'},
 ] as const;
 
@@ -113,7 +108,7 @@ export function anyTargetWith(title: string, options: LaunchOptions, body: (f: F
 
 export type ScenarioSteps = {
   launch?: () => Promise<void>;
-  afterBegin?: () => void;
+  afterBegin?: () => void | Promise<void>;
   afterTap?: () => Promise<void>;
   crashes?: boolean;
   doneTimeout?: number;
@@ -137,8 +132,8 @@ export async function expectScenario(
   test.skip(!s.targets.includes(platformOf(target)) && !s.targets.includes(target as Target), `${name} does not run on ${target}`);
   await (steps.launch ? steps.launch() : restartOnResponsiveDevice(app));
 
-  collector.begin(name, platformOf(target), s.automaticScopes);
-  steps.afterBegin?.();
+  await collector.begin(name, s.automaticScopes);
+  await steps.afterBegin?.();
   let actual;
   try {
     const button = screen.getByTestId(`scenario-${name}`);
@@ -148,7 +143,7 @@ export async function expectScenario(
     for (const id of s.taps) await screen.getByTestId(id).tap();
     for (const id of s.longPresses) await screen.getByTestId(id).longPress({duration: LONG_PRESS_MS});
     await steps.afterTap?.();
-    if (steps.crashes) await until(() => collector.received() > 0, 15_000);
+    if (steps.crashes) await until(async () => (await collector.received()) > 0, 15_000);
     else await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});
     await steps.afterDone?.();
   } finally {
@@ -175,9 +170,9 @@ export async function goAwayAndBack(device: Device, screen: Screen, target: stri
   await open().catch(open);
 }
 
-export async function until(ok: () => boolean, timeoutMs: number): Promise<boolean> {
+export async function until(ok: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
   const end = Date.now() + timeoutMs;
-  while (!ok() && Date.now() < end) await new Promise(r => setTimeout(r, 250));
+  while (!(await ok()) && Date.now() < end) await new Promise(r => setTimeout(r, 250));
   return ok();
 }
 

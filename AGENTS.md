@@ -79,7 +79,7 @@ Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun inst
 | `*.web.ts` only | `web` |
 | `android/` only | `android-bare` |
 | `ios/` only | `ios-bare` |
-| anything else that ships or that the example apps use | `web`, `android-bare`, `ios-bare` |
+| anything else that ships or that the example apps use | `web`, `android-bare`, `ios-bare` (`bun run e2e:local` runs them side by side) |
 | `example-expo/`, `app.plugin.js`, `metro/`, or a scenario that only Expo runs | also `android-expo`, `ios-expo` |
 | `android/consumer-rules.pro` | also `android-expo` |
 | docs only | none |

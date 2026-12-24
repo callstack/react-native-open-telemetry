@@ -79,6 +79,7 @@
     "lint": "oxlint",
     "static": "bun verify/run.ts static",
     "verify": "bun verify/run.ts",
+    "e2e:local": "bun install --frozen-lockfile && bun install --cwd example --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example build:e2e:android && bun run --cwd example build:e2e:ios && E2E_TARGET=web,android-bare,ios-bare bun verify --e2e e2e",
     "e2e:web": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && E2E_TARGET=web bun verify --e2e e2e",
     "e2e:android-bare": "bun install --frozen-lockfile && bun install --cwd example --frozen-lockfile && bun run --cwd example build:e2e:android && E2E_TARGET=android-bare bun verify --e2e e2e",
     "e2e:android-expo": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example-expo prebuild --platform android && bun run --cwd example-expo build:e2e:android && E2E_TARGET=android-expo bun verify --e2e e2e",

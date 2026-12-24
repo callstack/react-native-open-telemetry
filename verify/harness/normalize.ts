@@ -171,7 +171,7 @@ const METRICS = {
   tidy: (metrics: any[]) => mergeCopies(metrics).map(tidyMetric).sort(by(x => [x.name])),
 } as const;
 
-export function withoutAutomatic(request: OtlpJson, automaticScopes: string[] = []): OtlpJson | undefined {
+export function withoutAutomatic(request: OtlpJson, automaticScopes: string[]): OtlpJson | undefined {
   const hidden = AUTOMATIC_SCOPES.filter(scope => !automaticScopes.includes(scope));
   const shown: OtlpJson = {};
   for (const {resources, scopes} of [SPANS, LOGS, METRICS]) {

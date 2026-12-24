@@ -25,7 +25,7 @@ test('crash-ios-at-launch', {platforms: ['ios']}, async ({app, screen, collector
     },
     crashes: true,
     afterDone: async () => {
-      await until(() => collector.received() >= 2, 15_000);
+      await until(async () => (await collector.received()) >= 2, 15_000);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });
