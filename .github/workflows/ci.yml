@@ -57,13 +57,13 @@ jobs:
         include:
           - app: bare
             dir: example
-            cache: android-native
             native: |
+              example/bun.lock
               example/android/**
           - app: expo
             dir: example-expo
-            cache: android-expo-native
             native: |
+              example-expo/bun.lock
               example-expo/app.json
               example-expo/plugins/**
     runs-on: ubuntu-latest
@@ -101,7 +101,7 @@ jobs:
             ${{ matrix.dir }}/android/build
             ${{ matrix.dir }}/node_modules/react-native-nitro-modules/android/build
             ${{ matrix.dir }}/node_modules/react-native-nitro-modules/android/.cxx
-          key: ${{ matrix.cache }}-${{ hashFiles('android/**', 'nitrogen/**', 'patches/**', 'example/modules/**', 'bun.lock', format('{0}/bun.lock', matrix.dir), matrix.native) }}
+          key: android-${{ matrix.app }}-native-${{ hashFiles('android/**', 'nitrogen/**', 'patches/**', 'example/modules/**', 'bun.lock', matrix.native) }}
       - name: Build release APK (test mode)
         working-directory: ${{ matrix.dir }}
         run: bun run build:e2e:android -PreactNativeArchitectures=x86_64
@@ -146,6 +146,7 @@ jobs:
             dir: example
             product: OpenTelemetryExample
             native: |
+              example/bun.lock
               example/ios/Podfile
               example/ios/Podfile.lock
               example/ios/OpenTelemetryExample/**
@@ -154,6 +155,7 @@ jobs:
             dir: example-expo
             product: OpenTelemetryExpo
             native: |
+              example-expo/bun.lock
               example-expo/app.json
               example-expo/plugins/**
     runs-on: xcode-27
@@ -178,7 +180,7 @@ jobs:
             ${{ matrix.dir }}/ios/Pods
             ${{ matrix.dir }}/ios/build/SourcePackages
             ${{ matrix.dir }}/ios/build/CompilationCache.noindex
-          key: ios-${{ matrix.app }}-xcode-27.1-${{ hashFiles('ios/**', 'nitrogen/**', '*.podspec', 'example/modules/**', 'bun.lock', format('{0}/bun.lock', matrix.dir), matrix.native) }}
+          key: ios-${{ matrix.app }}-xcode-27.1-${{ hashFiles('ios/**', 'nitrogen/**', '*.podspec', 'example/modules/**', 'bun.lock', matrix.native) }}
           restore-keys: ios-${{ matrix.app }}-xcode-27.1-
       - name: Build release app (test mode)
         working-directory: ${{ matrix.dir }}
