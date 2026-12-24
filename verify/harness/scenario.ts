@@ -4,6 +4,7 @@ import type {UserActionInstrumentationConfig} from '../../src/user-action/UserAc
 export interface TestNative {
   doWork(traceparent: string, start: HrTime, end: HrTime): string;
   request(url: string, traceparent: string): Promise<string>;
+  crash(kind: string): void;
 }
 
 export type ScenarioNavigation = {

@@ -73,12 +73,19 @@ const pinLiveClock = (scope = '') => (s: any) => {
 
 const pinClock = (time: string | undefined) => (Number(time) > 0 ? 'now' : time);
 
+const MAIN_THREAD_IMAGE = /\nBinary Images:\n[^]*\bUIKitCore \S+ +<[0-9a-f]{32}>/;
+
+const LOG_PINS: Record<string, (v: any) => any> = {
+  'exception.stacktrace': v => (v.stringValue ? {stringValue: MAIN_THREAD_IMAGE.test(v.stringValue) ? 'stack with binary images' : 'stack'} : v),
+  'exception.message': v => (v.stringValue ? {stringValue: v.stringValue.replace(/ at \S+ \+ \d+$/, ' at app + offset')} : v),
+};
+
 const pinLog = (r: any) => ({
   ...r,
   timeUnixNano: pinClock(r.timeUnixNano),
   observedTimeUnixNano: pinClock(r.observedTimeUnixNano),
   attributes: r.attributes
-    ?.map((a: any) => (a.key === 'exception.stacktrace' && a.value.stringValue ? {...a, value: {stringValue: 'stack'}} : a))
+    ?.map((a: any) => ({...a, value: LOG_PINS[a.key]?.(a.value) ?? a.value}))
     .sort(by(a => [a.key])),
 });
 
