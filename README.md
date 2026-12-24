@@ -22,6 +22,7 @@ Best in class observability brought to React Native.
 * **Navigation** (optional): a span per navigation and `app.screen.name` on every later span, for React Navigation and Expo Router
 * **User actions** (optional): a trace per press and long press, with everything its handler starts inside it
 * **Offline support** on Android and iOS: telemetry is stored on disk until it is sent, also across app launches
+* **Consent**: start with telemetry off, and [turn it on or off](#consent) when the user decides
 * **Web**, **Android** and **iOS** support
 
 ## Platform support
@@ -388,6 +389,38 @@ startReactNativeSdk({ diskBuffering: { enabled: false } }); // no effect on web
 Each signal keeps about 10 MB for up to 18 hours, unencrypted in the app's cache folder: once it holds more, a new batch (4 MB at most) replaces the oldest. Android can hold more for a while, because each new batch removes only one old one. What cannot be stored, for example on a full disk, is sent directly, and lost if that fails. Starting the SDK with `diskBuffering` off deletes what earlier launches stored, crash reports included, without sending it; from JS, this needs an export `url`.
 
 Spans and logs reach the disk within 5 seconds, metrics within 60 seconds, and all of them when the app goes to the background (JS metrics on iOS: [if there is time](#metrics)): what is newer is lost if the app is killed. If the app is killed between a send and its answer, that batch is sent twice.
+
+### Consent
+
+Set `enabled` to `false` to record nothing until the user agrees, then call `enable()`. Call `disable()` when they change their mind.
+
+```js
+export const sdk = startReactNativeSdk({ enabled: false, /* … */ });
+
+sdk.enable(); // the user agreed
+sdk.disable(); // the user withdrew
+```
+
+If you [start the SDK in native code](#1-start-the-native-sdk-recommended), set `enabled` there. You can still call `enable()` and `disable()` from JS, or from native code:
+
+```kt
+RNOtel.start(this) { enabled = false }
+RNOtel.enable() // RNOtel.disable()
+```
+
+```swift
+RNOtel.start { c in c.enabled = false }
+RNOtel.enable() // RNOtel.disable()
+```
+
+It covers everything: spans, logs, metrics, crash reports and the `traceparent` header, from JS and native code.
+
+* **While it is off, nothing is recorded**, not even in memory. So the launch in which the user first agrees has no app start spans.
+* **`disable()` deletes everything that was not sent yet**, in memory and on disk, except [metric](#metrics) totals. It can't call back a request that is already on its way.
+* **The SDK remembers the choice** on the device. `enabled` counts only until the first `enable()` or `disable()`; after that, every launch starts the way the user left it. On web, the choice applies to every open tab of the site.
+* **`enable()` starts a new [session](#sessions)** with no link to the one before. Metric totals continue from where they stopped: they include what was counted before `disable()`, but not what happened while it was off.
+
+A span that is open when you call `disable()` is dropped, unless you call `enable()` before it ends.
 
 ### Network
 

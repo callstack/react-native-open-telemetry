@@ -222,6 +222,7 @@ interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   handOffMetrics(metrics: SeamScopeMetrics[]): void; // sync, one call per JS export (§4.6.3)
   flushSync(timeoutMs: number): void;            // blocks; only before a fatal error closes the app
   flush(timeoutMs: number): Promise<void>;
+  setEnabled(enabled: boolean): void;            // stores the choice; getSession() returns undefined while off
 }
 ```
 
@@ -252,6 +253,24 @@ OTel data model.
     It reports success when a write fails (`FileWriter` has an empty `catch`), so the core checks that the file is there and
     complete. `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one.
   - **Not on web:** no upstream exporter stores telemetry, and an uncaught error does not close the page.
+- **The consent switch** (`enabled`, `enable()`, `disable()`, #47) has the names of OpenTelemetry's browser SDK. That one only stops
+  instrumentations and still sends what they recorded; ours covers every signal and `traceparent`, because consent does.
+  - **Off means there is no pipeline.** Batch processors, exporters and disk buffers live in one object per period of consent. `disable()` closes
+    it and deletes its files, `enable()` builds a new one, so a late retry of withdrawn data has nowhere to go, also after a quick off and on.
+    The tracer and meter providers stay, because apps keep tracers and instruments; they point at the current pipeline.
+  - **Off also means there is no session.** `getSession()` returns nothing, and the samplers, `traceparent`, and JS metrics all ask it. So JS
+    stops when native code calls `RNOtel.disable()`. JS used to cache the session; now it reads it for each span.
+  - **Metrics:** turning a meter off is not in the public API of any of the three SDKs. Android uses otel-java's
+    `SdkMeterProviderUtil.setMeterConfigurator`, which needs an R8 rule because it is reflective. opentelemetry-swift records what happens while off under a marker
+    attribute, which its aggregation leaves out. JS wraps the instruments' `add` and `record`, and its reader does not collect, so observable callbacks don't run.
+    Totals stay, also the part that was not sent before `disable()`: a cumulative total that goes back to zero reads as a restart.
+  - **The choice is stored** in `SharedPreferences`, `UserDefaults` or `localStorage` (`otel.enabled`), and wins over `enabled`. Otherwise an app that
+    forgets to repeat a `disable()` records people who refused. A launch that starts off deletes what earlier ones left.
+  - **App start:** a launch that was off at any time has none, so `getAppStart()` returns nothing and `markAppReady()` records nothing.
+    iOS records `app.start` only at the first frame, when the user may have agreed already, so its sampler drops it in a launch that started off.
+  - **Crashes:** neither crash handler can be uninstalled. While off, KSCrash's callback refuses to write a report on iOS, and Android's
+    handler has nowhere to write one, because its storage is part of the pipeline.
+  - **Web retries:** the OTLP exporter's `shutdown()` waits for retries and cannot cancel them, but it asks for the headers before each one. Ours throw once the pipeline is closed.
 - **Native crashes are `app.crash` log records, sent on the next launch** (#68, #69). `app.crash` is the semantic convention and
   what opentelemetry-android sends. The points below are about iOS; Android follows them.
   - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. The core renames its
@@ -382,7 +401,7 @@ OTel data model.
   apps without a config plugin; it loses only pre-JS capture. Prior art: §12 P7.
 - When native init did happen, `startReactNativeSdk({...})` attaches; JS export config is
   ignored with one warning.
-- Returns `{ tracerProvider, meterProvider, forceFlush(), shutdown() }`, the names OTel JS
+- Returns `{ tracerProvider, meterProvider, enable(), disable(), forceFlush(), shutdown() }`, the names OTel JS
   uses on every provider and SDK. On mobile `shutdown` stops only the JS provider, never the
   native singleton. The returned providers are the ones registered globally. `forceFlush`
   flushes both signals (on mobile the JS meter provider, which hands its metrics to native,
@@ -1052,7 +1071,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
   copy records nothing. Hooks and `'use trace'`, which needs a Babel plugin, moved to #114.
 - Sessions (`session.id` read per span or on change — native rotates it), sampling
   (done: 4.3), propagation targets and
-  ignored URLs (done for JS requests: 4.4), enable/consent switch, global attributes
+  ignored URLs (done for JS requests: 4.4), enable/consent switch (done: 4.3), global attributes
   (incl. pushing `app.screen.name` to native), runtime export headers, diagnostics level,
   span limits, disk buffering (done: 4.3).
 - Cross-platform data-shaping specs modelled on Collector processors: `attributes`,
