@@ -1,0 +1,19 @@
+name: setup
+description: Set up Bun, install dependencies and build the package
+inputs:
+  app:
+    description: Example app folder to install too
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.2.19
+    - run: bun install --frozen-lockfile
+      shell: bash
+    - if: inputs.app
+      run: bun install --frozen-lockfile
+      shell: bash
+      working-directory: ${{ inputs.app }}
+    - run: bun run prepare
+      shell: bash

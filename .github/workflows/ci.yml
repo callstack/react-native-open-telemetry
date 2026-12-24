@@ -24,161 +24,61 @@ env:
   E2E_TELEMETRY_DISABLED: '1'
 
 jobs:
-  static-fast:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.2.19
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - run: bun install --frozen-lockfile
-      - run: bun run prepare
-      - run: bun verify
+      - uses: ./.github/actions/setup
+      - run: bun run lint
+      - run: bun run typecheck
+        if: ${{ !cancelled() }}
+      - run: bun run codegen:check
+        if: ${{ !cancelled() }}
+      - run: bun run test
+        if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify-artifacts-static-fast
-          path: verify/artifacts/
+          name: test-artifacts-check
+          path: tests/artifacts/
           if-no-files-found: ignore
           include-hidden-files: true
 
-  e2e-android-bare:
+  e2e-android:
+    name: e2e-android-${{ matrix.app }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: bare
+            dir: example
+            cache: android-native
+            native: |
+              example/android/**
+          - app: expo
+            dir: example-expo
+            cache: android-expo-native
+            native: |
+              example-expo/app.json
+              example-expo/plugins/**
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.2.19
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - run: bun install --frozen-lockfile
-      - run: bun install --frozen-lockfile
-        working-directory: example
-      - run: bun run prepare
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: ./.github/actions/setup
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      - name: Enable the Gradle build cache (setup-gradle persists it)
-        run: printf '\norg.gradle.caching=true\n' >> example/android/gradle.properties
-      - name: Cache native build outputs
-        uses: actions/cache@v4
-        with:
-          path: |
-            android/build
-            android/.cxx
-            example/android/app/.cxx
-            example/android/build
-            example/node_modules/react-native-nitro-modules/android/build
-            example/node_modules/react-native-nitro-modules/android/.cxx
-          key: android-native-${{ hashFiles('android/**', 'nitrogen/**', 'patches/**', 'example/android/**', 'example/modules/**', 'bun.lock', 'example/bun.lock') }}
-      - name: Build release APK (test mode)
-        working-directory: example
-        run: bun run build:e2e:android -PreactNativeArchitectures=x86_64
-      - name: Cache AVD, emulator and system image
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-            /usr/local/lib/android/sdk/emulator
-            /usr/local/lib/android/sdk/system-images
-          key: avd-35-x86_64-google_apis-with-sdk
-      - name: e2e (android-bare)
-        timeout-minutes: 25
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          force-avd-creation: false
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          pre-emulator-launch-script: until adb shell settings put global hide_error_dialogs 1; do sleep 1; done > /dev/null 2>&1 &
-          script: bunx e2e run --target android-bare
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: verify-artifacts-e2e-android-bare
-          path: |
-            verify/artifacts/
-            .e2e/
-          if-no-files-found: ignore
-          include-hidden-files: true
-
-  build-ios-bare:
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: '27.1'
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.2.19
-      - run: bun install --frozen-lockfile
-      - run: bun install --frozen-lockfile
-        working-directory: example
-      - run: bun run prepare
-      - name: Restore Pods, Swift packages and compilation cache
-        uses: actions/cache/restore@v4
-        id: native-cache
-        with:
-          path: |
-            example/ios/Pods
-            example/ios/build/SourcePackages
-            example/ios/build/CompilationCache.noindex
-          key: ios-bare-xcode-27.1-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example/ios/Podfile', 'example/ios/Podfile.lock', 'example/ios/OpenTelemetryExample/**', 'example/ios/OpenTelemetryExample.xcodeproj/**', 'example/modules/**', 'bun.lock', 'example/bun.lock') }}
-          restore-keys: ios-bare-xcode-27.1-
-      - name: Build release app (test mode)
-        working-directory: example
-        run: bun run build:e2e:ios
-      - name: Save Pods, Swift packages and compilation cache
-        if: github.ref == 'refs/heads/main' && steps.native-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            example/ios/Pods
-            example/ios/build/SourcePackages
-            example/ios/build/CompilationCache.noindex
-          key: ${{ steps.native-cache.outputs.cache-primary-key }}
-      - run: tar -C example/ios/build/Build/Products/Release-iphonesimulator -cf ios-bare.tar OpenTelemetryExample.app
-      - uses: actions/upload-artifact@v4
-        with:
-          name: app-ios-bare
-          path: ios-bare.tar
-          retention-days: 1
-
-  e2e-android-expo:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.2.19
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - run: bun install --frozen-lockfile
-      - run: bun install --frozen-lockfile
-        working-directory: example-expo
-      - run: bun run prepare
+          app: ${{ matrix.dir }}
       - name: expo prebuild
+        if: matrix.app == 'expo'
         working-directory: example-expo
         run: bun run prebuild --platform android
       - name: Enable KVM
@@ -190,20 +90,20 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Enable the Gradle build cache (setup-gradle persists it)
-        run: printf '\norg.gradle.caching=true\n' >> example-expo/android/gradle.properties
+        run: printf '\norg.gradle.caching=true\n' >> ${{ matrix.dir }}/android/gradle.properties
       - name: Cache native build outputs
         uses: actions/cache@v4
         with:
           path: |
             android/build
             android/.cxx
-            example-expo/android/app/.cxx
-            example-expo/android/build
-            example-expo/node_modules/react-native-nitro-modules/android/build
-            example-expo/node_modules/react-native-nitro-modules/android/.cxx
-          key: android-expo-native-${{ hashFiles('android/**', 'nitrogen/**', 'patches/**', 'example-expo/app.json', 'example-expo/plugins/**', 'example/modules/**', 'bun.lock', 'example-expo/bun.lock') }}
+            ${{ matrix.dir }}/android/app/.cxx
+            ${{ matrix.dir }}/android/build
+            ${{ matrix.dir }}/node_modules/react-native-nitro-modules/android/build
+            ${{ matrix.dir }}/node_modules/react-native-nitro-modules/android/.cxx
+          key: ${{ matrix.cache }}-${{ hashFiles('android/**', 'nitrogen/**', 'patches/**', 'example/modules/**', 'bun.lock', format('{0}/bun.lock', matrix.dir), matrix.native) }}
       - name: Build release APK (test mode)
-        working-directory: example-expo
+        working-directory: ${{ matrix.dir }}
         run: bun run build:e2e:android -PreactNativeArchitectures=x86_64
       - name: Cache AVD, emulator and system image
         uses: actions/cache@v4
@@ -214,7 +114,7 @@ jobs:
             /usr/local/lib/android/sdk/emulator
             /usr/local/lib/android/sdk/system-images
           key: avd-35-x86_64-google_apis-with-sdk
-      - name: e2e (android-expo)
+      - name: e2e (android-${{ matrix.app }})
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -225,18 +125,37 @@ jobs:
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           pre-emulator-launch-script: until adb shell settings put global hide_error_dialogs 1; do sleep 1; done > /dev/null 2>&1 &
-          script: bunx e2e run --target android-expo
+          script: bunx e2e run --target android-${{ matrix.app }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify-artifacts-e2e-android-expo
+          name: test-artifacts-e2e-android-${{ matrix.app }}
           path: |
-            verify/artifacts/
+            tests/artifacts/
             .e2e/
           if-no-files-found: ignore
           include-hidden-files: true
 
-  build-ios-expo:
+  build-ios:
+    name: build-ios-${{ matrix.app }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: bare
+            dir: example
+            product: OpenTelemetryExample
+            native: |
+              example/ios/Podfile
+              example/ios/Podfile.lock
+              example/ios/OpenTelemetryExample/**
+              example/ios/OpenTelemetryExample.xcodeproj/**
+          - app: expo
+            dir: example-expo
+            product: OpenTelemetryExpo
+            native: |
+              example-expo/app.json
+              example-expo/plugins/**
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -244,14 +163,11 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: '27.1'
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/setup
         with:
-          bun-version: 1.2.19
-      - run: bun install --frozen-lockfile
-      - run: bun install --frozen-lockfile
-        working-directory: example-expo
-      - run: bun run prepare
+          app: ${{ matrix.dir }}
       - name: expo prebuild
+        if: matrix.app == 'expo'
         working-directory: example-expo
         run: bun run prebuild --platform ios
       - name: Restore Pods, Swift packages and compilation cache
@@ -259,32 +175,32 @@ jobs:
         id: native-cache
         with:
           path: |
-            example-expo/ios/Pods
-            example-expo/ios/build/SourcePackages
-            example-expo/ios/build/CompilationCache.noindex
-          key: ios-expo-xcode-27.1-${{ hashFiles('ios/**', 'nitrogen/**', 'ReactNativeOpenTelemetry.podspec', 'ReactNativeOpenTelemetryCore.podspec', 'example-expo/app.json', 'example-expo/plugins/**', 'example/modules/**', 'bun.lock', 'example-expo/bun.lock') }}
-          restore-keys: ios-expo-xcode-27.1-
+            ${{ matrix.dir }}/ios/Pods
+            ${{ matrix.dir }}/ios/build/SourcePackages
+            ${{ matrix.dir }}/ios/build/CompilationCache.noindex
+          key: ios-${{ matrix.app }}-xcode-27.1-${{ hashFiles('ios/**', 'nitrogen/**', '*.podspec', 'example/modules/**', 'bun.lock', format('{0}/bun.lock', matrix.dir), matrix.native) }}
+          restore-keys: ios-${{ matrix.app }}-xcode-27.1-
       - name: Build release app (test mode)
-        working-directory: example-expo
+        working-directory: ${{ matrix.dir }}
         run: bun run build:e2e:ios
       - name: Save Pods, Swift packages and compilation cache
         if: github.ref == 'refs/heads/main' && steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
-            example-expo/ios/Pods
-            example-expo/ios/build/SourcePackages
-            example-expo/ios/build/CompilationCache.noindex
+            ${{ matrix.dir }}/ios/Pods
+            ${{ matrix.dir }}/ios/build/SourcePackages
+            ${{ matrix.dir }}/ios/build/CompilationCache.noindex
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
-      - run: tar -C example-expo/ios/build/Build/Products/Release-iphonesimulator -cf ios-expo.tar OpenTelemetryExpo.app
+      - run: tar -C ${{ matrix.dir }}/ios/build/Build/Products/Release-iphonesimulator -cf ios-${{ matrix.app }}.tar ${{ matrix.product }}.app
       - uses: actions/upload-artifact@v4
         with:
-          name: app-ios-expo
-          path: ios-expo.tar
+          name: app-ios-${{ matrix.app }}
+          path: ios-${{ matrix.app }}.tar
           retention-days: 1
 
   e2e-ios:
-    needs: [build-ios-bare, build-ios-expo]
+    needs: build-ios
     strategy:
       fail-fast: false
       matrix:
@@ -334,10 +250,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: verify-artifacts-e2e-${{ matrix.target }}
+          name: test-artifacts-e2e-${{ matrix.target }}
           path: |
             ~/.agent-device/
-            verify/artifacts/
+            tests/artifacts/
             .e2e/
           if-no-files-found: ignore
           include-hidden-files: true
@@ -347,21 +263,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/setup
         with:
-          bun-version: 1.2.19
-      - run: bun install --frozen-lockfile
-      - run: bun install --frozen-lockfile
-        working-directory: example-expo
-      - run: bun run prepare
+          app: example-expo
       - run: bunx e2e-web install chromium --with-deps
       - run: bunx e2e run --target web
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify-artifacts-e2e-web
+          name: test-artifacts-e2e-web
           path: |
-            verify/artifacts/
+            tests/artifacts/
             .e2e/
           if-no-files-found: ignore
           include-hidden-files: true
