@@ -39,7 +39,7 @@ nesting**, to a collector — on iOS, Android and web.
 - React-specific APIs (hooks, providers, `trace()` helpers, `'use trace'`).
 - Sessions, sampling config, disk buffering, runtime header updates, enable/consent switch.
 - Cross-platform data-shaping processors (`attributes`, `filter`, `redaction`).
-- Logs, except errors (§4.3). Metrics are designed in §4.6 (proposed, built after v0). Old architecture (New Architecture only).
+- Logs, except errors (§4.3). Metrics came after v0 (§4.6). Old architecture (New Architecture only).
 
 **Anti-goals** (would make this a failure even if it technically works)
 - A span attached to the **wrong parent** through `await`, promise or timer flows. Losing a
@@ -59,7 +59,7 @@ nesting**, to a collector — on iOS, Android and web.
 - Upstream versions at time of writing: `@opentelemetry/api` 1.10, OTel JS stable 3.1.x /
   experimental 0.301.x (`@opentelemetry/sdk-trace` replaced `sdk-trace-base`/`-web` in 3.0),
   `@opentelemetry/browser-sdk` (lives in `open-telemetry/opentelemetry-browser`, pre-1.0),
-  otel-java (stable), opentelemetry-swift 3.0.
+  otel-java (stable), opentelemetry-swift 3.0 (a later revision, §4.6.5).
 - Nitro Modules 0.37.x (pre-1.0). Requires Xcode ≥ 27.0 (the opentelemetry-swift dependencies need Swift 6.4), NDK ≥ 27. Pin the supported range
   and document it; `react-native-nitro-modules` is a peer dependency the app installs.
 - Bare RN and Expo must both work. Expo config plugins only run in `expo prebuild`, so
@@ -220,6 +220,7 @@ interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   initialize(config?: SeamConfig): { alreadyInitialized: boolean; testMode: boolean; error?: string }; // idempotent
   handOff(spans: SeamSpan[]): void;              // sync, one span per ended span in v0
   handOffLogs(logs: SeamLog[]): void;            // sync, one record per call
+  handOffMetrics(metrics: SeamScopeMetrics[]): void; // sync, one call per JS export (§4.6.3)
   flushSync(timeoutMs: number): void;            // blocks; only before a fatal error closes the app
   flush(timeoutMs: number): Promise<void>;
 }
@@ -236,11 +237,11 @@ OTel data model.
   stock `sdk-logs`; `handOffLogs` passes each record to the native logger and OTLP log exporter. Trace and session
   sampling don't apply to them. A fatal error is flushed with `flushSync` before the previous handler runs, because
   the process dies right after it; what is not sent by then is on disk.
-- **Telemetry goes to disk first, then to the server** (`diskBuffering`, #52), in the export step of both batch processors. A
+- **Telemetry goes to disk first, then to the server** (`diskBuffering`, #52), in the export step of the batch processors and the metric reader. A
   batch is deleted after the server's answer, so a kill in between sends it twice: a duplicate is better than a loss. Network
   errors and the statuses OTLP calls retryable (429, 502, 503, 504) keep it; any other status drops only that batch.
   A batch that cannot be stored is sent directly. With the option off, `initialize` deletes the buffers of earlier launches, also when the export config is invalid, and sends nothing:
-  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans` and `logs`
+  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans`, `logs` and `metrics`
   are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
   - **Android:** `opentelemetry-disk-buffering` stores, and we send (upstream has no sender). Every batch gets its own storage
     instance, closed at once: an open file cannot be read until its 30 s write window ends. Its files are named by
@@ -370,12 +371,10 @@ OTel data model.
   uses on every provider and SDK. On mobile `shutdown` stops only the JS provider, never the
   native singleton. The returned providers are the ones registered globally. `forceFlush`
   flushes both signals (on mobile the JS meter provider, which hands its metrics to native,
-  then native `flush` for spans and all metrics). *(`meterProvider`: proposed with metrics,
-  §4.6.)*
+  then native `flush` for spans and all metrics).
 - Missing or invalid config logs one error and returns a no-op handle (as browser-sdk does
   with `invalidConfig`); it never throws.
-- **Endpoints, one URL per signal (proposed with metrics, §4.6; replaces v0's single
-  `exportConfig.url`).** `exportConfig.traces.url` and `exportConfig.metrics.url` (natively
+- **Endpoints, one URL per signal (replaces v0's single `exportConfig.url`).** `exportConfig.traces.url` and `exportConfig.metrics.url` (natively
   `export.traces.url` / `export.metrics.url`) are the OTLP/HTTP endpoints of their signal
   (e.g. `https://collector:4318/v1/traces`, `…/v1/metrics`), used as given on every platform.
   No path is appended; v0's rule, and what all three upstream HTTP exporters do with an
@@ -478,51 +477,19 @@ module.exports = withOtel(getDefaultConfig(__dirname));
 Package name: `react-native-open-telemetry` (subpath `/metro`). Entry function:
 `startReactNativeSdk`, on web too.
 
-### 4.6 Metrics (proposed, built after v0)
+### 4.6 Metrics (built, #61)
 
-Status: design only, nothing implemented. The published 0.2 had metrics (JS `sdk-metrics`
-over OTLP/HTTP JSON; a separate otel-java `SdkMeterProvider` over gRPC on Android; nothing
-on iOS). v0 removed them. This section brings them back **the way spans work: JS aggregates,
-native exports**. Upstream versions checked: otel-java 1.68.0, opentelemetry-swift 2.6.0
-(core + exporters), `@opentelemetry/sdk-metrics` 3.1.1 with
-`@opentelemetry/exporter-metrics-otlp-proto` 0.301.2 (web only), spec at `4e01937`.
+JS metrics are aggregated in JS by the stock SDK, native ones by the native SDK, and native exports both. Metrics are best
+effort next to spans.
 
-Metrics are best effort next to spans (JS background flush, reloads: 4.6.4, 4.6.6). Spans and traces stay the priority.
-
-#### 4.6.1 Model: JS aggregates, native exports
-- **JS metrics are aggregated by the stock JS SDK.** `startReactNativeSdk` builds
-  `MeterProvider` + `PeriodicExportingMetricReader`. On mobile the reader's exporter is ours,
-  `HandOffMetricExporter`: it maps `ResourceMetrics` to seam structs and calls
-  `exportMetrics` once per export (4.6.3). On web it is the stock `OTLPMetricExporter`.
-- **Native metrics are aggregated by the native SDK.** The native core builds
-  `SdkMeterProvider` (otel-java) / `MeterProviderSdk` (opentelemetry-swift) +
-  `PeriodicMetricReader` next to the tracer provider. App native code gets meters from
-  `RNOtel.meter`.
-- **Native exports both.** One `OtlpHttpMetricExporter` per core, with native's resource, URL
-  and merged headers, serves the native reader and the JS hand-off. Exactly as for spans, JS
-  never holds the resource, the URL or the headers.
-- **One config, read only by native** (4.4). JS needs no metrics setting: there is no
-  temporality option (4.6.4), so `SeamInitResult` is unchanged.
-- **No shared instruments.** A JS instrument and a native instrument are never the same
-  instrument. To increment a native metric from JS, the app calls its own native module,
-  which records on its `RNOtel.meter` instrument (the same pattern as `doWork` in 4.3).
-- **No idle traffic.** All three readers skip the export when there is nothing to send:
-  otel-java `PeriodicMetricReader` (`metricData.isEmpty()`, line 290), opentelemetry-swift
-  `PeriodicMetricReaderSdk` (`metricData.isEmpty`, line 91), JS
-  `PeriodicExportingMetricReader` (`scopeMetrics.length === 0`, line 197). An app that
-  records nothing in JS makes no `exportMetrics` call; one that records nothing natively
-  sends no native batch.
-- **Two requests, not one.** JS and native batches export separately. otel-java could merge
-  them (`SdkMeterProviderBuilder.registerMetricProducer`), but opentelemetry-swift 2.6 has no
-  public way to add a producer, so both platforms keep two requests.
-
+#### 4.6.1 Model
 ```mermaid
 flowchart LR
   subgraph mobile["Mobile"]
-    jsapp["JS: metrics.getMeter(...)"] --> jsmp["sdk-metrics MeterProvider<br/>PeriodicExportingMetricReader"] --> hand["HandOffMetricExporter"]
-    hand -- "exportMetrics(SeamMetric[])" --> conv["native core: JS points → MetricData"]
+    jsapp["JS: metrics.getMeter(...)"] --> jsmp["sdk-metrics MeterProvider<br/>PeriodicExportingMetricReader"]
+    jsmp -- "handOffMetrics(SeamScopeMetrics[])" --> conv["native core: JS points → MetricData"]
     nat["app native code: RNOtel.meter(...)"] --> nmp["native MeterProvider<br/>PeriodicMetricReader"]
-    conv --> nexp["OtlpHttpMetricExporter<br/>native resource, URL, headers"]
+    conv --> nexp["disk, then OtlpHttpMetricExporter<br/>native resource, URL, headers"]
     nmp --> nexp
   end
   subgraph web["Web"]
@@ -532,206 +499,78 @@ flowchart LR
   wexp --> col
 ```
 
-App code, the same file on every platform:
-
-```ts
-// index.js: first line, before the app is imported (4.6.6)
-startReactNativeSdk();
-
-// src/cart.ts
-const adds = metrics.getMeter('shop.cart').createCounter('cart.adds', { unit: '{item}' });
-adds.add(1, { screen: 'checkout' });
-```
-
-```kotlin
-// app native code
-val taps = RNOtel.meter("shop.native").counterBuilder("native.taps").build()
-taps.add(1)
-```
+- **JS never holds** the resource, the URL or the headers, as for spans. `SeamInitResult.metrics` tells it whether native has a
+  metrics URL; without one JS builds no meter provider, as with `logs`.
+- **No shared instruments.** To increment a native metric from JS, the app calls its own native module, which records on its
+  `RNOtel.meter` instrument.
+- **No idle traffic.** All three readers skip the export when nothing was ever recorded.
+- **A JS export joins the native one on Android and is its own request on iOS.** otel-java merges the JS metrics through a public
+  `MetricProducer` (`registerMetricProducer`), which also keeps to its rule that an exporter is never called concurrently.
+  opentelemetry-swift's builder takes no producer, so iOS exports the JS ones from its own serial queue. The JS and native timers are
+  independent, so an app that records on both sides sends two requests a minute.
 
 #### 4.6.2 Single writer
-The metrics data model (Stable): *"All metric data streams within OTLP MUST have one logical
-writer"*
+The metrics data model (Stable) says *"All metric data streams within OTLP MUST have one logical writer"*
 ([data-model.md#single-writer](https://github.com/open-telemetry/opentelemetry-specification/blob/4e01937ed7d734e5f4feb8ffba89f1b6b960ab59/specification/metrics/data-model.md#single-writer)).
-A stream is identified by resource, scope, metric name (+ kind, unit) and attributes. JS and
-native metrics are exported under one resource, so each side must write its own scopes:
-- **Rule (documented):** don't create an instrument with the same name in the same meter
-  scope from JS and from native. If an app does, the backend sees two writers of one stream.
-  We don't detect it.
-- **Multiple JS runtimes** each build their own `MeterProvider`, so the same JS instrument in
-  two runtimes is two writers. Rare; documented, as per-runtime attributes are out of scope
-  (4.3).
-- **A fleet** is many writers too: every install sends the same resource. 0.2 had the same
-  problem. See open question 1.
+A stream is a resource, scope, metric name and attributes.
+- **JS and native** share a resource, so the same name in the same meter from both is two writers. Documented, not detected.
+- **Several JS runtimes** each build their own `MeterProvider`, so the same instrument in two of them is two writers. Rare.
+- **A fleet** is many writers: every install sends the same resource. Measured with Prometheus 3.17.0 (OTLP receiver): two devices with
+  totals of 600 and 18 read back as 18, and as 618 once each had its own `service.instance.id`. Such an id makes one series
+  per launch, so it is not added by default; the README explains the choice.
+- **`session.id` and global attributes are not added** to metrics: each new value would start another series.
 
 #### 4.6.3 What crosses the seam
-Nothing per measurement, and nothing at init. One call per JS export (every 60 s, or on
-flush), the metrics counterpart of `handOff(spans)`:
+One synchronous `handOffMetrics` call per JS export (every 60 s, on `forceFlush`, on background), with the contract of
+`handOff`: it returns at once and never throws. Nothing crosses per measurement. `isLong` comes from the instrument's `valueType`,
+so a JS integer counter exports as `asInt`. Sums, gauges and explicit-bucket histograms cross; exponential histograms need a view,
+and views are not exposed.
 
-```ts
-// illustrative additions to Otel.nitro.ts
-type SeamMetricKind = 'sum' | 'gauge' | 'histogram';
-interface SeamPoint {
-  start: HrTime; end: HrTime; attributes: SeamAttribute[];
-  value?: number;                                         // sum, gauge
-  count?: number; sum?: number; min?: number; max?: number; // histogram
-  boundaries?: number[]; counts?: number[];
-}
-interface SeamMetric {
-  scope: SeamScope; name: string; description: string; unit: string;
-  kind: SeamMetricKind; isLong: boolean; isMonotonic: boolean; points: SeamPoint[];
-}
-interface Otel {
-  // …v0 methods unchanged
-  exportMetrics(metrics: SeamMetric[]): void;
-}
-```
-
-- **Same contract as `handOff`:** synchronous, returns at once, never throws. The core
-  converts and exports on its own worker, never on the JS thread. Before native init, after
-  a failed init or without `metrics.url`, the core drops the batch.
-- **`isLong`** comes from the instrument's `valueType` (`ValueType.INT`), so a JS integer
-  counter exports as `asInt`, as otel-java's would.
-- **Only what `sdk-metrics` produces with default aggregation** crosses: sums, gauges,
-  explicit-bucket histograms. Exponential histograms need a view, and views aren't exposed
-  (4.6.4); the exporter skips other types.
-
-#### 4.6.4 JS pipeline
+#### 4.6.4 Settings
 | Setting | Choice | Why |
 |---|---|---|
-| Packages | `@opentelemetry/sdk-metrics` 3.1.1 on every platform; `@opentelemetry/exporter-metrics-otlp-proto` 0.301.2 on web only (`start.web.ts`), pinned exactly | Same release train as the pinned `sdk-trace` 3.1.1 and `exporter-trace-otlp-proto` 0.301.2. Mobile bundles no JS OTLP exporter. |
-| Exporter | mobile: `HandOffMetricExporter` (a `PushMetricExporter`); web: `OTLPMetricExporter` | As for spans: `NativeHandOffProcessor` on mobile, the stock exporter on web. |
-| Temporality | **cumulative**, no option | The spec default, and what every reader here picks without config. `sdk-metrics` picks temporality in JS at collection time (`TemporalMetricProcessor`, from the exporter's `selectAggregationTemporality`); an option would need a value from native in `SeamInitResult`. Add it when someone asks (§10). |
-| Export interval | **60 s**, not configurable yet | The JS default. Test mode: 120 s, so only `forceFlush` exports (9.6). |
-| Background | mobile: an `AppState` `'background'` listener calls `meterProvider.forceFlush()` | The hand-off is one synchronous call, and the export then runs natively inside the existing background task. Still best effort: iOS can suspend the JS thread before the listener runs. |
-| Views, cardinality | stock `sdk-metrics` defaults, views not exposed | Upstream. Add a views option when someone asks. |
-| Global | registered with `metrics.setGlobalMeterProvider` and returned as `handle.meterProvider` | As for the tracer provider. |
+| Temporality | cumulative, no option | The spec default, and every exporter's here. An option needs one more value in `SeamInitResult` (§10). |
+| Export interval | 60 s, not configurable | The default of `sdk-metrics` and otel-java. opentelemetry-swift's builder defaults to 1 s, so iOS sets it. Test mode: 120 s. |
+| Background, mobile | JS: an `AppState` `'background'` listener flushes the reader. Native: the existing background flush includes metrics | JS is best effort: iOS can suspend the JS thread before the listener runs. |
+| Background, web | flushed on `visibilitychange` to hidden | The stock browser span and log processors do the same; the metric reader does not. |
+| Disk | stored first, in `metrics` next to `spans` and `logs`, with the same limits | A cumulative total sent late is still correct. With buffering off, a failed export is not retried: the next one has the same totals. |
+| Exemplars | off on every platform | opentelemetry-swift defaults to one on every point; JS has none. |
+| Views, cardinality limit | SDK defaults, not exposed | §10. |
 
-- **Every JS instrument works**, including observables and `addBatchObservableCallback`:
-  callbacks run in JS at collection time; nothing calls JS from native.
-- **Mobile and web share the meter provider code**; only the exporter differs, as for spans.
+Native public API, next to `RNOtel.tracer` and with the same no-op rule: `RNOtel.meter(name, version?)` returns otel-java's `Meter` and
+opentelemetry-swift's `any Meter`, which app code uses without casts.
 
-#### 4.6.5 Native pipeline
-Both cores build it next to the tracer provider when `metrics.url` is set:
-
-| Setting | Choice | Why |
-|---|---|---|
-| Exporter | One `OtlpHttpMetricExporter`, URL as given, merged headers, built lazily, shared by the native reader and the JS hand-off | The same code path as the span exporter: otel-java's span and metric exporters wrap the same internal `HttpExporterBuilder` (retry on by default); Swift's wrap `OtlpHttpExporterBase` (no retry; `requeueOnFailure: true`; pending queue behind a lock, so sharing is safe). |
-| Temporality | cumulative (the exporters' default) | As in 4.6.4. |
-| Export interval | **60 s** | otel-java's default. Swift's `PeriodicMetricReaderBuilder` defaults to **1 s**, so iOS sets it. Test mode: 120 s. |
-| Background flush | the existing hooks also call `meterProvider.forceFlush()` | Android: queued on the reader's worker, never joined on the main thread. iOS: blocks up to the export timeout, so it runs on the global queue inside the existing background task. |
-| Exemplars | **off** (otel-java `ExemplarFilter.alwaysOff()`, Swift `AlwaysOffFilter()`) | Swift's default is `AlwaysOn` (an exemplar on every point). Off on both keeps them alike; JS points carry none either. v1 option in §10. |
-| Cardinality, views | SDK defaults, not exposed | otel-java: 2,000 attribute sets, then an overflow series. Swift: a hard 2,000, then new sets are dropped. Documented. |
-
-**JS points → `MetricData`**, with the SDKs' own types only:
-- **Android:** `JsMetricData` implements the public `MetricData` interface, as `JsSpanData`
-  implements `SpanData`. Points and data use otel-java's public factories:
-  `LongPointData.create`, `DoublePointData.create`, `HistogramPointData.create`,
-  `SumData.createLongSumData` / `createDoubleSumData`, `GaugeData.createLongGaugeData` /
-  `createDoubleGaugeData`, `HistogramData.create`. Build one `InstrumentationScopeInfo` per
-  scope: otel-java's encoder put each metric in its own `ScopeMetrics` when every metric had
-  its own scope instance.
-- **iOS:** `LongPointData(…)`, `DoublePointData(…)`, `HistogramPointData(…)`,
-  `SumData(…)` / `GaugeData(…)` / `HistogramData(…)` and `MetricData.createLongSum(…)` etc.
-  These exist in opentelemetry-swift-core 2.6.0 but are `internal` (also on `main`), unlike
-  their otel-java counterparts and Swift's own public `SpanData` setters. **We ship a fork**
-  of opentelemetry-swift-core 2.6.0 that changes only access levels (14 lines in 4 files):
-  the six `MetricData.create*` factories, the `SumData` / `GaugeData` / `HistogramData` /
-  `SummaryData` / `ExponentialHistogramData` initializers, and the `LongPointData` /
-  `DoublePointData` / `HistogramPointData` initializers become `public`. The podspec's
-  `spm_dependency` points at the fork's tag. (The SDK now pins opentelemetry-swift 3.0.0, which
-  absorbed the core repo and still has these `internal`, so the fork is of opentelemetry-swift.) No upstream PR for now; dropping the fork later
-  is a URL change.
-- **Proof** (2026-11-30, the pinned versions): `sdk-metrics` with a hand-off exporter produced
-  a counter, up-down counter, histogram with bucket advice, gauge and observable gauge in one
-  export; both cores converted them as above and the stock `OtlpHttpMetricExporter` returned
-  success; a fake collector decoded all five under the native resource with the native
-  headers. Against stock 2.6.0 the iOS code doesn't compile (`'createLongSum' is
-  inaccessible due to 'internal' protection level`).
-- **Build check:** opentelemetry-swift depends on upstream opentelemetry-swift-core, and our
-  podspec on the fork; both resolve to the package identity `opentelemetry-swift-core`.
-  SwiftPM 6.4 takes the root's dependency with a warning ("will be escalated to an error in
-  future versions"). Verify in the bare and Expo apps under CocoaPods before building on it.
-
-opentelemetry-swift 2.6 has everything else this needs: all sync and observable instruments
-with long and double, scope version and `schemaUrl`, bucket advice, resource, exemplar
-filter, and the OTLP/HTTP protobuf exporter. Its gaps, documented and not patched: the 1 s
-default interval, the cardinality drop, `AlwaysOn` exemplars, a cumulative start time taken
-from `Date()` instead of the builder clock, and no `ScopeMetrics.schemaUrl` in the encoder
-(the same gap as for spans, §9.1).
-
-Native public API, next to `RNOtel.tracer`, same no-op rule:
-
-| | Android (`com.callstack.otel.RNOtel`) | iOS (`RNOtel`) |
-|---|---|---|
-| Meter on the native provider (no-op before init or without `metrics.url`) | `RNOtel.meter(name, version?)` → `io.opentelemetry.api.metrics.Meter` | `RNOtel.meter(name, version:)` → `any Meter` |
-
-Builder check: that `any Meter` (an associated-type protocol in opentelemetry-swift 2.6) is
-usable from app Swift code without casts; otherwise return the concrete `MeterSdk` with a
-`DefaultMeter` fallback.
+#### 4.6.5 Upstream details we depend on
+- **opentelemetry-swift is pinned to a revision,** `e9d1d6a9` on `main`. In 3.0.0, the latest release, the constructors of metric
+  data are `internal`, so JS points could not become `MetricData`; that commit
+  ([#1305](https://github.com/open-telemetry/opentelemetry-swift/pull/1305)) makes them public. It replaces the fork this section used to
+  propose. **Move to the first release that has it before publishing.**
+- **opentelemetry-swift drops every measurement without a registered view:** it builds its default views and never uses them. We register
+  one that matches every instrument, as its own examples do.
+- **otel-java's reader measures itself** and would add `otel.sdk.metric_reader.collection.duration` to every export, one request a minute
+  even in an app that records nothing. `setInternalTelemetryVersion(LEGACY)` turns that off.
+- **A histogram otel-java rejects** (JS keeps duplicate bucket boundaries) drops only that metric.
+- **Two upstream bugs we document and don't patch:** on iOS, native observable instruments that record an `Int` export 0
+  (`ObservableMeasurement.record(value: Int)` stores a double that the long aggregator never reads). On Android,
+  `opentelemetry-disk-buffering` drops a histogram's `min` or `max` when it is 0 (`MetricDataMapper` tests `min > 0`).
+- **One `InstrumentationScopeInfo` per scope** on Android: its encoder groups by instance.
+- **The export URL is excluded from request tracing** on iOS, like the other signals', or each export would create a span.
 
 #### 4.6.6 Lifecycle and failures
-- **Before `startReactNativeSdk`:** `metrics.getMeter()` returns the API's no-op meter and its
-  instruments stay no-op forever: `@opentelemetry/api` has no proxy meter provider (unlike
-  tracing's `ProxyTracerProvider`). The same on web; upstream behavior. Documented:
-  `startReactNativeSdk()` is the first line of `index.js`.
-- **Native code before native init:** `RNOtel.meter` returns the no-op meter, as
-  `RNOtel.tracer` does.
-- **Failed init or a missing native module:** no meter provider on either side;
-  `handle.meterProvider` is the API's no-op and no global is registered. Init failure is
-  reported once (4.3).
-- **No `metrics.url`:** on web, JS builds no meter provider. On mobile JS doesn't know, so it
-  aggregates and hands off and native drops the batch, as it would for spans without an
-  exporter. The cost is the JS aggregation of instruments the app chose to record. Metrics
-  being off is not an error.
-- **JS reload:** the new runtime builds a new `MeterProvider`. Points recorded since the last
-  export are lost (up to 60 s), and JS cumulative series restart with a new start time, which
-  the data model treats as a reset. Native metrics are unaffected.
-- **Crash or kill:** each side loses what it hasn't exported yet. The same as any OTel SDK.
-- **`forceFlush()`** on the handle flushes the JS meter provider (one hand-off) and then
-  calls native `flush`, which now flushes the native meter provider and the metric exporter
-  too. `shutdown()` on mobile shuts down only the JS providers.
-- **Never throws:** `exportMetrics` drops on any conversion error; export failures are the
-  native exporter's (and `sdk-metrics`' `diag` on web).
+- **Before `startReactNativeSdk`,** `metrics.getMeter()` returns a no-op meter for good: `@opentelemetry/api` has no proxy meter provider,
+  unlike tracing. `RNOtel.meter` before `RNOtel.start` is a no-op too. Documented.
+- **JS reload:** points since the last export are lost, and the JS totals restart with a new start time, which the data model treats
+  as a reset. Native metrics are unaffected.
+- **Kill:** what was not yet exported is lost, up to 60 s.
+- **`shutdown()`** on mobile stops only the JS providers.
 
 #### 4.6.7 Rejected
-- **JS exports metrics itself on mobile** (the first draft of this section: stock
-  `OTLPMetricExporter` in JS, two independent pipelines). JS needed native's resource and
-  merged metrics config in `SeamInitResult`, the metrics headers lived in JS memory, the
-  export ran on JS `fetch` that iOS can suspend in the background, and Metro/Hermes had to
-  bundle a second OTLP exporter. Spans never needed any of that, because native exports them.
-- **Native as the only writer, JS a thin shim** (each `add`/`record` a synchronous Nitro call
-  into a native instrument, aggregation native). It survived reloads, but cost a JSI call per
-  measurement and two seam calls with a handle table. JS observables couldn't work without
-  native→JS callbacks, and mobile JS would behave unlike web. It also had a silent identity
-  trap: JS instruments default to DOUBLE and native counters to long, so a "shared" counter
-  split into two streams unless the types matched.
-- **iOS conversion through `MetricData`'s public `Codable` decoder** (works on stock 2.6.0,
-  proven the same day). It builds SDK objects from JSON keyed by undocumented `CodingKeys`
-  (`dataPoints`, `startEpochNanos`, …): a hack around the access levels instead of the SDK's
-  own constructors.
-- **Raw OTLP bytes from JS, POSTed by native.** JS would still need the resource, and native
-  would bypass its own exporter.
-- **A temporality option** (`temporalityPreference`). Needs a value from native in
-  `SeamInitResult`; cumulative only until asked (4.6.4).
-- **Two SDKs as in 0.2** differed in transport (JSON vs gRPC), resource and config, and had
-  no iOS.
-
-#### 4.6.8 Build order
-Metrics are built separately, after v0, and don't block 0.3.0. Their effect on v0's surface
-is additive: one new seam method (`exportMetrics`), a native API (`RNOtel.meter`) and, on
-iOS, the forked opentelemetry-swift-core. The per-signal `exportConfig` shape (4.4) is the
-one breaking change, so it should land in 0.3.0 even if metrics come later. Start with the
-SwiftPM identity build check (4.6.5).
-
-#### 4.6.9 Open questions (for the author)
-1. Fleet identity (4.6.2): should native add `service.instance.id` (a random UUID v4 per
-   process start, the semantic conventions' suggestion when none is given) unless the app
-   sets one, or only document it? It changes the v0 resource (spans too). Check the
-   attribute's semconv stability first. Without it, a fleet's cumulative series from many
-   installs share one identity.
-2. Expose the export interval now (`metrics.exportIntervalMillis`, the JS reader's name), or
-   wait for a request? Proposed: wait.
+- **JS exports metrics itself on mobile.** It needs native's resource and headers in JS, runs on `fetch`, which iOS can suspend, and
+  bundles a second exporter.
+- **Every JS measurement is a native call.** It survives reloads, but costs a JSI call per measurement, and observable instruments would
+  need calls from native to JS.
+- **iOS conversion through `MetricData`'s `Codable` decoder.** It works on 2.6.0, but builds SDK objects from JSON with undocumented keys.
+- **A fork of opentelemetry-swift** with public constructors: upstream has them now.
 
 ## 5. Trace model
 
@@ -1109,50 +948,31 @@ Left out until needed:
 | Release gate on real telemetry (a dogfood app reporting through the SDK) | a real app uses the SDK |
 | `unstable_preserveAsync` device build | a Hermes release ships commit `a9d054c8c9` |
 
-### 9.6 Metrics verification (proposed with §4.6)
-Verify **our** code (the hand-off exporter, the JS points → `MetricData` conversion on both
-cores, the iOS fork, the native pipeline's wiring, the background hooks), not upstream
-aggregation or OTLP encoding.
+### 9.6 Metrics verification
+Verify our code (the hand-off, the points → `MetricData` conversion, the wiring, the background hooks), not upstream
+aggregation or encoding.
 
-- **Fake collector:** a `POST /v1/metrics` route next to `/v1/traces`, decoding with the
-  vendored `metrics/v1/metrics.proto` and `collector/metrics/v1/metrics_service.proto` (same
-  proto `VERSION` as today). Requests are kept per signal; `end()` writes
-  `verify/artifacts/<scenario>.<platform>.otlp.json` (traces, unchanged) and
-  `…<platform>.metrics.otlp.json`.
-- **Expected files:** `verify/expected/<name>.metrics.otlp.json`, an
-  `ExportMetricsServiceRequest` in OTLP/JSON, one file per scenario for every platform (9.1).
-  **A scenario without a metrics file must export no metrics**, so every trace scenario also
-  asserts "no stray metrics", and `native-init-failure` covers metrics for free.
-- **Normalizer:** merges requests by resource → scope → metric (JS and native send separate
-  requests); sorts metrics by name, data points by their sorted attribute set, and
-  attributes. **One documented rewrite:** data-point `startTimeUnixNano` and `timeUnixNano`
-  are removed. None of our code sets or computes a metric time, and a deterministic clock
-  isn't uniformly possible: `sdk-metrics` has no clock option, and opentelemetry-swift takes
-  the cumulative start time from `Date()`.
-- **Determinism:** test mode sets both export intervals to 120 s, so a scenario exports once,
-  on `forceFlush()`. Each e2e test cold-starts the app; metric names are namespaced per
-  scenario (`verify.<scenario>.*`).
-- **iOS exception:** `iosView` also skips `ScopeMetrics.schemaUrl` on all metrics: native
-  exports JS metrics too, through the same encoder (4.6.5).
-- **Runners:** e2e only. The conversion is native code, so only a device run exercises it;
-  every iOS e2e build also proves the forked opentelemetry-swift-core resolves.
-- **`TestNative`** gains `count(meter, name, value, attrs)` →
-  `RNOtel.meter(meter).counterBuilder(name).build().add(value, attrs)`, using only the public
-  helper.
-- **Test apps** configure both URLs: the bare app in `RNOtel.start`, the Expo app and web in
-  `startReactNativeSdk`, so both init routes are proven for metrics.
-- **`ScenarioCtx`** gains `meter` (`handle.meterProvider.getMeter('verify')`).
+- **Same file:** metrics are in the scenario's one `<name>.otlp.json`, under `resourceMetrics`, as logs are. A file without them means
+  that no metrics may be exported, so every trace scenario also checks for stray metrics.
+- **Normalizer:** metrics are sorted by name and points by attributes; times become `now`, because no SDK here lets us set them on every
+  platform. A cumulative total is exported again on every flush, so of one series (same attributes and start time) only the latest
+  export is kept.
+- **Determinism:** test mode exports every 120 s, so only flushes export.
+- **Runners:** e2e only for the conversion, which is native code. Jest covers the JS wiring: config, no-op without a URL, background
+  and page-hidden flush.
 
 | Scenario | Guarantee | Targets |
 |---|---|---|
-| `metrics-js` | counter (`ValueType.INT`, exported `asInt`), up-down counter, histogram with bucket advice, gauge and one observable gauge from JS; unit, description, scope version, one `ScopeMetrics` per scope; on mobile handed off and exported by native under **native's resource** | android, ios, web |
-| `metrics-native` | a counter from `TestNative.count` exports under the same resource, in its own scope | android, ios |
-| `metrics-headers` | the metrics requests (JS and native) carry the shared header and the metrics-only header, the trace request only the shared one | android, ios, web |
-| `metrics-off` | no `metrics.url`: spans export; JS records and hands off, native drops it; no metrics request, no error | android, ios, web |
-| `background-flush` (extended) | a native counter added before backgrounding is exported without `forceFlush()` | android, ios |
+| `metrics-js` | every kind of JS instrument, integer and decimal, with unit, description, attributes, bucket advice and scope version | android, ios, web |
+| `metrics-native` | a native and a JS counter with one name, under one resource, each in its own scope | android, ios |
+| `metrics-off` | without a metrics URL nothing is exported and nothing fails | android-bare, ios-bare, web |
+| `export-headers` (extended) | a metrics request carries the shared and its own headers, a trace request only the shared one | android, ios, web |
+| `background-flush` (extended) | a native counter is exported on background without `forceFlush()` | android, ios |
+| `disk-offline-relaunch` (extended) | a JS and a native counter recorded offline arrive after a relaunch, with their own resource | android, ios |
+| `disk-buffering-off` (extended) | nothing is stored when buffering is off, and what was stored is deleted | android-bare, ios-bare |
+| `network-export-not-traced` (extended) | a metrics export creates no span | android, ios, web |
 
-Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinality and views
-(upstream), JS reload loss (documented behavior).
+Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
 
 ## 10. v1 backlog
 - Spike: Nitro call cost on Android, Kotlin vs C++ HybridObject; context patch overhead on a
@@ -1181,11 +1001,8 @@ Not covered: the JS `AppState` flush (best effort, iOS may suspend it), cardinal
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
 - Expo config plugin (optional, thin, for native-first init), crashes (done on iOS: 4.3), logs beyond errors.
-- Metrics: the design is §4.6 (proposed), with verification in §9.6. Follow-ups after it
-  ships: a temporality option (one value from native in `SeamInitResult`, 4.6.4); a views
-  option; native exemplars; a configurable export interval and cardinality limit; a more
-  reliable JS background flush if best effort proves too lossy; dropping the
-  opentelemetry-swift-core fork if upstream makes the metric data constructors public.
+- Metrics (built, §4.6), follow-ups in #62: a temporality option, views, native exemplars, a configurable export interval and
+  cardinality limit.
 - Native → JS callbacks (avoided in v0 because of Nitro reload hazards).
 
 ## 11. Research and evidence

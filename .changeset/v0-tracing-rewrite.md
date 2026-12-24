@@ -11,4 +11,4 @@ through `RNOtel.callFactory(okHttpClient)` on Android. `instrumentations` takes 
 Every JS and native span carries `session.id` and `session.previous_id`, and the attributes set with `setGlobalAttributes`.
 
 Breaking: needs React Native 0.88+ with the New Architecture and `react-native-nitro-modules`. `openTelemetrySDK` is replaced by
-`RNOtel.start` and `startReactNativeSdk`, and `features.session.getSessionId` by the built-in sessions. Metrics are removed.
+`RNOtel.start` and `startReactNativeSdk`, and `features.session.getSessionId` by the built-in sessions.
