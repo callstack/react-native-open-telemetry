@@ -217,16 +217,23 @@ With a `logs` url set, uncaught JS errors, uncaught render errors and unhandled 
 
 On Android and iOS an uncaught error closes the app, so it is [stored](#offline) and sent first, for up to 2 seconds. Without a connection in that time it is sent on the next launch. Hermes has a single rejection tracker: a library that calls `HermesInternal.enablePromiseRejectionTracker` later takes unhandled rejections over.
 
-### Native crashes (iOS)
+### Native crashes
 
-With a `logs` url set, a crash in native code (a signal, a Mach exception, or an uncaught Objective-C or C++ exception) is stored on the device and exported the next time the app starts, as one [`app.crash` log record](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/app.md#appcrash) with the severity `FATAL`. There is nothing to turn on. The record has the time, session and resource of the launch that crashed, so a crash in version 1.0 stays a crash in 1.0 even if the user has updated since.
+With a `logs` url set, a crash in native code is stored on the device and exported the next time the app starts, as one [`app.crash` log record](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/app.md#appcrash) with the severity `FATAL`. There is nothing to turn on. The record has the time, session and resource of the launch that crashed, so a crash in version 1.0 stays a crash in 1.0 even if the user has updated since.
 
-* `exception.type` and `exception.message` say what happened, for example `EXC_BREAKPOINT (SIGTRAP)` and `MyApp/Cart.swift:42: Fatal error: cart is empty`.
-* `exception.stacktrace` is a crash report in Apple's format. Its frames are addresses: symbolicate it with your app's dSYMs, whose UUIDs are listed under `Binary Images`.
+| | Android | iOS |
+| --- | --- | --- |
+| Reported | uncaught Kotlin and Java exceptions, on any thread | signals, Mach exceptions, uncaught Objective-C and C++ exceptions |
+| Not reported yet | crashes in C and C++ code | |
+| `exception.type` | `java.lang.IllegalStateException` | `EXC_BREAKPOINT (SIGTRAP)` |
+| `exception.message` | `cart is empty` | `MyApp/Cart.swift:42: Fatal error: cart is empty` |
+| `exception.stacktrace` | the Java stack trace; if you shrink your app with R8, retrace it with your `mapping.txt` | a crash report in Apple's format; its frames are addresses, so symbolicate it with your app's dSYMs, whose UUIDs are listed under `Binary Images` |
+| Also | `thread.id`, `thread.name`, `battery.percent`, `heap.free`, `storage.free` | |
+| Kept until the next start | about 10 MB of crashes | the last 5 crashes |
 
-A fatal JS error is exported once, as the `exception` record above. An app closed by the user or stopped by iOS, for example for using too much memory, is not a crash. The device keeps the last 5 crash reports until the next start, however old they are. They are part of what is stored [offline](#offline), so turning `diskBuffering` off also turns them off.
+A fatal JS error is exported once, as the `exception` record above. An app closed by the user or stopped by the system, for example for using too much memory, is not a crash. On Android, an `OutOfMemoryError` that leaves no memory to write the record is not reported. Crashes wait for the next start however long it takes; from then on they are sent like other logs, for up to 18 hours. They are part of what is stored [offline](#offline), so turning `diskBuffering` off also turns them off.
 
-It runs next to Sentry and Firebase Crashlytics: each gets its own report. Native crashes on Android are not reported yet.
+It runs next to Sentry and Firebase Crashlytics: each gets its own report.
 
 ### App start
 
