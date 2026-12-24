@@ -46,6 +46,7 @@ object RNOtel {
   internal fun initialize(context: Context, config: CoreConfig?): InitResult {
     val r = OtelCore.initialize(config, context.cacheDir, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
     if (OtelCore.instance != null && observing.compareAndSet(false, true)) {
+      OtelCore.instance?.reportCrashes(context)
       Handler(Looper.getMainLooper()).post {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
           override fun onStart(owner: LifecycleOwner) {

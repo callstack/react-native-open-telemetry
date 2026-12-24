@@ -1,5 +1,6 @@
 package com.callstack.otel.core
 
+import android.content.Context as AndroidContext
 import android.os.Build
 import android.os.SystemClock
 import com.margelo.nitro.callstack.otel.SeamLog
@@ -197,6 +198,12 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     val provider = meterProvider ?: return
     jsMetrics.add(metrics)
     provider.forceFlush()
+  }
+
+  fun reportCrashes(context: AndroidContext) {
+    val logs = logExporter as? BufferedLogExporter ?: return
+    val crashes = SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(crashesForNextLaunch(bufferDir, logs)).build()
+    CrashReporting.install(context, crashes, sessions)
   }
 
   fun emitAppState(state: String) {

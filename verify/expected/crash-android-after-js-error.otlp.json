@@ -1,0 +1,127 @@
+{
+  "resourceSpans": [],
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/errors"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "now",
+              "severityNumber": 21,
+              "attributes": [
+                {
+                  "key": "exception.message",
+                  "value": {
+                    "stringValue": "handled by the app"
+                  }
+                },
+                {
+                  "key": "exception.stacktrace",
+                  "value": {
+                    "stringValue": "stack"
+                  }
+                },
+                {
+                  "key": "exception.type",
+                  "value": {
+                    "stringValue": "Error"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "observedTimeUnixNano": "now",
+              "eventName": "exception"
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "io.opentelemetry.crash"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "now",
+              "severityNumber": 21,
+              "attributes": [
+                {
+                  "key": "battery.percent",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "exception.message",
+                  "value": {
+                    "stringValue": "crash"
+                  }
+                },
+                {
+                  "key": "exception.stacktrace",
+                  "value": {
+                    "stringValue": "stack"
+                  }
+                },
+                {
+                  "key": "exception.type",
+                  "value": {
+                    "stringValue": "java.lang.IllegalStateException"
+                  }
+                },
+                {
+                  "key": "heap.free",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
+                  "key": "storage.free",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "thread.id",
+                  "value": {
+                    "intValue": "2"
+                  }
+                },
+                {
+                  "key": "thread.name",
+                  "value": {
+                    "stringValue": "main"
+                  }
+                }
+              ],
+              "observedTimeUnixNano": "now",
+              "eventName": "app.crash"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

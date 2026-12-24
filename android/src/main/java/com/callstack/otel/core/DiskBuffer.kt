@@ -9,6 +9,7 @@ import io.opentelemetry.contrib.disk.buffering.storage.impl.FileStorageConfigura
 import io.opentelemetry.exporter.internal.FailedExportException.HttpExportException
 import io.opentelemetry.exporter.internal.RetryUtil
 import io.opentelemetry.sdk.common.CompletableResultCode
+import io.opentelemetry.sdk.logs.LogRecordProcessor
 import io.opentelemetry.sdk.logs.data.LogRecordData
 import io.opentelemetry.sdk.logs.export.LogRecordExporter
 import io.opentelemetry.sdk.metrics.data.MetricData
@@ -28,23 +29,28 @@ private const val SEND_TIMEOUT_SECONDS = 30L
 private const val MAX_BATCH_BYTES = 4 * 1024 * 1024
 private const val EVICT_ABOVE_BYTES = 10 * 1024 * 1024
 
-private val STORAGE = FileStorageConfiguration.builder().setDeleteItemsOnIteration(false)
-  .setMaxFileSize(MAX_BATCH_BYTES).setMaxFolderSize(EVICT_ABOVE_BYTES + MAX_BATCH_BYTES).build()
+private fun storage() = FileStorageConfiguration.builder().setDeleteItemsOnIteration(false)
+  .setMaxFileSize(MAX_BATCH_BYTES).setMaxFolderSize(EVICT_ABOVE_BYTES + MAX_BATCH_BYTES)
+
+private val STORAGE = storage().build()
+private val CRASH_STORAGE = storage().setMaxFileAgeForReadMillis(Long.MAX_VALUE / 2).build()
 
 internal fun deleteBuffers(cacheDir: File) {
-  thread(name = "RNOtel disk buffer cleanup") { for (name in listOf("spans", "logs", "metrics")) File(cacheDir, "opentelemetry/$name").deleteRecursively() }
+  thread(name = "RNOtel disk buffer cleanup") { for (name in listOf("spans", "logs", "metrics", "crashes")) File(cacheDir, "opentelemetry/$name").deleteRecursively() }
 }
 
 private class DiskBuffer<T : Any>(
   private val openStorage: () -> SignalStorage<T>,
   private val send: (Collection<T>) -> CompletableResultCode,
+  sendOnlyAtStart: Boolean = false,
 ) {
   private val openOrWrite = Any()
   private val sendQueued = AtomicBoolean()
   private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "RNOtel disk buffer").apply { isDaemon = true } }
 
   init {
-    worker.scheduleWithFixedDelay(::sendStored, FIRST_SEND_SECONDS, SEND_EVERY_SECONDS, TimeUnit.SECONDS)
+    if (sendOnlyAtStart) worker.apply { schedule(::sendStored, FIRST_SEND_SECONDS, TimeUnit.SECONDS) }.shutdown()
+    else worker.scheduleWithFixedDelay(::sendStored, FIRST_SEND_SECONDS, SEND_EVERY_SECONDS, TimeUnit.SECONDS)
   }
 
   fun export(items: Collection<T>): CompletableResultCode {
@@ -57,10 +63,10 @@ private class DiskBuffer<T : Any>(
     worker.execute { if (sendStored()) result.succeed() else result.fail() }
   }
 
-  private fun store(items: Collection<T>): Boolean = try {
+  fun store(items: Collection<T>): Boolean = try {
     synchronized(openOrWrite) { openStorage().use { it.write(items).isSuccess } }.also { waitForNextFileName() }
   } catch (e: Exception) {
-    Log.w("RNOtel", "disk buffer unavailable; sending directly", e)
+    Log.w("RNOtel", "disk buffer unavailable", e)
     false
   }
 
@@ -98,6 +104,11 @@ internal class BufferedLogExporter(dir: File, private val http: LogRecordExporte
   override fun export(logs: Collection<LogRecordData>) = buffer.export(logs)
   override fun flush() = buffer.flush()
   override fun shutdown(): CompletableResultCode = http.shutdown()
+}
+
+internal fun crashesForNextLaunch(dir: File, logs: LogRecordExporter): LogRecordProcessor {
+  val buffer = DiskBuffer({ FileLogRecordStorage.create(File(dir, "crashes"), CRASH_STORAGE) }, logs::export, sendOnlyAtStart = true)
+  return LogRecordProcessor { _, crash -> buffer.store(listOf(crash.toLogRecordData())) }
 }
 
 internal class BufferedMetricExporter(dir: File, private val http: MetricExporter) :

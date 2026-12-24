@@ -240,8 +240,8 @@ OTel data model.
   batch is deleted after the server's answer, so a kill in between sends it twice: a duplicate is better than a loss. Network
   errors and the statuses OTLP calls retryable (429, 502, 503, 504) keep it; any other status drops only that batch.
   A batch that cannot be stored is sent directly. With the option off, `initialize` deletes the buffers of earlier launches, also when the export config is invalid, and sends nothing:
-  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans`, `logs` and `metrics`
-  are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
+  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans`, `logs`, `metrics`
+  and `crashes` are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
   - **Android:** `opentelemetry-disk-buffering` stores, and we send (upstream has no sender). Every batch gets its own storage
     instance, closed at once: an open file cannot be read until its 30 s write window ends. Its files are named by
     millisecond, so the writer waits 1 ms. Opening a storage promotes temporary files, so opening and writing share a lock.
@@ -252,8 +252,8 @@ OTel data model.
     It reports success when a write fails (`FileWriter` has an empty `catch`), so the core checks that the file is there and
     complete. `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one.
   - **Not on web:** no upstream exporter stores telemetry, and an uncaught error does not close the page.
-- **Native crashes are `app.crash` log records, sent on the next launch** (iOS, #69). `app.crash` is the semantic convention and
-  what opentelemetry-android sends; Android (#68) takes the same shape.
+- **Native crashes are `app.crash` log records, sent on the next launch** (#68, #69). `app.crash` is the semantic convention and
+  what opentelemetry-android sends. The points below are about iOS; Android follows them.
   - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. The core renames its
     `device.crash`, sets the severity and passes the record to the log pipeline, which has it on disk before KSCrash deletes the report.
   - **The global logger provider:** the module logs only through opentelemetry-swift's global one, so the core registers one that takes
@@ -274,6 +274,18 @@ OTel data model.
   - **`@_implementationOnly import`:** with a plain import, the adapter pod and the app would need KSCrash's module maps to compile.
   - **PLCrashReporter rejected:** with it 1 or 2 of 8 crashes were lost next to Sentry or Crashlytics (KSCrash: none), it has no message
     for Swift traps and C++ exceptions, and had no commit in 2026. It is smaller: 80 KB of download against 333 KB.
+- **Android crashes** (#68) are uncaught JVM exceptions, caught by opentelemetry-android's `crash` instrumentation.
+  - **What it leaves out:** the severity, the time and the session, so the core hands it a logger that sets them. It writes from the dying
+    process, so session and resource are those of the launch that crashed. Global attributes are left out, as on iOS.
+  - **Its own folder,** `opentelemetry/crashes`, read once per start and passed to the log pipeline. In the `logs` folder the dying process
+    could send the crash and close before deleting it, which sends it twice, and a crash older than 18 hours would be dropped.
+  - **Other crash handlers:** upstream calls the previous handler last, but not when it fails itself. With a full heap it did, and the app
+    froze instead of closing. The core wraps it, so the previous handler always runs. The record can still be lost then.
+  - **Fatal JS errors:** React Native throws a `JavascriptException` for them, which is left out once JS has reported the error. Other
+    exceptions are still reported: an app that handles its fatal errors itself stays open and can crash later.
+  - **C and C++ crashes are a follow-up.** Upstream's `native-crash` 1.9.0-alpha works in a release build, but its record is only
+    `SIGSEGV` and `Native crash signal SIGSEGV (11)`, without a stack: its README calls stack capture follow-up work. It also deletes the
+    crash before it is exported. Look again when it captures stacks.
 - `flush()` — Promise; flushes JS processors, then native export, with a timeout. Must never
   block the main thread; must resolve safely after a JS runtime reload.
 - **Background flush:** native flushes when the app goes to background, without blocking:
@@ -1047,7 +1059,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
 - Opt-in "swap" Babel plugin for apps that can't downlevel async.
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
-- Expo config plugin (optional, thin, for native-first init), crashes (done on iOS: 4.3), logs beyond errors.
+- Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3; C and C++ crashes on Android are open), logs beyond errors.
 - Metrics (built, §4.6), follow-ups in #62: a temporality option, views, native exemplars, a configurable export interval and
   cardinality limit.
 - Native → JS callbacks (avoided in v0 because of Nitro reload hazards).
