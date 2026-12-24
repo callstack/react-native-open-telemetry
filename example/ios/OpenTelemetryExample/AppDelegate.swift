@@ -14,10 +14,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 func startOtel() {
+  if testOption("declined-before-start") != nil { RNOtel.disable() }
   RNOtel.start { c in
     c.serviceName = "verify"
     c.serviceVersion = testOption("service-version")
     c.traceRatio = testOption("trace-ratio").flatMap(Double.init) ?? 1
+    c.enabled = testOption("enabled") != "off"
     c.ignoreUrls = ["*/echo?ignored"]
     if let url = testOption("propagate-urls") { c.propagateTraceHeaderCorsUrls = [url] }
     c.session = .init(sampleRatio: testOption("session-sample-ratio").flatMap(Double.init) ?? 1)
@@ -28,6 +30,7 @@ func startOtel() {
                      metrics: testOption("metrics") == "off"
                        ? nil : .init(url: "http://localhost:4318/v1/metrics", headers: ["x-dataset": "test"]))
   }
+  if testOption("accepted-at-launch") != nil { RNOtel.enable() }
   _ = RNOtel.tracer("opentelemetry.example")
 }
 

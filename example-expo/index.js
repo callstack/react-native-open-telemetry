@@ -15,6 +15,7 @@ startSdk({
   },
   session: {sampleRatio: Number(webOption('session-sample-ratio') ?? 1)},
   traceRatio: Number(webOption('trace-ratio') ?? 1),
+  enabled: webOption('enabled') !== 'off',
   ignoreUrls: ['*/echo?ignored'],
   propagateTraceHeaderCorsUrls: ['*:4318/echo'],
 });

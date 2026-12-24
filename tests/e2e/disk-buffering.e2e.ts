@@ -3,7 +3,7 @@ import {chmodSync, existsSync, mkdirSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import type {Device} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
-import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, tapFlush, test, wait, withLaunchOptions} from './fixtures';
+import {appData, appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, tapFlush, test, wait, withLaunchOptions} from './fixtures';
 
 const FATAL_CRASH_MS = 4_000;
 
@@ -82,8 +82,7 @@ for (const [title, exportUrl] of [['disk-buffering-turned-off', {}], ['disk-buff
 
 for (const [title, scenario] of [['disk-write-failure', 'js-rejection-unhandled'], ['disk-write-failure-metrics', 'metrics-native']] as const)
   test(title, {platforms: ['ios']}, async ({app, screen, collector, device, target}) => {
-    const container = execFileSync('xcrun', ['simctl', 'get_app_container', device.unstable_raw.deviceId, bundleIdOf(target), 'data'], {encoding: 'utf8'});
-    const folders = ['spans', 'logs', 'metrics'].map(signal => path.join(container.trim(), 'Library/Caches/opentelemetry', signal));
+    const folders = ['spans', 'logs', 'metrics'].map(signal => path.join(appData(device, target), 'Library/Caches/opentelemetry', signal));
     for (const folder of folders) mkdirSync(folder, {recursive: true});
     try {
       await expectScenario(scenario, target, {app, screen, collector}, {

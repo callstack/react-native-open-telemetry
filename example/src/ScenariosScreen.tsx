@@ -111,6 +111,8 @@ async function runScenario(
     echoUrl: ECHO_URL,
     crossOriginEchoUrl: CROSS_ORIGIN_ECHO_URL,
     forceFlush: sdk.forceFlush,
+    enable: sdk.enable,
+    disable: sdk.disable,
     setGlobalAttributes,
     backgrounded: backgrounded(onWait),
     getAppStart,
@@ -179,6 +181,12 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
           </Pressable>
           <Pressable testID="set-global" onPress={setGlobal} style={styles.button}>
             <Text style={styles.chipText}>set-global</Text>
+          </Pressable>
+          <Pressable testID="consent-on" onPress={() => startSdk().enable()} style={styles.button}>
+            <Text style={styles.chipText}>consent-on</Text>
+          </Pressable>
+          <Pressable testID="consent-off" onPress={() => startSdk().disable()} style={styles.button}>
+            <Text style={styles.chipText}>consent-off</Text>
           </Pressable>
           {globalSet && <Text testID="global-set">global set</Text>}
           {flushes > 0 && <Text testID={`flush-done-${flushes}`}>flushed {flushes}</Text>}
