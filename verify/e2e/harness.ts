@@ -22,7 +22,7 @@ const LONG_PRESS_MS = 2500;
 const ANDROID_OPTION_FILES = '/sdcard/Android/data/opentelemetry.example/files/otel-';
 
 type LaunchOptions = Readonly<Record<string, string>>;
-type Device = Parameters<Parameters<typeof mobileBase>[2]>[0]['device'];
+export type Device = Parameters<Parameters<typeof mobileBase>[2]>[0]['device'];
 
 export async function withLaunchOptions(
   device: Device,

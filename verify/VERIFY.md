@@ -161,6 +161,8 @@ queue. Checked once with an `abort()` right after KSCrash's install: without it 
 
 On Android:
 
+- Before the last relaunch the test waits until the app has deleted what it sent. Killed between the server's answer and the deletion, it
+  sends the crash again: with the answer delayed by 600 ms the test failed without this wait.
 - `crash-android-next-launch` renames the stored crash to 1970 before the relaunch, so it fails when crashes expire like other batches.
   This needs an emulator with `su` (a `google_apis` image). Battery, heap and storage values are pinned to `measured`.
 - `crash-android-unreportable` throws an exception whose message cannot be read, so upstream's handler fails. The app must still close: if
