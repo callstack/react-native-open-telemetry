@@ -121,3 +121,24 @@ test('disk-size-limit', {platforms: MOBILE}, async ({app, screen, collector, tar
     },
   });
 });
+
+test('disk-size-limit-mixed', {platforms: ['android']}, async ({app, screen, collector, device, target}) => {
+  test.skip(target !== 'android-bare', 'disk-size-limit-mixed runs on android-bare only');
+  await app.restart();
+  collector.begin('disk-size-limit-mixed');
+  collector.refuse(503, Infinity);
+  try {
+    const button = screen.getByTestId('scenario-disk-size-limit-mixed');
+    await screen.getByTestId('flush').waitFor();
+    await screen.scrollUntilVisible(button);
+    await button.tap();
+    await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: 150_000});
+    const kilobytes = Number(inStorage(device, target, 'du -sk .').split('\t')[0]);
+    const files = Number(inStorage(device, target, 'ls logs | wc -l').trim());
+    expect(kilobytes, `buffer folders hold ${Math.round(kilobytes / 1024)} MB, the limit is 14 MB`).toBeLessThan(15 * 1024);
+    expect(files, 'the newest batches must survive the eviction').toBeGreaterThan(0);
+  } finally {
+    collector.end();
+  }
+  execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', 'pm clear', bundleIdOf(target)]);
+});

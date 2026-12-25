@@ -132,12 +132,21 @@ deliver. A crash or a relaunch while refusing stands for "offline".
 - `disk-write-failure` (iOS) makes the buffer folders read-only, which stands for a full disk, and compares with
   `js-rejection-unhandled`'s file. A disk image that was really full was checked once on macOS, also with an empty file left behind.
 - `disk-size-limit` stores five 3.2 MB batches offline: 9.2 MB before the fourth evicts nothing, 12.2 MB before the fifth evicts the
-  first. The bulk is in the stack trace, which `normalize.ts` pins.
+  first. The bulk is in the stack trace, which `normalize.ts` pins. Because every batch is the same size, one eviction per
+  write keeps the folder near the limit and this scenario passes even when eviction deletes only one file per write.
 - `disk-expired-batch` (Android, opentelemetry-java-contrib v1.63.0) stores a log offline, renames its file past the 18 h read age and
   relaunches without a new log write: the file must be gone and its record never sent. Upstream purges expired files only when the
   same signal writes a new one (`FolderManager.purgeExpiredFilesIfAny`, called from `createWritableFile` only) and reading only skips
   them, so a rare signal, logs above all, kept an old error on the device until its signal stored again. The core therefore deletes
   expired files itself, with the same rule (numeric name, age over the read age), before every send, which covers every launch.
+- `disk-size-limit-mixed` (Android only) measures the folders on disk instead of comparing OTLP: 50 batches of ~220 KB
+  (flushed every 10, so no queued batch ever exceeds the 4 MB max file), then 8 of ~3.9 MB, must leave under 15 MB (10 MB
+  limit + 4 MB max file + margin) and the newest batches must survive. opentelemetry-java-contrib's `FolderManager`
+  deletes a single oldest batch per write, so small batches before large ones let the folder grow far past the limit
+  (measured 19 MB with the unmodified buffer); `DiskBuffer` deletes oldest batches until the folder fits, which is what
+  the iOS `maxDirectorySize` already does. No expected file: the scenario outlives the 30 s test-mode session, so the
+  survivors' `session.id` depends on rotation timing, and the measurement is the guarantee.
+
 ## Native crashes
 
 `crashes.e2e.ts` crashes the app through TestNative, relaunches it (the bare app as another `service.version`), waits for the record,
@@ -395,6 +404,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `disk-buffering-turned-off`, `disk-buffering-turned-off-without-export` | what was stored before `diskBuffering` was turned off is deleted, not sent, also when the export url is invalid |
 | `disk-write-failure`, `disk-write-failure-metrics` | a batch that cannot be written to disk is sent directly |
 | `disk-size-limit` | each signal keeps 10 MB before the oldest batch is dropped |
+| `disk-size-limit-mixed` | large batches after small ones never push the buffer folders past the limit, and the newest batches survive |
 | `crash-android-next-launch` | an uncaught JVM exception is one `app.crash` log record on the next launch, however late, with the session and resource of the launch that crashed |
 | `crash-android-after-js-error` | a crash after a fatal JS error that the app handled itself is still reported |
 | `crash-android-unreportable` | the app still closes when the crash cannot be reported |
