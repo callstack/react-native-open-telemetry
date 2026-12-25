@@ -1,7 +1,7 @@
 import {useEffect} from 'react';
 import {Text} from 'react-native';
 import {trace} from '@opentelemetry/api';
-import {at} from '../../verify/harness/scenario';
+import {at} from '../../tests/harness/scenario';
 
 export function DetailsScreen() {
   useEffect(() => {

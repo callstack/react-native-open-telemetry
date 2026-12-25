@@ -1,0 +1,177 @@
+import {execFileSync, spawn} from 'node:child_process';
+import type {Device} from '@e2e-dev/mobile';
+import type {Browser} from '@e2e-dev/web';
+import {expect, test as base, type App, type Screen, type ServiceValue} from 'e2e';
+import type config from '../../e2e.config';
+import {TEST_SESSION_TIMEOUTS} from '../../src/internal/testMode';
+import {COLLECTOR_PORT, type startCollector} from '../harness/collector';
+import {assertExpected} from '../harness/compare';
+import type {Target} from '../harness/scenario';
+import {allScenarios} from '../scenarios';
+
+if (process.env.VERIFY_UPDATE === '1')
+  throw new Error('tests/e2e is compare-only: unset VERIFY_UPDATE');
+
+const LONG_PRESS_MS = 2500;
+const ANDROID_OPTION_FILES = '/sdcard/Android/data/opentelemetry.example/files/otel-';
+
+type LaunchOptions = Readonly<Record<string, string>>;
+
+export async function withLaunchOptions(
+  {device, browser}: {device?: Device; browser?: Browser},
+  target: string,
+  options: LaunchOptions,
+  body: (launch: () => Promise<void>) => Promise<void>,
+) {
+  if (!device) return body(async () => void (await browser!.goto(`/?${new URLSearchParams(options)}`)));
+  const {deviceId} = device.unstable_raw;
+  const shell = (cmd: string) => execFileSync('adb', ['-s', deviceId, 'shell', cmd]);
+  const android = platformOf(target) === 'android';
+  try {
+    await body(async () => {
+      if (android)
+        for (const [name, value] of Object.entries(options))
+          shell(`echo '${value}' > ${ANDROID_OPTION_FILES}${name} && chmod 644 ${ANDROID_OPTION_FILES}${name}`);
+      const launchArguments = android ? [] : Object.entries(options).map(([name, value]) => `--otel-${name}=${value}`);
+      await device.openApp('opentelemetry.example', {relaunch: true, launchArguments});
+    });
+  } finally {
+    if (android) shell(`rm -f ${ANDROID_OPTION_FILES}*`);
+  }
+}
+
+export const bundleIdOf = (targetName: string) => (targetName.endsWith('-expo') ? 'opentelemetry.example.expo' : 'opentelemetry.example');
+
+export const platformOf = (targetName: string) => targetName.split('-')[0] as 'android' | 'ios' | 'web';
+
+export const MOBILE = ['android', 'ios'] as const;
+
+type Collector = ServiceValue<Awaited<ReturnType<typeof startCollector>>['web']>;
+
+export const test = base.extend<{target: string}, {collector: Collector; installed: void}, typeof config>({
+  collector: [async ({platform, services}, use) => use(services.collector[platform]), {scope: 'worker'}],
+  installed: [
+    async ({device}, use) => {
+      if (!device) return use();
+      const {app} = await device.installApp();
+      if (device.unstable_raw.session.includes('android'))
+        execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `rm -f ${ANDROID_OPTION_FILES}*`]);
+      await device.openApp(app);
+      await device.closeApp();
+      await use();
+      await device.closeApp();
+    },
+    {scope: 'worker', auto: true},
+  ],
+  target: async ({platform, device, browser}, use) => {
+    await browser?.route('**/echo', route => route.continue({url: `http://localhost:${COLLECTOR_PORT}/echo`}));
+    await use(device?.unstable_raw.session.replace(/^e2e-/, '').replace(/-\d+$/, '') ?? platform);
+  },
+});
+
+export type ScenarioSteps = {
+  launch?: () => Promise<void>;
+  afterBegin?: () => void | Promise<void>;
+  afterTap?: () => Promise<void>;
+  crashes?: boolean;
+  doneTimeout?: number;
+  afterDone?: () => Promise<unknown>;
+};
+
+const restartOnResponsiveDevice = (app: App) =>
+  app.restart().catch(e => {
+    if (e.code !== 'ENGINE_FAILURE') throw e;
+    return app.restart();
+  });
+
+export async function expectScenario(
+  name: string,
+  target: string,
+  {app, screen, collector}: {app: App; screen: Screen; collector: Collector},
+  steps: ScenarioSteps = {},
+) {
+  const s = allScenarios().find(x => x.name === name);
+  if (!s) throw new Error(`unknown scenario ${name}`);
+  test.skip(!s.targets.includes(platformOf(target)) && !s.targets.includes(target as Target), `${name} does not run on ${target}`);
+  await (steps.launch ? steps.launch() : restartOnResponsiveDevice(app));
+
+  await collector.begin(name, s.automaticScopes);
+  await steps.afterBegin?.();
+  let actual;
+  try {
+    const button = screen.getByTestId(`scenario-${name}`);
+    await screen.getByTestId('flush').waitFor();
+    await screen.scrollUntilVisible(button);
+    await button.tap();
+    for (const id of s.taps) await screen.getByTestId(id).tap();
+    for (const id of s.longPresses) await screen.getByTestId(id).longPress({duration: LONG_PRESS_MS});
+    await steps.afterTap?.();
+    if (steps.crashes) await expect.poll(() => collector.received(), {timeout: 15_000}).toBeGreaterThan(0);
+    else await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});
+    await steps.afterDone?.();
+  } finally {
+    actual = await collector.end();
+  }
+  assertExpected(name, platformOf(target), actual, {draft: process.env.VERIFY_E2E_DRAFT === '1'});
+}
+
+export async function tapFlush(screen: Screen, n: number, timeout = 10_000) {
+  await screen.getByTestId('flush').tap();
+  await expect(screen.getByTestId(`flush-done-${n}`)).toBeVisible({timeout});
+}
+
+const AWAY_MS = TEST_SESSION_TIMEOUTS.backgroundInactivityTimeout + 2_000;
+export const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+export const away = () => wait(AWAY_MS);
+
+export async function goAwayAndBack(device: Device, screen: Screen, target: string, whileAway: () => Promise<unknown> = away) {
+  await expect(screen.getByTestId('waiting-background')).toBeVisible();
+  await device.home();
+  await whileAway();
+  const open = () => device.openApp(bundleIdOf(target));
+  await open().catch(open);
+}
+
+export const DUPLICATE_OR_LEFTOVER_MS = 5_000;
+
+export const relaunchAsNewVersion = (app: App, device: Device, target: string) =>
+  target.endsWith('-expo') ? app.restart() : withLaunchOptions({device}, target, {'service-version': '2'}, launch => launch());
+
+export async function appExit(device: Device, target: string) {
+  const {deviceId} = device.unstable_raw;
+  const processes = () =>
+    platformOf(target) === 'android'
+      ? execFileSync('adb', ['-s', deviceId, 'shell', 'ps -A -o NAME'], {encoding: 'utf8'})
+      : execFileSync('xcrun', ['simctl', 'spawn', deviceId, 'launchctl', 'list'], {encoding: 'utf8'});
+  await expect.poll(() => processes().split(/[\s:[]+/), {timeout: 0}).not.toContain(bundleIdOf(target));
+}
+
+const iosStreams = new Map<string, {lines: string[]}>();
+
+export function deviceLog(platform: 'android' | 'ios', deviceId: string, needle: string): string[] {
+  const out =
+    platform === 'android'
+      ? execFileSync('adb', ['-s', deviceId, 'logcat', '-d', '-v', 'raw', '-s', 'RNOtel:I', 'ReactNativeJS:I'], {encoding: 'utf8'})
+      : (iosStreams.get(deviceId)?.lines ?? []).join('\n');
+  return out.split('\n').filter(l => l.includes(needle));
+}
+
+export async function clearDeviceLog(platform: 'android' | 'ios', deviceId: string): Promise<void> {
+  if (platform === 'android') execFileSync('adb', ['-s', deviceId, 'logcat', '-b', 'all', '-c']);
+  else {
+    const state = {lines: [] as string[]};
+    iosStreams.set(deviceId, state);
+    const child = spawn(
+      'xcrun',
+      ['simctl', 'spawn', deviceId, 'log', 'stream', '--timeout', '3m', '--style', 'compact', '--level', 'info',
+        '--predicate', 'process == "OpenTelemetryExample" AND (eventMessage CONTAINS "RNOtel" OR eventMessage CONTAINS "[react-native-open-telemetry]")'],
+      {stdio: ['ignore', 'pipe', 'ignore']},
+    );
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (d: string) => state.lines.push(...d.split('\n')));
+    child.unref();
+    (child.stdout as any).unref?.();
+    process.on('exit', () => child.kill());
+    await new Promise(r => setTimeout(r, 3_000));
+  }
+}

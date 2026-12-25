@@ -12,5 +12,5 @@
       "android": { "language": "kotlin", "implementationClassName": "HybridOtel" }
     }
   },
-  "ignorePaths": ["node_modules", "example", "example-expo", "verify"]
+  "ignorePaths": ["node_modules", "example", "example-expo", "tests"]
 }

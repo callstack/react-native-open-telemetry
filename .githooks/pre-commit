@@ -1,2 +1,2 @@
 #!/bin/sh
-exec bun run static
+exec bun run check
