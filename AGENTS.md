@@ -8,6 +8,24 @@ OpenTelemetry SDK for React Native: one JS API, with a Kotlin and a Swift core b
   [tests/README.md](tests/README.md). Platform quirks and the scenario list: [tests/REFERENCE.md](tests/REFERENCE.md).
 - No code comments. The reason goes in the spec, tests/REFERENCE.md or the PR.
 
+## Spec first
+
+The OpenTelemetry specification is the source of truth, and every agent reads it before deciding anything. Decisions go
+through three layers, in this order:
+
+1. **The [specification](https://opentelemetry.io/docs/specs/otel/).** Read the page that governs the decision:
+   [traces](https://opentelemetry.io/docs/specs/otel/trace/),
+   [metrics](https://opentelemetry.io/docs/specs/otel/metrics/sdk/),
+   [logs](https://opentelemetry.io/docs/specs/otel/logs/sdk/),
+   [context](https://opentelemetry.io/docs/specs/otel/context/),
+   [OTLP](https://opentelemetry.io/docs/specs/otlp/) and
+   [semantic conventions](https://opentelemetry.io/docs/specs/semconv/). We stay compliant with it, and API decisions
+   are built on what it says.
+2. **Other SDKs.** A developer-experience improvement may be added when it is a known standard among other SDKs and the
+   specification allows it.
+3. **Our own customisations**, last: only when we genuinely think we should differ, and still aligned with the
+   specification.
+
 ## Upstream first
 
 We ship OpenTelemetry's code and write only what connects it to React Native. Before writing instrumentation, a processor, a
@@ -18,7 +36,7 @@ sampler, an exporter, ID or time handling, or config parsing, find the upstream 
 | JS and web | [opentelemetry-js](https://github.com/open-telemetry/opentelemetry-js), [-js-contrib](https://github.com/open-telemetry/opentelemetry-js-contrib), [-browser](https://github.com/open-telemetry/opentelemetry-browser) |
 | Android | [opentelemetry-java](https://github.com/open-telemetry/opentelemetry-java), [-java-instrumentation](https://github.com/open-telemetry/opentelemetry-java-instrumentation), [-java-contrib](https://github.com/open-telemetry/opentelemetry-java-contrib), [-android](https://github.com/open-telemetry/opentelemetry-android) |
 | iOS | [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift) |
-| Names, defaults, behaviour | [semantic-conventions](https://github.com/open-telemetry/semantic-conventions), [-specification](https://github.com/open-telemetry/opentelemetry-specification), [-configuration](https://github.com/open-telemetry/opentelemetry-configuration) |
+| Defaults the specification leaves open | [opentelemetry-configuration](https://github.com/open-telemetry/opentelemetry-configuration) |
 | What other React Native SDKs do | [Sentry](https://github.com/getsentry/sentry-react-native), [Embrace](https://github.com/embrace-io/embrace-react-native-sdk), [Datadog](https://github.com/DataDog/dd-sdk-reactnative) |
 
 1. Search the source at the version we pin and at the latest release. Docs miss `internal` classes and new options.
@@ -31,8 +49,8 @@ sampler, an exporter, ID or time handling, or config parsing, find the upstream 
 A new dependency is fine when we use its code. Names, defaults, ID formats and span parenting follow upstream, and mean the
 same in JS, Kotlin and Swift.
 
-The public API takes the shape OpenTelemetry documents. A proposal or PR that changes it shows a usage example of ours next
-to the OpenTelemetry, Sentry, Embrace and Datadog ones.
+The public API takes the shape OpenTelemetry documents. A proposal or PR that changes it names the specification page
+it follows, and shows a usage example of ours next to the OpenTelemetry, Sentry, Embrace and Datadog ones.
 
 Every proposal, and the Evidence section of every PR, has this table, with one row per platform:
 
