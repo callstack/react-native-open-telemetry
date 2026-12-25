@@ -61,25 +61,37 @@ internal object DeviceClock : Clock {
 const val DISTRO_NAME = "react-native-open-telemetry"
 
 private class LazyExporter(private val build: () -> SpanExporter) : SpanExporter {
-  private val d by lazy(build)
+  private var started = false
+  private val d by lazy {
+    build().also { started = true }
+  }
+
   override fun export(spans: Collection<SpanData>) = d.export(spans)
   override fun flush(): CompletableResultCode = d.flush()
-  override fun shutdown(): CompletableResultCode = d.shutdown()
+  override fun shutdown(): CompletableResultCode = if (started) d.shutdown() else CompletableResultCode.ofSuccess()
 }
 
 private class LazyLogExporter(private val build: () -> LogRecordExporter) : LogRecordExporter {
-  private val d by lazy(build)
+  private var started = false
+  private val d by lazy {
+    build().also { started = true }
+  }
+
   override fun export(logs: Collection<LogRecordData>) = d.export(logs)
   override fun flush(): CompletableResultCode = d.flush()
-  override fun shutdown(): CompletableResultCode = d.shutdown()
+  override fun shutdown(): CompletableResultCode = if (started) d.shutdown() else CompletableResultCode.ofSuccess()
 }
 
 private class LazyMetricExporter(private val build: () -> MetricExporter) :
   MetricExporter, AggregationTemporalitySelector by AggregationTemporalitySelector.alwaysCumulative() {
-  private val d by lazy(build)
+  private var started = false
+  private val d by lazy {
+    build().also { started = true }
+  }
+
   override fun export(metrics: Collection<MetricData>) = d.export(metrics)
   override fun flush(): CompletableResultCode = d.flush()
-  override fun shutdown(): CompletableResultCode = d.shutdown()
+  override fun shutdown(): CompletableResultCode = if (started) d.shutdown() else CompletableResultCode.ofSuccess()
 }
 
 private const val TEST_SCHEDULE_DELAY_SECONDS = 120L
