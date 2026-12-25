@@ -13,7 +13,12 @@ package enum CrashReporting {
     guard isOn else { return }
     isOn = false
     OpenTelemetry.registerLoggerProvider(loggerProvider: DefaultLoggerProvider.instance)
-    KSCrash.shared.reportStore?.deleteAllReports()
+    if let store = KSCrash.shared.reportStore {
+      for id in store.reportIDs {
+        store.deleteReport(with: id.int64Value)
+      }
+      store.cleanupOrphanedRunSidecars()
+    }
     deleteBuffers("crashes/launches.json")
   }
 

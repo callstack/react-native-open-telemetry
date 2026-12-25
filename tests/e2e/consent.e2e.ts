@@ -2,7 +2,7 @@ import {existsSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import type {Device} from '@e2e-dev/mobile';
 import {expect, type App} from 'e2e';
-import {appData, appExit, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, test, wait, withLaunchOptions} from './fixtures';
+import {appData, appExit, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
 
 const OFF = {enabled: 'off'};
 
@@ -131,4 +131,21 @@ test('consent-withdrawn-without-logs-url', {platforms: MOBILE}, async ({app, scr
       await collector.end();
     }
   });
+});
+
+test('consent-crash-after-agreeing-again', {platforms: ['ios']}, async ({app, screen, collector, device, target}) => {
+  await unanswered(app, target, () =>
+    expectScenario('crash-ios-signal', target, {app, screen, collector}, {
+      afterBegin: async () => {
+        await screen.getByTestId('consent-off').tap();
+        await screen.getByTestId('consent-on').tap();
+      },
+      afterTap: async () => {
+        await appExit(device, target);
+        await relaunchAsNewVersion(app, device, target);
+      },
+      crashes: true,
+      afterDone: () => wait(DUPLICATE_OR_LEFTOVER_MS),
+    }),
+  );
 });
