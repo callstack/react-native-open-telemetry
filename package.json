@@ -77,7 +77,7 @@
     "lint": "oxlint",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "codegen": "nitrogen && bun run --cwd example/modules/test-native codegen",
-    "codegen:check": "bun run codegen && test -z \"$(git status --porcelain nitrogen example/modules/test-native/nitrogen)\"",
+    "codegen:check": "bun run codegen && git diff --exit-code nitrogen example/modules/test-native/nitrogen && ! git ls-files -o --exclude-standard nitrogen example/modules/test-native/nitrogen | grep .",
     "precheck": "bun tests/scenarioIndex.ts",
     "pretest": "bun tests/scenarioIndex.ts",
     "e2e": "bun install --frozen-lockfile && bun install --cwd example --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example build:e2e:android && bun run --cwd example build:e2e:ios && lockf -k /tmp/rn-otel-e2e.lock bunx e2e run --target web,android-bare,ios-bare --workers 3",

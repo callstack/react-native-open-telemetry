@@ -798,8 +798,8 @@ collector and is compared to expected exporter output. These are output tests, n
 tests: they don't care about internals, so internals can be rewritten freely.
 
 ### 9.1 Scenarios and expected files are the spec
-- **One scenario per guarantee, named after it.** `verify/scenarios/nest-after-await.ts`
-  pairs with `verify/expected/nest-after-await.otlp.json`. The file name is the
+- **One scenario per guarantee, named after it.** `tests/scenarios/nest-after-await.ts`
+  pairs with `tests/expected/nest-after-await.otlp.json`. The file name is the
   guarantee's ID; no separate registry or coverage check.
 - Expected files are the exact **OTLP/JSON** payload (OTLP's JSON encoding: hex trace/span
   IDs, not the generic protobuf JSON base64 mapping). Plain equality; valid OTLP that can be
@@ -808,7 +808,7 @@ tests: they don't care about internals, so internals can be rewritten freely.
   Prior art: Collector goldens, upstream test hooks (§12 P17–P19).
 - **Spec first:** the expected file is written (agent drafts, human reviews) before the code
   that makes it pass. With explicit timestamps and sequential IDs, exact values are
-  predictable. `bun verify --update` writes actual output as a draft to review.
+  predictable. `VERIFY_UPDATE=1 bun run test` writes actual output as a draft to review.
 - Determinism in **test mode**, enabled by a **build flag** in the example/test apps, never a
   public runtime switch. JS: `process.env.OTEL_TEST_MODE` inlined at bundle
   time; native: Gradle property `otelTestMode` / `OTEL_TEST_MODE=1` at `pod install`. Same
@@ -837,7 +837,7 @@ tests: they don't care about internals, so internals can be rewritten freely.
 A scenario and its expected file, roughly:
 
 ```ts
-// verify/scenarios/nest-after-await.ts (illustrative)
+// tests/scenarios/nest-after-await.ts (illustrative)
 export default scenario('nest-after-await', async ({ tracer, at }) => {   // at(n) = base + n µs
   const root = tracer.startSpan('root', { startTime: at(0) }, ROOT_CONTEXT);
   await context.with(trace.setSpan(ROOT_CONTEXT, root), async () => {
@@ -849,7 +849,7 @@ export default scenario('nest-after-await', async ({ tracer, at }) => {   // at(
 ```
 
 ```json
-// verify/expected/nest-after-await.otlp.json (excerpt)
+// tests/expected/nest-after-await.otlp.json (excerpt)
 { "resourceSpans": [{
   "resource": { "attributes": [{ "key": "service.name", "value": { "stringValue": "verify" } }] },
   "scopeSpans": [{
@@ -869,9 +869,9 @@ A failure, as an agent sees it:
 ```
 ✗ nest-after-await [android]  span 0a00000000000002 "after_await"
     parentSpanId  expected 0a00000000000001  got (none)
-  expected: verify/expected/nest-after-await.otlp.json
-  actual:   verify/artifacts/nest-after-await.android.otlp.json
-  scenario: verify/scenarios/nest-after-await.ts
+  expected: tests/expected/nest-after-await.otlp.json
+  actual:   tests/artifacts/nest-after-await.android.otlp.json
+  scenario: tests/scenarios/nest-after-await.ts
 ```
 
 ### 9.2 Layers and runners
@@ -892,7 +892,7 @@ The same scenarios run in every layer, fastest first.
   `E2E_TELEMETRY_DISABLED=1` in CI.
 
   ```ts
-  // verify/e2e/nest-after-await.e2e.ts (illustrative)
+  // tests/e2e/nest-after-await.e2e.ts (illustrative)
   import { test, expect } from 'e2e';
   import { collector, expected } from '../harness';
 
@@ -906,13 +906,13 @@ The same scenarios run in every layer, fastest first.
 
 ```mermaid
 flowchart LR
-  sc["Scenarios<br/>(verify/scenarios)"] --> js["JS: Jest (Node)"]
+  sc["Scenarios<br/>(tests/scenarios)"] --> js["JS: Jest (Node)"]
   sc --> e2e["e2e: iOS / Android / web<br/>(every PR)"]
   js --> fc
   e2e --> fc
   fc[("Fake collector<br/>OTLP → OTLP/JSON")] --> cmp{"exact compare<br/>(one file, all platforms)"}
-  exp[("verify/expected<br/>(CODEOWNERS)")] --> cmp
-  cmp --> out["structured diff<br/>+ verify/artifacts"]
+  exp[("tests/expected<br/>(CODEOWNERS)")] --> cmp
+  cmp --> out["structured diff<br/>+ tests/artifacts"]
 ```
 
 - **Native cores are proven on devices:** the Kotlin and Swift cores have no host-side test
@@ -936,19 +936,19 @@ flowchart LR
   The degraded probe is a unit test: a native-`async` step built with `new Function` defeats the patch.
 
 ### 9.3 Working loop
-1. One command: `bun verify` starts the fake collector, runs the layers, compares every
+1. One command: `bun run check` starts the fake collector, runs the layers, compares every
    scenario, prints one report. Identical locally and in CI.
 2. Hermetic and deterministic: no network, device or Docker in the fast loop (stages 1–2
-   of 9.4). `bun verify` runs stages 1–2; `bun verify --e2e` adds stage 3 locally.
+   of 9.4). `bun run check` runs stages 1–2; `bun run e2e` adds stage 3 locally.
 3. Failures print minimal structured diffs (scenario, span, field, expected vs actual, file
-   paths); raw payloads saved to `verify/artifacts/`.
-4. `bun verify` runs every scenario, so earlier guarantees keep passing. A scenario not
+   paths); raw payloads saved to `tests/artifacts/`.
+4. `bun run check` runs every scenario, so earlier guarantees keep passing. A scenario not
    built yet is marked pending (`test.todo`).
-5. **Protection:** `verify/` is behind `CODEOWNERS`, so an expected file can't be edited to
+5. **Protection:** `tests/` is behind `CODEOWNERS`, so an expected file can't be edited to
    make a test pass without the author's review.
 6. The Nitro spec can't import vendor types (anti-goal, section 2): it is TypeScript, so
    `tsc` fails on any `io.opentelemetry.*` import; no separate check.
-7. `VERIFY.md` explains layers and failure meanings; `CLAUDE.md` points to it.
+7. `tests/README.md` explains layers and failure meanings; `CLAUDE.md` points to it.
 
 ### 9.4 The full pipeline
 Everything below is automated; nothing needs a person except reviewing expected files.
@@ -1002,7 +1002,7 @@ Left out until needed:
 | CI label gate on `--update` | `CODEOWNERS` proves not enough |
 | Weaver semconv live-check | v1 instrumentations emit semantic-convention attributes |
 | Type tests on the public API | the API stabilizes |
-| `bun verify --changed` | the full run gets slow |
+| `bun run check --changed` | the full run gets slow |
 | Merge queue re-running the matrix | PRs land concurrently often enough that combined changes break `main` |
 | Release gate on real telemetry (a dogfood app reporting through the SDK) | a real app uses the SDK |
 | `unstable_preserveAsync` device build | a Hermes release ships commit `a9d054c8c9` |
