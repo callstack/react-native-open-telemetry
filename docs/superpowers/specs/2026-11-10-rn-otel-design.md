@@ -263,7 +263,9 @@ OTel data model.
   - **Metrics:** turning a meter off is not in the public API of any of the three SDKs. Android uses otel-java's
     `SdkMeterProviderUtil.setMeterConfigurator`, which needs an R8 rule because it is reflective. opentelemetry-swift records what happens while off under a marker
     attribute, which its aggregation leaves out. JS wraps the instruments' `add` and `record`, and its reader does not collect, so observable callbacks don't run.
-    Totals stay, also the part that was not sent before `disable()`: a cumulative total that goes back to zero reads as a restart.
+    Totals stay, also the part that was not sent before `disable()`. The data model allows a restart with a new start time, but an instrument the app
+    holds keeps its own total, and no SDK can reset it. Delta temporality would, at the cost of the spec's
+    [cumulative default](https://github.com/open-telemetry/opentelemetry-specification/blob/v1.64.0/specification/metrics/sdk_exporters/otlp.md).
   - **The choice is stored** in `SharedPreferences`, `UserDefaults` or `localStorage` (`otel.enabled`), and wins over `enabled`. Otherwise an app that
     forgets to repeat a `disable()` records people who refused. A launch that starts off deletes what earlier ones left.
   - **App start:** a launch that was off at any time has none, so `getAppStart()` returns nothing and `markAppReady()` records nothing.
