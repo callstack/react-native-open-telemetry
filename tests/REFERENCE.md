@@ -133,6 +133,11 @@ deliver. A crash or a relaunch while refusing stands for "offline".
   `js-rejection-unhandled`'s file. A disk image that was really full was checked once on macOS, also with an empty file left behind.
 - `disk-size-limit` stores five 3.2 MB batches offline: 9.2 MB before the fourth evicts nothing, 12.2 MB before the fifth evicts the
   first. The bulk is in the stack trace, which `normalize.ts` pins.
+- `disk-expired-batch` (Android, opentelemetry-java-contrib v1.63.0) stores a log offline, renames its file past the 18 h read age and
+  relaunches without a new log write: the file must be gone and its record never sent. Upstream purges expired files only when the
+  same signal writes a new one (`FolderManager.purgeExpiredFilesIfAny`, called from `createWritableFile` only) and reading only skips
+  them, so a rare signal, logs above all, kept an old error on the device until its signal stored again. The core therefore deletes
+  expired files itself, with the same rule (numeric name, age over the read age), before every send, which covers every launch.
 ## Native crashes
 
 `crashes.e2e.ts` crashes the app through TestNative, relaunches it (the bare app as another `service.version`), waits for the record,

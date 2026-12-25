@@ -1,12 +1,7 @@
-import {execFileSync} from 'node:child_process';
-import type {Device} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
-import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
+import {appExit, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
 
 const STORED_IN_1970 = '1000';
-
-const inStorage = (device: Device, target: string, command: string) =>
-  execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `su 0 sh -c 'cd /data/data/${bundleIdOf(target)}/cache/opentelemetry && ${command}'`], {encoding: 'utf8'});
 
 for (const name of ['crash-android-next-launch', 'crash-android-after-js-error', 'crash-ios-next-launch', 'crash-ios-mach', 'crash-ios-signal'])
   test(name, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
