@@ -17,7 +17,7 @@ Not covered:
 <details>
 <summary>Evidence</summary>
 
-<!-- The API next to other SDKs when it changes, the upstream table, and one row per command that ran. -->
+<!-- The specification page it follows when the API changes, the API next to other SDKs, the upstream table, and one row per command that ran. -->
 
 | Command | Passed | Failed | Skipped |
 | --- | --- | --- | --- |
