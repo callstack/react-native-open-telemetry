@@ -39,7 +39,8 @@
                 }
               ],
               "status": {
-                "code": 2
+                "code": 2,
+                "message": "press"
               },
               "flags": 257
             }
