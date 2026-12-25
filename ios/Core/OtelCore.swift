@@ -127,16 +127,21 @@ package final class OtelCore {
   package func flush(timeoutMs: Double) {
     let deadline = Date().addingTimeInterval(timeoutMs / 1000)
     func remaining() -> TimeInterval { max(deadline.timeIntervalSinceNow, 0.001) }
-    let flushed = DispatchSemaphore(value: 0)
-    DispatchQueue.global(qos: .userInitiated).async { [logs, spans, metrics, jsMetrics] in
+    let queue = DispatchQueue.global(qos: .userInitiated)
+    let flushed = DispatchGroup()
+    queue.async(group: flushed) { [logs] in
       logs?.processor.forceFlush(timeout: remaining())
-      spans?.processor.forceFlush(timeout: remaining())
-      jsMetrics.sync {}
-      _ = metrics?.provider.forceFlush()
       _ = logs?.exporter.forceFlush(explicitTimeout: remaining())
+    }
+    queue.async(group: flushed) { [spans] in
+      spans?.processor.forceFlush(timeout: remaining())
       _ = spans?.exporter.flush(explicitTimeout: remaining())
-      _ = metrics?.exporter.flush()
-      flushed.signal()
+    }
+    queue.async(group: flushed) { [metrics, jsMetrics] in
+      jsMetrics.sync {
+        _ = metrics?.provider.forceFlush()
+        _ = metrics?.exporter.flush()
+      }
     }
     _ = flushed.wait(timeout: .now() + remaining())
   }
