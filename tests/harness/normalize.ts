@@ -69,6 +69,7 @@ const withoutPlatform = (resource: any) =>
 
 export const LIFECYCLE_EVENTS = 'react-native-open-telemetry/lifecycle';
 export const START_SPANS = 'io.opentelemetry.lifecycle';
+export const LIVE_CLOCK = 'verify/live-clock';
 export const APP_START = 'react-native-open-telemetry/app-start';
 const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS, START_SPANS];
 
@@ -79,13 +80,25 @@ const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {
   'react-native-open-telemetry/user-action': 500_000_000n,
   [APP_START]: 1n,
   [START_SPANS]: 1n,
+  [LIVE_CLOCK]: 1n,
 };
+
+const pinException = (e: any, i: number) => ({
+  ...e,
+  timeUnixNano: String(i),
+  attributes: e.attributes.map((a: any) => (a.key === 'exception.stacktrace' ? {...a, value: {stringValue: 'stack'}} : a)),
+});
 
 const pinLiveClock = (scope = '') => (s: any) => {
   const minNanos = LIVE_CLOCK_MIN_NANOS[scope];
   if (!minNanos) return s;
   const lasted = s.name === MS_PRECISION_SPAN || BigInt(s.endTimeUnixNano) - BigInt(s.startTimeUnixNano) >= minNanos;
-  return {...s, startTimeUnixNano: '0', endTimeUnixNano: lasted ? '1000' : '0'};
+  return {
+    ...s,
+    startTimeUnixNano: '0',
+    endTimeUnixNano: lasted ? '1000' : '0',
+    ...(scope === LIVE_CLOCK && s.events ? {events: s.events.map(pinException)} : {}),
+  };
 };
 
 const pinStart = (scope = '') => (s: any) =>

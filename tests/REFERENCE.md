@@ -334,6 +334,8 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `captured-then` | exception: a `then` captured before the patch loses the parent |
 | `async-generator` | async generator bodies and `for await` keep the parent |
 | `error-in-callback` | a throwing callback still restores context |
+| `with-active-span` | OpenTelemetry's `withActiveSpan` nests through `await` and side by side, and ends failed spans with their exception |
+| `with-active-span-rejection` | a rejection of `withActiveSpan` that nobody handles is logged in its span |
 | `never-settling-promise` | a never-settling promise does not leak its span into later work |
 | `interval-new-root` | exception: each `setInterval` tick is a new root |
 | `batching-shared-queue` | exception: a shared queue runs work as its first enqueuer (pinned wrong parent) |
@@ -373,6 +375,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `navigation-expo-router` | the same with Expo Router, except that the active span is lost in its queue, so every span is a root |
 | `navigation-native-span` | a native span after navigating carries `app.screen.name` |
 | `press-root` | a press is a root span from the native touch time; spans in its handler, also after `await`, are its children |
+| `press-effect` | an effect that runs because of a press is its child, also after `await` |
 | `press-throws`, `press-throws-web` | a press whose handler throws has the status ERROR, and the `exception` log record has its trace and span ID |
 | `press-long` | a long press is a root span named by the visible text (`captureWidgetText`); spans in its handler are its children |
 | `press-text-input` | a tap that focuses a text field is not a press span |

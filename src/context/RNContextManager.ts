@@ -19,9 +19,13 @@ export class RNContextManager extends StackContextManager {
     try {
       return super.with(ctx, fn, thisArg, ...args);
     } catch (error) {
-      if (ctx && error instanceof Object) this.errorContexts.set(error, ctx);
+      if (ctx) this.rememberContext(error, ctx);
       throw error;
     }
+  }
+
+  rememberContext(error: unknown, ctx: Context): void {
+    if (error instanceof Object) this.errorContexts.set(error, ctx);
   }
 
   contextOf(error: unknown): Context {

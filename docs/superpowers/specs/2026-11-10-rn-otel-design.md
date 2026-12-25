@@ -1047,7 +1047,9 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
   `/navigation` subpath, its ref registered later because Expo Router only gives it from a hook, no navigation library imported; `@embrace-io/react-native-navigation`
   8.0.0 was tried and measures time on a screen, not a navigation), lifecycle
   (built, #40: 4.7), render (Profiler + links), long tasks.
-- React API: `trace()`, hooks, possibly a `'use trace'` directive.
+- React API (built, #43): none of our own. `withActiveSpan` from `@opentelemetry/api/experimental` ends spans and records
+  errors, so a `trace()` helper would only rename it. `@opentelemetry/api` is a peer dependency, because an app with its own newer
+  copy records nothing. Hooks and `'use trace'`, which needs a Babel plugin, moved to #114.
 - Sessions (`session.id` read per span or on change — native rotates it), sampling
   (done: 4.3), propagation targets and
   ignored URLs (done for JS requests: 4.4), enable/consent switch, global attributes
