@@ -420,7 +420,7 @@ It covers everything: spans, logs, metrics, crash reports and the `traceparent` 
 * **The SDK remembers the choice** on the device. `enabled` counts only until the first `enable()` or `disable()`; after that, every launch starts the way the user left it. On web, the choice applies to every open tab of the site.
 * **`enable()` starts a new [session](#sessions)** with no link to the one before. Metric totals continue from where they stopped: they include what was counted before `disable()`, but not what happened while it was off.
 
-A span that is open when you call `disable()` is dropped, unless you call `enable()` before it ends.
+A span that is open when you call `disable()` is dropped, unless you call `enable()` before it ends. Processors you pass as `spanProcessors` are an exception: they sit before the switch, so spans recorded through them reach your exporter even while telemetry is off.
 
 ### Network
 
