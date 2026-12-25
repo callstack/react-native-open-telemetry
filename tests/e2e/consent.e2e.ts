@@ -72,8 +72,15 @@ test('consent-accepted-remembered', async ({app, screen, collector, target, devi
   );
 });
 
+const storedFiles = (device: Device, target: string) =>
+  platformOf(target) === 'android'
+    ? inStorage(device, target, 'find . -type f').split('\n').filter(Boolean)
+    : readdirSync(path.join(appData(device, target), 'Library/Caches/opentelemetry'), {recursive: true, withFileTypes: true})
+        .filter(entry => entry.isFile())
+        .map(entry => path.join(entry.parentPath, entry.name));
+
 const storedCrashes = (device: Device, target: string) => {
-  if (platformOf(target) === 'android') return inStorage(device, target, 'find . -type f').split('\n').filter(Boolean);
+  if (platformOf(target) === 'android') return storedFiles(device, target);
   const reports = path.join(appData(device, target), 'Library/Caches/opentelemetry/crashes/Reports');
   expect(existsSync(reports)).toBe(true);
   return readdirSync(reports).filter(file => file.endsWith('.json'));
@@ -92,4 +99,36 @@ test('consent-crash-while-off', {platforms: MOBILE}, async ({app, screen, collec
       afterDone: () => wait(DUPLICATE_OR_LEFTOVER_MS),
     }),
   );
+});
+
+test('consent-withdrawn-without-logs-url', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
+  test.skip(target.endsWith('-expo'), 'the Expo app takes no launch options');
+  await unanswered(app, target, async () => {
+    await app.restart();
+    await collector.begin('consent-withdrawn-without-logs-url', []);
+    try {
+      await collector.refuse(503, Infinity);
+      const crash = screen.getByTestId(`scenario-${platformOf(target) === 'ios' ? 'crash-ios-signal' : 'crash-android-after-js-error'}`);
+      const rejection = screen.getByTestId('scenario-js-rejection-unhandled');
+      await screen.scrollUntilVisible(rejection);
+      await rejection.tap();
+      await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: 60_000});
+      await screen.scrollUntilVisible(crash);
+      await crash.tap();
+      await appExit(device, target);
+      await withLaunchOptions({device}, target, {logs: 'off'}, async launch => {
+        await launch();
+        await screen.getByTestId('consent-off').waitFor();
+        // the launch without a logs url deletes the stored logs and crashes at init; the withdrawal has to delete what this launch stores
+        await screen.scrollUntilVisible(screen.getByTestId('scenario-handoff-basic'));
+        await screen.getByTestId('scenario-handoff-basic').tap();
+        await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: 60_000});
+        await expect.poll(() => storedFiles(device, target).join(), {timeout: 30_000}).toContain('/spans/');
+        await screen.getByTestId('consent-off').tap();
+        await expect.poll(() => storedFiles(device, target)).toEqual([]);
+      });
+    } finally {
+      await collector.end();
+    }
+  });
 });

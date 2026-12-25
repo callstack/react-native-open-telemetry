@@ -256,7 +256,7 @@ OTel data model.
 - **The consent switch** (`enabled`, `enable()`, `disable()`, #47) has the names of OpenTelemetry's browser SDK. That one only stops
   instrumentations and still sends what they recorded; ours covers every signal and `traceparent`, because consent does.
   - **Off means there is no pipeline.** Batch processors, exporters and disk buffers live in one object per period of consent. `disable()` closes
-    it and deletes its files, `enable()` builds a new one, so a late retry of withdrawn data has nowhere to go, also after a quick off and on.
+    it and deletes every stored signal, also one this launch no longer exports. `enable()` builds a new one, so a late retry of withdrawn data has nowhere to go, also after a quick off and on.
     The tracer and meter providers stay, because apps keep tracers and instruments; they point at the current pipeline.
   - **Off also means there is no session.** `getSession()` returns nothing, and the samplers, `traceparent`, and JS metrics all ask it. So JS
     stops when native code calls `RNOtel.disable()`. JS used to cache the session; now it reads it for each span.

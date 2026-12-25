@@ -195,6 +195,10 @@ The choice stays on the device, so on Android and iOS `consent.e2e.ts` clears th
   anything that was left would be sent.
 - `consent-crash-while-off` looks for a stored crash on the disk too: the next launch deletes it, so a missing record alone proves nothing. After agreeing
   again it records a span, so the file is not empty for the wrong reason.
+- `consent-withdrawn-without-logs-url` stores a log and a crash, launches without a `logs` url — which deletes them at init — stores a span, and withdraws: nothing may be left on the disk.
+- `consent-crash-after-agreeing-again` (iOS only) withdraws and agrees again in one launch, then crashes. KSCrash maps the run's metadata once at
+  install, so a deletion that removes the run sidecars would empty the crash header. The file compares with the `crash-ios-signal` one, and a
+  header whose fields read `(null)` normalizes to `stack without metadata`.
 
 ## Expo app
 

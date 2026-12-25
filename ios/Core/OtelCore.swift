@@ -162,7 +162,7 @@ package final class OtelCore {
 
   private func setEnabled(_ enabled: Bool) {
     if enabled && sessions.isEnabled { return }
-    if !enabled { CrashReporting.stop() }
+    if !enabled { config.logs == nil ? deleteBuffers("crashes") : CrashReporting.stop() }
     let next = enabled ? Pipeline(config: config, testMode: testMode) : nil
     pipeline.replace(with: next)
     sessions.setEnabled(enabled)
