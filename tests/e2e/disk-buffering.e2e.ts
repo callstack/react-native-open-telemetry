@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {chmodSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {expect} from 'e2e';
-import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
+import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
 
 const FATAL_CRASH_MS = 4_000;
 
@@ -81,6 +81,34 @@ for (const [title, scenario] of [['disk-write-failure', 'js-rejection-unhandled'
       folders.forEach(folder => chmodSync(folder, 0o755));
     }
   });
+
+const PAST_EXPIRY_MS = 19 * 60 * 60 * 1000;
+
+test('disk-expired-batch', {platforms: ['android']}, async ({app, screen, collector, device, target}) => {
+  await app.restart();
+  collector.begin('disk-expired-batch');
+  try {
+    await collector.refuse(503, Infinity);
+    const button = screen.getByTestId('scenario-js-rejection-unhandled');
+    await screen.getByTestId('flush').waitFor();
+    await screen.scrollUntilVisible(button);
+    await button.tap();
+    await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: 60_000});
+    await expect.poll(() => inStorage(device, target, 'find logs -type f'), {timeout: 30_000}).not.toBe('');
+    await device.closeApp();
+    await appExit(device, target);
+    const expired = Date.now() - PAST_EXPIRY_MS;
+    for (const [i, name] of inStorage(device, target, 'ls logs').trim().split('\n').filter(Boolean).entries())
+      inStorage(device, target, `cd logs && mv '${name}' '${expired - i}'`);
+    await collector.refuse(503, 0);
+    await app.restart();
+    await expect.poll(() => inStorage(device, target, 'find logs -type f'), {timeout: 30_000}).toBe('');
+    await wait(DUPLICATE_OR_LEFTOVER_MS);
+    await expect.poll(() => collector.includes('unhandled'), {timeout: 1_000}).toBe(false);
+  } finally {
+    collector.end();
+  }
+});
 
 test('disk-size-limit', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
   await expectScenario('disk-size-limit', target, {app, screen, collector}, {

@@ -28,19 +28,24 @@ private const val SEND_EVERY_SECONDS = 10L
 private const val SEND_TIMEOUT_SECONDS = 30L
 private const val MAX_BATCH_BYTES = 4 * 1024 * 1024
 private const val EVICT_ABOVE_BYTES = 10 * 1024 * 1024
+private const val MAX_FILE_AGE_FOR_READ_MILLIS = 18L * 60 * 60 * 1000
+private const val NEVER_EXPIRE_MILLIS = Long.MAX_VALUE / 2
 
 private fun storage() = FileStorageConfiguration.builder().setDeleteItemsOnIteration(false)
   .setMaxFileSize(MAX_BATCH_BYTES).setMaxFolderSize(EVICT_ABOVE_BYTES + MAX_BATCH_BYTES)
+  .setMaxFileAgeForReadMillis(MAX_FILE_AGE_FOR_READ_MILLIS)
 
 private val STORAGE = storage().build()
-private val CRASH_STORAGE = storage().setMaxFileAgeForReadMillis(Long.MAX_VALUE / 2).build()
+private val CRASH_STORAGE = storage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS).build()
 
 internal fun deleteBuffers(cacheDir: File) {
   thread(name = "RNOtel disk buffer cleanup") { for (name in listOf("spans", "logs", "metrics", "crashes")) File(cacheDir, "opentelemetry/$name").deleteRecursively() }
 }
 
 private class DiskBuffer<T : Any>(
+  private val folder: File,
   private val openStorage: () -> SignalStorage<T>,
+  private val maxFileAgeMillis: Long,
   private val send: (Collection<T>) -> CompletableResultCode,
   sendOnlyAtStart: Boolean = false,
 ) {
@@ -73,7 +78,7 @@ private class DiskBuffer<T : Any>(
   private fun waitForNextFileName() = Thread.sleep(1)
 
   private fun sendStored(): Boolean = try {
-    synchronized(openOrWrite) { openStorage() }.use { storage ->
+    synchronized(openOrWrite) { purgeExpired(); openStorage() }.use { storage ->
       val stored = storage.iterator()
       while (stored.hasNext()) {
         if (!isDone(send(stored.next()).join(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS))) return false
@@ -86,6 +91,14 @@ private class DiskBuffer<T : Any>(
     false
   }
 
+  private fun purgeExpired() {
+    val now = System.currentTimeMillis()
+    folder.listFiles()?.forEach { file ->
+      val createdMillis = file.name.toLongOrNull() ?: return@forEach
+      if (now > createdMillis + maxFileAgeMillis) file.delete()
+    }
+  }
+
   private fun isDone(result: CompletableResultCode): Boolean {
     val status = (result.failureThrowable as? HttpExportException)?.response?.statusCode
     return result.isSuccess || (status != null && status !in RetryUtil.retryableHttpResponseCodes())
@@ -93,27 +106,31 @@ private class DiskBuffer<T : Any>(
 }
 
 internal class BufferedSpanExporter(dir: File, private val http: SpanExporter) : SpanExporter {
-  private val buffer = DiskBuffer({ FileSpanStorage.create(File(dir, "spans"), STORAGE) }, http::export)
+  private val folder = File(dir, "spans")
+  private val buffer = DiskBuffer(folder, { FileSpanStorage.create(folder, STORAGE) }, MAX_FILE_AGE_FOR_READ_MILLIS, http::export)
   override fun export(spans: Collection<SpanData>) = buffer.export(spans)
   override fun flush() = buffer.flush()
   override fun shutdown(): CompletableResultCode = http.shutdown()
 }
 
 internal class BufferedLogExporter(dir: File, private val http: LogRecordExporter) : LogRecordExporter {
-  private val buffer = DiskBuffer({ FileLogRecordStorage.create(File(dir, "logs"), STORAGE) }, http::export)
+  private val folder = File(dir, "logs")
+  private val buffer = DiskBuffer(folder, { FileLogRecordStorage.create(folder, STORAGE) }, MAX_FILE_AGE_FOR_READ_MILLIS, http::export)
   override fun export(logs: Collection<LogRecordData>) = buffer.export(logs)
   override fun flush() = buffer.flush()
   override fun shutdown(): CompletableResultCode = http.shutdown()
 }
 
 internal fun crashesForNextLaunch(dir: File, logs: LogRecordExporter): LogRecordProcessor {
-  val buffer = DiskBuffer({ FileLogRecordStorage.create(File(dir, "crashes"), CRASH_STORAGE) }, logs::export, sendOnlyAtStart = true)
+  val folder = File(dir, "crashes")
+  val buffer = DiskBuffer(folder, { FileLogRecordStorage.create(folder, CRASH_STORAGE) }, NEVER_EXPIRE_MILLIS, logs::export, sendOnlyAtStart = true)
   return LogRecordProcessor { _, crash -> buffer.store(listOf(crash.toLogRecordData())) }
 }
 
 internal class BufferedMetricExporter(dir: File, private val http: MetricExporter) :
   MetricExporter, AggregationTemporalitySelector by http {
-  private val buffer = DiskBuffer({ FileMetricStorage.create(File(dir, "metrics"), STORAGE) }, http::export)
+  private val folder = File(dir, "metrics")
+  private val buffer = DiskBuffer(folder, { FileMetricStorage.create(folder, STORAGE) }, MAX_FILE_AGE_FOR_READ_MILLIS, http::export)
   override fun export(metrics: Collection<MetricData>) = buffer.export(metrics)
   override fun flush() = buffer.flush()
   override fun shutdown(): CompletableResultCode = http.shutdown()

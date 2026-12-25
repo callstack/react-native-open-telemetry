@@ -42,6 +42,9 @@ export async function withLaunchOptions(
 
 export const bundleIdOf = (targetName: string) => (targetName.endsWith('-expo') ? 'opentelemetry.example.expo' : 'opentelemetry.example');
 
+export const inStorage = (device: Device, target: string, command: string) =>
+  execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `su 0 sh -c 'cd /data/data/${bundleIdOf(target)}/cache/opentelemetry && ${command}'`], {encoding: 'utf8'});
+
 export const platformOf = (targetName: string) => targetName.split('-')[0] as 'android' | 'ios' | 'web';
 
 export const MOBILE = ['android', 'ios'] as const;
