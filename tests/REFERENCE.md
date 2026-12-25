@@ -129,6 +129,10 @@ deliver. A crash or a relaunch while refusing stands for "offline".
 - `disk-buffering-turned-off` compares with the same file: whatever the launch with buffering off sent or left behind fails it.
   `-without-export` gives that launch an invalid url, so telemetry is off and the buffers still have to go.
   The app crashes before that launch, so a crash report that survives it fails too.
+- `disk-signal-off` (#97) stores all three signals offline, then relaunches with the logs url removed (`otel-logs=off` reaches
+  the bare apps only). The stored logs are neither sent nor kept: the `logs` folder is deleted at init, while the traces and
+  metrics, whose urls are still set, arrive from disk. Without the deletion the folder poll is the failure: the stored batch
+  stays forever (#97 was exactly this).
 - `disk-write-failure` (iOS) makes the buffer folders read-only, which stands for a full disk, and compares with
   `js-rejection-unhandled`'s file. A disk image that was really full was checked once on macOS, also with an empty file left behind.
 - `disk-size-limit` stores five 3.2 MB batches offline: 9.2 MB before the fourth evicts nothing, 12.2 MB before the fifth evicts the
@@ -393,6 +397,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `disk-rejected-batch` | a 400 drops only its own batch |
 | `disk-buffering-off` | nothing is stored when `diskBuffering` is off |
 | `disk-buffering-turned-off`, `disk-buffering-turned-off-without-export` | what was stored before `diskBuffering` was turned off is deleted, not sent, also when the export url is invalid |
+| `disk-signal-off` | a signal that stored telemetry and then lost its url has that telemetry deleted at init, while the signals with a url still deliver theirs |
 | `disk-write-failure`, `disk-write-failure-metrics` | a batch that cannot be written to disk is sent directly |
 | `disk-size-limit` | each signal keeps 10 MB before the oldest batch is dropped |
 | `crash-android-next-launch` | an uncaught JVM exception is one `app.crash` log record on the next launch, however late, with the session and resource of the launch that crashed |

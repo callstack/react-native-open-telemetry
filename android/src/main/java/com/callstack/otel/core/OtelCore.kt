@@ -244,8 +244,9 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     ): InitResult {
       state?.let { return it.copy(alreadyInitialized = true) }
       if (config == null) return InitResult(false, testMode, "not initialized: no config")
-      if (!config.diskBuffering) deleteBuffers(cacheDir)
       val err = validateExport(config) ?: validateTraceRatio(config.traceRatio)
+      if (!config.diskBuffering) deleteBuffers(cacheDir)
+      else if (err == null) deleteSignalBuffers(cacheDir, config)
       val result = InitResult(
         false, testMode, err, config.traceRatio, config.ignoreUrls, config.propagateTraceHeaderCorsUrls,
         config.logs != null, config.metrics != null,
