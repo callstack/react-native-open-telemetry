@@ -59,10 +59,18 @@ const pressed = (show: Dispatch<SetStateAction<PressTargets>>) => async (targets
   );
 };
 
-function PressTarget({id, label, long, input, onPress}: PressTargets[string] & {id: string}) {
+function PressTarget({id, label, long, input, onPress: handlePress, effect}: PressTargets[string] & {id: string}) {
   const [rerendered, setRerendered] = useState(false);
   useEffect(() => setRerendered(true), []);
   const testID = rerendered ? id : 'before-rerender';
+  const [isPressed, setPressed] = useState(false);
+  useEffect(() => {
+    if (isPressed) effect?.();
+  }, [isPressed, effect]);
+  const onPress = () => {
+    setPressed(true);
+    return handlePress();
+  };
   if (input)
     return (
       <TextInput testID={testID} onPress={onPress} style={styles.button}>

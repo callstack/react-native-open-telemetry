@@ -21,6 +21,9 @@ export function installContextPatch(cm: RNContextManager): void {
       const prev = cm.swap(ctx);
       try {
         return fn.call(this, v);
+      } catch (error) {
+        cm.rememberContext(error, ctx);
+        throw error;
       } finally {
         cm.swap(prev);
       }

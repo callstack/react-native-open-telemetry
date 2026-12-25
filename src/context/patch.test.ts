@@ -45,7 +45,7 @@ test('timers forward extra arguments and restore the context', async () => {
   expect(cm.active()).toBe(ROOT_CONTEXT);
 });
 
-test('an error keeps the context it was last thrown in, also in a timer', () => {
+test('an error keeps the context it was last thrown in, also in a timer or a promise callback', async () => {
   const [first, second] = [1, 2].map(value => ROOT_CONTEXT.setValue(createContextKey('k'), value));
   const error = new Error('boom');
   const fail = () => {
@@ -57,6 +57,8 @@ test('an error keeps the context it was last thrown in, also in a timer', () => 
   cm.with(first!, () => requestAnimationFrame(fail));
   expect(runFrame).toThrow(error);
   expect(cm.contextOf(error)).toBe(first);
+  await expect(cm.with(second!, () => Promise.resolve().then(fail))).rejects.toBe(error);
+  expect(cm.contextOf(error)).toBe(second);
 });
 
 test('setInterval ticks run at ROOT', async () => {

@@ -14,7 +14,7 @@ export type ScenarioNavigation = {
   back(): Promise<void>;
 };
 
-export type PressTargets = Record<string, {label?: string; long?: boolean; input?: boolean; onPress: () => Promise<void>}>;
+export type PressTargets = Record<string, {label?: string; long?: boolean; input?: boolean; onPress: () => Promise<void>; effect?: () => void}>;
 
 export type ScenarioCtx = {
   renderCrash?: () => void;

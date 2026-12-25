@@ -37,7 +37,7 @@ Requires React Native **0.88+** (New Architecture, Hermes), Xcode **27+** and An
 ## Installation
 
 ```sh
-npm install react-native-open-telemetry react-native-nitro-modules
+npm install react-native-open-telemetry react-native-nitro-modules @opentelemetry/api
 ```
 
 **iOS** — add the core pod to your app target in `ios/Podfile`, then run `pod install`:
@@ -130,13 +130,9 @@ RNOtel.start { c in
 
 Call it in `index.js`, before the app is registered. When native already started, it attaches to it and `exportConfig` is ignored. Otherwise (web, or an Expo app without native code) it starts everything itself.
 
-See OpenTelemetry's JS documentation on [Traces](https://opentelemetry.io/docs/languages/js/instrumentation/#acquiring-a-tracer) for more information on available APIs.
-
 ```js
-import { trace } from '@opentelemetry/api';
 import { startReactNativeSdk } from 'react-native-open-telemetry';
 
-// Start the SDK
 startReactNativeSdk({
   serviceName: 'my-app',
   serviceVersion: '1.0.0',
@@ -148,23 +144,55 @@ startReactNativeSdk({
     metrics: { url: 'https://my-collector.com:4318/v1/metrics' },
   },
 });
-
-// Use available APIs
-const tracer = trace.getTracer('my-js-tracer', '1.0');
-
-function App() {
-  async function onPress() {
-    await tracer.startActiveSpan('promo-press', async span => {
-      await fetchPromo(); // spans started in here keep their parent
-      span.end();
-    });
-  }
-
-  return <Button title="Press me" onPress={onPress} />
-}
 ```
 
 Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. Each signal also takes its own `headers`, which win over the shared ones.
+
+### Trace your own code
+
+Create spans with OpenTelemetry's own API. `withActiveSpan` runs your function in a span and returns its result. The span ends when the function returns or its promise settles, and an error is recorded on it before it is thrown again.
+
+```js
+import { trace } from '@opentelemetry/api';
+import { wrapTracer } from '@opentelemetry/api/experimental';
+
+const tracer = wrapTracer(trace.getTracer('shop'));
+
+const chargeCard = cart => tracer.withActiveSpan('charge-card', () => api.charge(cart));
+const saveOrder = cart => tracer.withActiveSpan('save-order', () => api.save(cart));
+
+const checkout = cart =>
+  tracer.withActiveSpan('checkout', async () => {
+    await chargeCard(cart);
+    await saveOrder(cart);
+  });
+```
+
+Spans nest the way your functions call each other, also after an `await` and when they run at the same time. With [user actions](#user-actions) on, `<Button title="Pay" onPress={() => checkout(cart)} />` gives this trace:
+
+```
+app.widget.click
+└─ checkout
+   ├─ charge-card
+   │  └─ POST
+   └─ save-order
+      └─ POST
+```
+
+It works the same in an effect, a transition or a React action:
+
+```js
+useEffect(() => {
+  loadOrders(); // its spans belong to the press that opened this screen
+}, []);
+```
+
+Two cases differ, because React runs the effect later, outside your function:
+
+- **State set after an `await`:** the effects it causes start a new trace.
+- **Two spans that set state at the same moment:** React handles both updates together, so the effects of both belong to the first span.
+
+OpenTelemetry still marks `withActiveSpan` as experimental, so a minor release may change it. The stable alternative is [`startActiveSpan`](https://opentelemetry.io/docs/languages/js/instrumentation/#create-spans), where you end the span and record errors yourself.
 
 ### Resource
 
