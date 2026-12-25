@@ -52,7 +52,7 @@ export abstract class UserActionInstrumentationBase extends InstrumentationBase<
         try {
           return context.with(trace.setSpan(context.active(), span), handler, undefined, event);
         } catch (error) {
-          span.setStatus({code: SpanStatusCode.ERROR});
+          span.setStatus({code: SpanStatusCode.ERROR, message: error instanceof Error ? error.message : String(error)});
           throw error;
         } finally {
           this._safeExecute('failed to end a press span', () => span.end());
