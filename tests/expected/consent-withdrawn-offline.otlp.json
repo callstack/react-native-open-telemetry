@@ -1,3 +1,40 @@
 {
-  "resourceSpans": []
+  "resourceSpans": [],
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "metrics": [
+            {
+              "name": "withdrawn",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asDouble": 1
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

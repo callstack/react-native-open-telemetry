@@ -183,16 +183,17 @@ On Android:
 
 The choice stays on the device, so on Android and iOS `consent.e2e.ts` clears the app's data before and after each test.
 
-- `consent-off-then-on` (JS) and `consent-native` record before the answer, after it, after a withdrawal and after agreeing again. The files
-  hold only what was allowed: the session changes from `0c…01` to `0c…02` without a `session.previous_id`, and the metric leaves out the time in between.
-  What was recorded just before the withdrawal is in the metric, but not in the spans.
+- `consent-off-then-on` (JS) and `consent-native` record before the answer, after it, after a withdrawal and after agreeing again. The spans in
+  the files are only what was allowed: the session changes from `0c…01` to `0c…02` without a `session.previous_id`. The metric is the exception:
+  its cumulative total includes every add since the launch, including the ones recorded while off — the withdrawal deletes nothing it counts.
 - `consent-declined-remembered` runs the same scenario after a declined launch, without the launch option. It is the one the Expo apps run on
   Android and iOS, because they take no launch options.
 - `consent-declined-before-start` calls `RNOtel.disable()` on the line before `RNOtel.start`, with `enabled` left on.
 - `consent-accepted-at-launch` starts off and calls `enable()` on the next line, before the first frame, so an app start span would still be possible.
 - `consent-accepted-remembered` launches with `enabled` off after an accepted launch, and compares with the `app-start-cold` files.
 - `consent-withdrawn-offline` turns telemetry off and on again while the server refuses, with data in memory, on disk and in a retry. It ends on, so
-  anything that was left would be sent.
+  anything that was left would be sent: the spans recorded before the withdrawal never do, but the counter added while off arrives in the final
+  total, because totals keep counting while off.
 - `consent-crash-while-off` looks for a stored crash on the disk too: the next launch deletes it, so a missing record alone proves nothing. After agreeing
   again it records a span, so the file is not empty for the wrong reason.
 - `consent-withdrawn-without-logs-url` stores a log and a crash, launches without a `logs` url — which deletes them at init — stores a span, and withdraws: nothing may be left on the disk.

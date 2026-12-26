@@ -195,7 +195,7 @@ describe('consent', () => {
   const exported = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith('https://c.')).length;
   beforeEach(() => void fakeBrowser());
 
-  test('while off nothing is recorded, stored, sent or propagated; enable() starts recording', async () => {
+  test('while off nothing is stored, sent or propagated; totals keep the off period; enable() starts sending', async () => {
     const h = start(false);
     const adds = metrics.getMeter('cart').createCounter('adds');
     adds.add(5);
@@ -208,7 +208,7 @@ describe('consent', () => {
     h.enable();
     adds.add(1);
     const {resourceMetrics} = await (h.meterProvider as any)._sharedState.metricCollectors[0].collect();
-    expect(resourceMetrics.scopeMetrics[0].metrics[0].dataPoints[0].value).toBe(1);
+    expect(resourceMetrics.scopeMetrics[0].metrics[0].dataPoints[0].value).toBe(6);
     expect(isNoop(h)).toBe(false);
     await fetch('https://api.example.com/orders');
     expect(new Headers(fetchMock.mock.calls.at(-1)[1]?.headers).has('traceparent')).toBe(true);

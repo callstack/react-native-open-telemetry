@@ -89,7 +89,7 @@
                   {
                     "startTimeUnixNano": "now",
                     "timeUnixNano": "now",
-                    "asInt": "3"
+                    "asInt": "5"
                   }
                 ],
                 "aggregationTemporality": 2,

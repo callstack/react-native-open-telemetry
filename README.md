@@ -415,10 +415,10 @@ RNOtel.enable() // RNOtel.disable()
 
 It covers everything: spans, logs, metrics, crash reports and the `traceparent` header, from JS and native code.
 
-* **While it is off, nothing is recorded**, not even in memory. So the launch in which the user first agrees has no app start spans.
+* **While it is off, nothing is recorded**, not even in memory — metric totals are the exception: they keep counting, and that counting is sent only after a later `enable()`. So the launch in which the user first agrees has no app start spans.
 * **`disable()` deletes everything that was not sent yet**, in memory and on disk, except [metric](#metrics) totals. It can't call back a request that is already on its way.
 * **The SDK remembers the choice** on the device. `enabled` counts only until the first `enable()` or `disable()`; after that, every launch starts the way the user left it. On web, the choice applies to every open tab of the site.
-* **`enable()` starts a new [session](#sessions)** with no link to the one before. Metric totals continue from where they stopped: they include what was counted before `disable()`, but not what happened while it was off.
+* **`enable()` starts a new [session](#sessions)** with no link to the one before. Metric totals follow the cumulative semantics of OpenTelemetry: they include everything counted since the app started, including what was counted before `disable()` and while it was off. Nothing counted while it was off is ever sent on its own; it travels with the next total, after the user has agreed again.
 
 A span that is open when you call `disable()` is dropped, unless you call `enable()` before it ends. Processors you pass as `spanProcessors` are an exception: they sit before the switch, so spans recorded through them reach your exporter even while telemetry is off.
 

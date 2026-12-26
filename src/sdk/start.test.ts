@@ -325,7 +325,7 @@ test('JS spans carry the native session from their start', () => {
   expect(spans.map(spanAttrs)).toEqual([{'session.id': 's1'}, {'session.id': 's2', 'session.previous_id': 's1'}]);
 });
 
-test('disable() stops JS spans and metrics, also under an open span; enable() resumes them', async () => {
+test('disable() stops JS spans, also under an open span; metric totals keep the off period; enable() resumes them', async () => {
   const {spans, handedMetrics} = fakeOtel({initialized: true, metrics: true});
   const h = startReactNativeSdk();
   const tracer = h.tracerProvider.getTracer('t');
@@ -346,7 +346,7 @@ test('disable() stops JS spans and metrics, also under an open span; enable() re
   await h.forceFlush();
   expect(spans.map(s => s.name)).toEqual(['on']);
   const [onTaps, onRoute] = handedMetrics.flatMap(m => m.metrics);
-  expect(onTaps!.points.map(p => p.value)).toEqual([2]);
+  expect(onTaps!.points.map(p => p.value)).toEqual([12]);
   expect(onRoute!.points.map(p => p.attributes)).toEqual([[{key: 'route', value: 'cart'}]]);
 });
 

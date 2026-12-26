@@ -260,12 +260,13 @@ OTel data model.
     The tracer and meter providers stay, because apps keep tracers and instruments; they point at the current pipeline.
   - **Off also means there is no session.** `getSession()` returns nothing, and the samplers, `traceparent`, and JS metrics all ask it. So JS
     stops when native code calls `RNOtel.disable()`. JS used to cache the session; now it reads it for each span.
-  - **Metrics:** turning a meter off is not in the public API of any of the three SDKs. Android uses otel-java's
-    `SdkMeterProviderUtil.setMeterConfigurator`, which needs an R8 rule because it is reflective. opentelemetry-swift records what happens while off under a marker
-    attribute, which its aggregation leaves out. JS wraps the instruments' `add` and `record`, and its reader does not collect, so observable callbacks don't run.
-    Totals stay, also the part that was not sent before `disable()`. The data model allows a restart with a new start time, but an instrument the app
-    holds keeps its own total, and no SDK can reset it. Delta temporality would, at the cost of the spec's
-    [cumulative default](https://github.com/open-telemetry/opentelemetry-specification/blob/v1.64.0/specification/metrics/sdk_exporters/otlp.md).
+  - **Metrics:** nothing new is recorded per signal. The JS reader does not collect while off, so observable callbacks don't run, and the dead
+    pipeline drops what collect would hand over; totals therefore follow the spec's
+    [cumulative default](https://github.com/open-telemetry/opentelemetry-specification/blob/v1.64.0/specification/metrics/sdk_exporters/otlp.md)
+    and include what was counted while off — nothing upstream (OTel JS/Java/Swift, Sentry, Datadog, Embrace) excludes a consent-off period,
+    and the three recording gates that did (otel-java's reflective `SdkMeterProviderUtil.setMeterConfigurator` with its R8 rule, a Swift marker
+    attribute, JS instrument wrappers) were cut: export safety never depended on them. Totals also keep the part that was not sent before
+    `disable()`: the data model allows a restart with a new start time, but an instrument the app holds keeps its own total, and no SDK can reset it.
   - **The choice is stored** in `SharedPreferences`, `UserDefaults` or `localStorage` (`otel.enabled`), and wins over `enabled`. Otherwise an app that
     forgets to repeat a `disable()` records people who refused. A launch that starts off deletes what earlier ones left.
   - **App start:** a launch that was off at any time has none, so `getAppStart()` returns nothing and `markAppReady()` records nothing.
