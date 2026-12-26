@@ -32,6 +32,7 @@ export type ScenarioCtx = {
   markAppReady?: () => void;
   navigation?: ScenarioNavigation;
   pressed?: (targets: PressTargets, config?: UserActionInstrumentationConfig) => Promise<void>;
+  rendered?: (name: string) => Promise<void>;
 };
 export type Runner = 'jest' | 'e2e';
 export type Target = 'android' | 'ios' | 'web' | `${'android' | 'ios'}-${'bare' | 'expo'}`;

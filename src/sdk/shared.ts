@@ -10,7 +10,9 @@ import type {SdkConfig, SdkHandle} from './config';
 import {instrumentNetwork, type NetworkConfig} from './network';
 import {noopHandle, noopMeterProvider} from './noop';
 
-export const TAG = '[react-native-open-telemetry]';
+import {TAG} from '../internal/tag';
+
+export {TAG};
 
 export type AppStart = {startTime: number; context: Context};
 

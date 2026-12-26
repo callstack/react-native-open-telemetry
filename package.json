@@ -48,6 +48,10 @@
       "browser": "./lib/module/user-action/UserActionInstrumentation.web.js",
       "default": "./lib/module/user-action/UserActionInstrumentation.js"
     },
+    "./render": {
+      "types": "./lib/typescript/src/render/index.d.ts",
+      "default": "./lib/module/render/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
