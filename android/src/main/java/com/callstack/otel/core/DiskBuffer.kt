@@ -50,7 +50,23 @@ private val STORAGE = storage().build()
 private val CRASH_STORAGE = storage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS).build()
 
 internal fun deleteBuffers(cacheDir: File) {
-  thread(name = "RNOtel disk buffer cleanup") { for (name in listOf("spans", "logs", "metrics", "crashes")) File(cacheDir, "opentelemetry/$name").deleteRecursively() }
+  deleteOnCleanupThread(cacheDir, listOf("spans", "logs", "metrics", "crashes"))
+}
+
+internal fun deleteSignalBuffers(cacheDir: File, config: CoreConfig) {
+  val folders = buildList {
+    if (config.traces == null) add("spans")
+    if (config.logs == null) {
+      add("logs")
+      add("crashes")
+    }
+    if (config.metrics == null) add("metrics")
+  }
+  if (folders.isNotEmpty()) deleteOnCleanupThread(cacheDir, folders)
+}
+
+private fun deleteOnCleanupThread(cacheDir: File, folders: List<String>) {
+  thread(name = "RNOtel disk buffer cleanup") { for (name in folders) File(cacheDir, "opentelemetry/$name").deleteRecursively() }
 }
 
 private class DiskBuffer<T : Any>(

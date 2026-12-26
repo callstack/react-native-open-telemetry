@@ -157,6 +157,7 @@ package final class OtelCore {
       guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
       if !config.diskBuffering { deleteBufferFolders() }
       let err = validateExport(config) ?? validateTraceRatio(config.traceRatio)
+      if err == nil && config.diskBuffering { deleteSignalBufferFolders(config) }
       let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
                               ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls,
                               logs: config.logs != nil, metrics: config.metrics != nil)

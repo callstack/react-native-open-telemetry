@@ -17,6 +17,20 @@ func deleteBufferFolders() {
   DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(at: buffersFolder()) }
 }
 
+func deleteSignalBufferFolders(_ config: CoreConfig) {
+  var names: [String] = []
+  if config.traces == nil { names.append("spans") }
+  if config.logs == nil {
+    names.append("logs")
+    names.append("crashes")
+  }
+  if config.metrics == nil { names.append("metrics") }
+  guard !names.isEmpty else { return }
+  DispatchQueue.global(qos: .utility).async {
+    for name in names { try? FileManager.default.removeItem(at: buffersFolder().appendingPathComponent(name, isDirectory: true)) }
+  }
+}
+
 func createBufferFolder(_ name: String) throws -> URL {
   let url = try buffersFolder().appendingPathComponent(name, isDirectory: true)
   try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)

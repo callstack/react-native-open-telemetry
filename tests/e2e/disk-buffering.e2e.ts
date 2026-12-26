@@ -1,10 +1,22 @@
 import {execFileSync} from 'node:child_process';
-import {chmodSync, mkdirSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, readdirSync} from 'node:fs';
 import path from 'node:path';
+import type {Device} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
-import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
+import {appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, tapFlush, test, wait, withLaunchOptions} from './fixtures';
 
 const FATAL_CRASH_MS = 4_000;
+
+const bufferFiles = (device: Device, target: string, signal: string): string[] => {
+  const {deviceId} = device.unstable_raw;
+  if (platformOf(target) === 'android') {
+    const out = execFileSync('adb', ['-s', deviceId, 'shell', `su 0 sh -c 'ls /data/data/${bundleIdOf(target)}/cache/opentelemetry/${signal} 2>/dev/null || true'`], {encoding: 'utf8'});
+    return out.split('\n').map(line => line.trim()).filter(Boolean);
+  }
+  const container = execFileSync('xcrun', ['simctl', 'get_app_container', deviceId, bundleIdOf(target), 'data'], {encoding: 'utf8'}).trim();
+  const folder = path.join(container, 'Library/Caches/opentelemetry', signal);
+  return existsSync(folder) ? readdirSync(folder) : [];
+};
 
 test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('disk-offline-relaunch', target, {app, screen, collector}, {
@@ -108,6 +120,28 @@ test('disk-expired-batch', {platforms: ['android']}, async ({app, screen, collec
   } finally {
     collector.end();
   }
+});
+
+test('disk-signal-off', {platforms: MOBILE}, async ({screen, collector, device, target}) => {
+  test.skip(!['android-bare', 'ios-bare'].includes(target), 'needs the bare apps: launch options reach them only');
+  await withLaunchOptions({device}, target, {}, launch => launch());
+  await collector.begin('disk-signal-off');
+  await collector.refuse(503, Infinity);
+  const button = screen.getByTestId('scenario-disk-signal-off');
+  await screen.getByTestId('flush').waitFor();
+  await screen.scrollUntilVisible(button);
+  await button.tap();
+  await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: 60_000});
+  await tapFlush(screen, 1);
+  for (const signal of ['spans', 'logs', 'metrics'] as const)
+    await expect.poll(() => bufferFiles(device, target, signal).length, {timeout: 30_000}).toBeGreaterThan(0);
+  await withLaunchOptions({device}, target, {logs: 'off'}, launch => launch());
+  await collector.refuse(503, 0);
+  for (const signal of ['traces', 'metrics'] as const)
+    await expect.poll(() => collector.received(signal), {timeout: 30_000}).toBeGreaterThan(0);
+  await expect.poll(() => bufferFiles(device, target, 'logs').length, {timeout: 30_000}).toBe(0);
+  await wait(DUPLICATE_OR_LEFTOVER_MS);
+  expect(await collector.received('logs')).toBe(0);
 });
 
 test('disk-size-limit', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
