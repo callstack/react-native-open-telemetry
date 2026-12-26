@@ -108,6 +108,11 @@ export async function expectScenario(
     await button.tap();
     for (const id of s.taps) await screen.getByTestId(id).tap();
     for (const id of s.longPresses) await screen.getByTestId(id).longPress({duration: LONG_PRESS_MS});
+    for (const [id, text] of Object.entries(s.submits)) {
+      const input = screen.getByTestId(id);
+      await input.pressSequentially(text);
+      await input.press('Enter');
+    }
     await steps.afterTap?.();
     if (steps.crashes) await expect.poll(() => collector.received(), {timeout: 15_000}).toBeGreaterThan(0);
     else await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});

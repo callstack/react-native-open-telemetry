@@ -4,7 +4,7 @@ import {NitroModules} from 'react-native-nitro-modules';
 import {getAppStart, markAppReady, setGlobalAttributes} from 'react-native-open-telemetry';
 import {UserActionInstrumentation, type UserActionInstrumentationConfig} from 'react-native-open-telemetry/user-action';
 import {getOtel} from '../../src/native/otel';
-import {at, type PressTargets, type ScenarioNavigation} from '../../tests/harness/scenario';
+import {at, type PressTargets, type ScenarioNavigation, type SubmitTargets} from '../../tests/harness/scenario';
 import {allScenarios} from '../../tests/scenarios';
 import {startSdk} from './instrumentations';
 import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
@@ -59,6 +59,18 @@ const pressed = (show: Dispatch<SetStateAction<PressTargets>>) => async (targets
   );
 };
 
+const submitted = (show: Dispatch<SetStateAction<SubmitTargets>>) => async (targets: SubmitTargets) => {
+  new UserActionInstrumentation().enable();
+  await Promise.all(
+    Object.entries(targets).map(
+      ([id, target]) =>
+        new Promise<void>(resolve =>
+          show(shown => ({...shown, [id]: {...target, onSubmitEditing: () => target.onSubmitEditing().then(resolve)}})),
+        ),
+    ),
+  );
+};
+
 function PressTarget({id, label, long, input, onPress: handlePress, effect}: PressTargets[string] & {id: string}) {
   const [rerendered, setRerendered] = useState(false);
   useEffect(() => setRerendered(true), []);
@@ -89,6 +101,10 @@ function PressTarget({id, label, long, input, onPress: handlePress, effect}: Pre
   );
 }
 
+function SubmitTarget({id, label, onSubmitEditing: handleSubmit}: SubmitTargets[string] & {id: string}) {
+  return <TextInput testID={id} accessibilityLabel={label} onSubmitEditing={() => handleSubmit()} style={styles.button} />;
+}
+
 function RenderCrash(): null {
   throw new TypeError('render');
 }
@@ -99,6 +115,7 @@ async function runScenario(
   navigation: ScenarioNavigation,
   renderCrash: () => void,
   showPressTargets: Dispatch<SetStateAction<PressTargets>>,
+  showSubmitTargets: Dispatch<SetStateAction<SubmitTargets>>,
 ) {
   const s = allScenarios().find(x => x.name === name)!;
   const sdk = startSdk();
@@ -118,6 +135,7 @@ async function runScenario(
     navigation,
     renderCrash,
     pressed: pressed(showPressTargets),
+    submitted: submitted(showSubmitTargets),
   });
   if (!NO_FLUSH.has(name)) await sdk.forceFlush();
 }
@@ -135,9 +153,10 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
   const [waiting, setWaiting] = useState(false);
   const [crashing, setCrashing] = useState(false);
   const [pressTargets, setPressTargets] = useState<PressTargets>({});
+  const [submitTargets, setSubmitTargets] = useState<SubmitTargets>({});
   useEffect(() => {
     if (!running) return;
-    runScenario(running, setWaiting, navigation, () => setCrashing(true), setPressTargets).then(
+    runScenario(running, setWaiting, navigation, () => setCrashing(true), setPressTargets, setSubmitTargets).then(
       () => setStatus('done'),
       e => setStatus(`error ${String(e)}`),
     ).finally(() => setRunning(null));
@@ -166,6 +185,7 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
       {status === 'done' && <Text testID="scenario-done">done</Text>}
       {crashing && <RenderCrash />}
       {Object.entries(pressTargets).map(([id, target]) => <PressTarget key={id} id={id} {...target} />)}
+      {Object.entries(submitTargets).map(([id, target]) => <SubmitTarget key={id} id={id} {...target} />)}
       {waiting && <Text testID="waiting-background">waiting for background</Text>}
       {status.startsWith('error') && <Text testID="scenario-error">{status}</Text>}
       {TEST_MODE && (

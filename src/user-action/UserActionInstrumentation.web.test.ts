@@ -2,6 +2,8 @@
 import {hrTimeToMilliseconds} from '@opentelemetry/core';
 import {InMemorySpanExporter, SimpleSpanProcessor, TracerProvider} from '@opentelemetry/sdk-trace';
 import PressResponder from 'react-native-web/dist/modules/usePressEvents/PressResponder';
+import TextInput from 'react-native-web/dist/exports/TextInput';
+import '../setup';
 import {UserActionInstrumentation, type UserActionInstrumentationConfig} from './UserActionInstrumentation.web';
 
 jest.mock(
@@ -13,6 +15,14 @@ jest.mock(
         Object.assign(this, config);
       }
     },
+  }),
+  {virtual: true},
+);
+jest.mock(
+  'react-native-web/dist/exports/TextInput',
+  () => ({
+    __esModule: true,
+    default: {render: (props: any) => props},
   }),
   {virtual: true},
 );
@@ -75,5 +85,50 @@ test.each(['onStart', 'onEnd'])('the handler runs once and returns when a span p
   });
   expect(responder.onPress({currentTarget: target, timeStamp: 1})).toBe('pressed');
   expect(onPress).toHaveBeenCalledTimes(1);
+  expect(exporter.getFinishedSpans()).toEqual([]);
+});
+
+test('a submit is one root span, the work its handler starts is nested under it, and the typed text is nowhere', () => {
+  const exporter = new InMemorySpanExporter();
+  const provider = new TracerProvider({spanProcessors: [new SimpleSpanProcessor({exporter})]});
+  instrumentation = new UserActionInstrumentation();
+  instrumentation.enable({tracerProvider: provider});
+  const event = {nativeEvent: {text: 'hunter2 secret'}};
+  let seen: unknown;
+  const props = (TextInput as any).render(
+    {
+      testID: 'search',
+      accessibilityLabel: 'Search',
+      value: 'hunter2 secret',
+      children: 'hunter2 secret',
+      onSubmitEditing: () => {
+        seen = event;
+        provider.getTracer('test').startSpan('in_handler').end();
+        return 'submitted';
+      },
+    },
+    null,
+  );
+  expect(props.onSubmitEditing(event)).toBe('submitted');
+  instrumentation.disable();
+  const submit = exporter.getFinishedSpans().find(s => s.name === 'app.widget.submit')!;
+  const inHandler = exporter.getFinishedSpans().find(s => s.name === 'in_handler')!;
+  expect(seen).toBe(event);
+  expect(submit.parentSpanContext).toBeUndefined();
+  expect(inHandler.parentSpanContext?.spanId).toBe(submit.spanContext().spanId);
+  expect(submit.spanContext().traceId).toBe(inHandler.spanContext().traceId);
+  expect(submit.attributes).toEqual({'app.widget.id': 'search', 'app.widget.name': 'Search'});
+  expect(JSON.stringify(exporter.getFinishedSpans().map(s => s.attributes))).not.toContain('hunter2');
+});
+
+test('a submit stops when the instrumentation is disabled, and keeps the props untouched while it is', () => {
+  const exporter = new InMemorySpanExporter();
+  instrumentation = new UserActionInstrumentation();
+  instrumentation.enable({tracerProvider: new TracerProvider({spanProcessors: [new SimpleSpanProcessor({exporter})]})});
+  const props = (TextInput as any).render({testID: 'search', onSubmitEditing: () => {}}, null);
+  instrumentation.disable();
+  const untouched = {testID: 'search', onSubmitEditing: () => {}};
+  expect((TextInput as any).render(untouched, null)).toBe(untouched);
+  expect(() => props.onSubmitEditing({})).not.toThrow();
   expect(exporter.getFinishedSpans()).toEqual([]);
 });

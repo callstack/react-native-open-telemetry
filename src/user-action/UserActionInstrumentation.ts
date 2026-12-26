@@ -1,3 +1,4 @@
+import TextInput from 'react-native/Libraries/Components/TextInput/TextInput';
 import TextInputState from 'react-native/Libraries/Components/TextInput/TextInputState';
 import Pressability from 'react-native/Libraries/Pressability/Pressability';
 import {UserActionInstrumentationBase, type UserActionInstrumentationConfig} from './UserActionInstrumentationBase';
@@ -16,6 +17,7 @@ export class UserActionInstrumentation extends UserActionInstrumentationBase {
         return {startTime: nativeEvent?.timestamp, id: props?.testID, label: props?.accessibilityLabel, text: () => element?.textContent};
       },
       config,
+      TextInput,
     );
   }
 }

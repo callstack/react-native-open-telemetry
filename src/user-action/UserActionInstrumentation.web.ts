@@ -1,4 +1,5 @@
 import PressResponder from 'react-native-web/dist/modules/usePressEvents/PressResponder';
+import TextInput from 'react-native-web/dist/exports/TextInput';
 import {UserActionInstrumentationBase, type UserActionInstrumentationConfig} from './UserActionInstrumentationBase';
 
 export type {UserActionInstrumentationConfig};
@@ -19,6 +20,7 @@ export class UserActionInstrumentation extends UserActionInstrumentationBase {
         };
       },
       config,
+      TextInput,
     );
   }
 }

@@ -296,6 +296,17 @@ old copy has `before-rerender` as its `app.widget.id`.
 
 `Pressability` and `PressResponder` are internals of React Native and react-native-web; the scenarios fail when they change.
 
+## Submits
+
+The `submit-root` scenario types a secret value into a `TextInput` (`s.submits`: `pressSequentially`, then Enter) whose `onSubmitEditing` starts spans, also after an `await`. The
+`app.widget.submit` span is one root, the handler's spans are its children, and the typed text is in no attribute: the expected file holds no trace of it, and
+`UserActionInstrumentation.test.ts` and `UserActionInstrumentation.web.test.ts` check that neither the value, the children nor the event's text reaches the span.
+
+React Native passes `onSubmitEditing` straight to the native view and react-native-web calls it from a per-instance keydown handler, so neither has a
+`Pressability`-style seam: `UserActionInstrumentation` patches the `render` of the `TextInput` component (React reads `type.render` on every render) and wraps the prop there.
+The span reads `testID` and `accessibilityLabel` off the props and never reads `value`, children or the event's `text`, so `captureWidgetText` does not apply to submits.
+`TextInput` from React Native and react-native-web are internals; the scenarios fail when they change.
+
 ## Failure scenarios
 
 Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `collector-down`,
@@ -398,6 +409,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `press-long` | a long press is a root span named by the visible text (`captureWidgetText`); spans in its handler are its children |
 | `press-text-input` | a tap that focuses a text field is not a press span |
 | `press-no-leak` | two presses with overlapping async work are two traces that share nothing |
+| `submit-root` | a keyboard submit is one root span; spans in its handler, also after `await`, are its children, and the typed text is in none of them |
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled |
 | `js-error-render` | an uncaught render error is reported exactly once |
 | `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in |

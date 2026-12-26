@@ -1042,7 +1042,9 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
   instrumentation, whose `autoCapturedActions` option we add when someone needs to turn one action off;
   semconv makes `app.widget.name` opt-in, so by default it is only the accessibility label: visible text can hold personal data and has no length limit,
   so it needs `captureWidgetText: true`; `captureWidgetName: false` turns both off;
-  a long-press span starts after the hold, so it lasts as long as the user waited), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
+  a long-press span starts after the hold, so it lasts as long as the user waited; keyboard submit built, #92: an `app.widget.submit` root span per `onSubmitEditing`. React Native passes the
+  prop to the native view and react-native-web calls it from a per-instance keydown handler, with no `Pressability`-style seam, so it patches the `render` of the `TextInput` component
+  (React reads `type.render` on every render) and wraps the prop there; it reads only `testID` and `accessibilityLabel`, never the typed text, so `captureWidgetText` does not apply), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
   the JS→native carrier), navigation (built, #39: `NavigationInstrumentation` in the optional
   `/navigation` subpath, its ref registered later because Expo Router only gives it from a hook, no navigation library imported; `@embrace-io/react-native-navigation`
   8.0.0 was tried and measures time on a screen, not a navigation), lifecycle

@@ -19,6 +19,11 @@ declare module 'react-native/Libraries/Components/TextInput/TextInputState' {
   export default TextInputState;
 }
 
+declare module 'react-native/Libraries/Components/TextInput/TextInput' {
+  const TextInput: import('../user-action/UserActionInstrumentationBase').TextInputRendering;
+  export default TextInput;
+}
+
 declare module 'react-native/Libraries/Pressability/Pressability' {
   const Pressability: {prototype: import('../user-action/UserActionInstrumentationBase').PressHandling};
   export default Pressability;
@@ -27,6 +32,11 @@ declare module 'react-native/Libraries/Pressability/Pressability' {
 declare module 'react-native-web/dist/modules/usePressEvents/PressResponder' {
   const PressResponder: {prototype: import('../user-action/UserActionInstrumentationBase').PressHandling};
   export default PressResponder;
+}
+
+declare module 'react-native-web/dist/exports/TextInput' {
+  const TextInput: import('../user-action/UserActionInstrumentationBase').TextInputRendering;
+  export default TextInput;
 }
 
 declare const HermesInternal: {enablePromiseRejectionTracker?(options: RejectionTracking): void} | undefined;

@@ -16,6 +16,8 @@ export type ScenarioNavigation = {
 
 export type PressTargets = Record<string, {label?: string; long?: boolean; input?: boolean; onPress: () => Promise<void>; effect?: () => void}>;
 
+export type SubmitTargets = Record<string, {label?: string; onSubmitEditing: () => Promise<void>}>;
+
 export type ScenarioCtx = {
   renderCrash?: () => void;
   tracer: Tracer;
@@ -32,6 +34,7 @@ export type ScenarioCtx = {
   markAppReady?: () => void;
   navigation?: ScenarioNavigation;
   pressed?: (targets: PressTargets, config?: UserActionInstrumentationConfig) => Promise<void>;
+  submitted?: (targets: SubmitTargets) => Promise<void>;
 };
 export type Runner = 'jest' | 'e2e';
 export type Target = 'android' | 'ios' | 'web' | `${'android' | 'ios'}-${'bare' | 'expo'}`;
@@ -42,6 +45,7 @@ export type Scenario = {
   targets: Target[];
   taps: string[];
   longPresses: string[];
+  submits: Record<string, string>;
   automaticScopes: string[];
   pending: boolean;
   ownTest: boolean;
@@ -68,7 +72,16 @@ export const at = (us: number): HrTime => [BASE_S + Math.floor(us / 1e6), (us % 
 export const scenario = (
   name: string,
   run: Scenario['run'],
-  opts: {runners?: Runner[]; targets?: Target[]; taps?: string[]; longPresses?: string[]; automaticScopes?: string[]; pending?: boolean; ownTest?: boolean} = {},
+  opts: {
+    runners?: Runner[];
+    targets?: Target[];
+    taps?: string[];
+    longPresses?: string[];
+    submits?: Record<string, string>;
+    automaticScopes?: string[];
+    pending?: boolean;
+    ownTest?: boolean;
+  } = {},
 ): Scenario => ({
   name,
   run,
@@ -76,6 +89,7 @@ export const scenario = (
   targets: opts.targets ?? ['android', 'ios', 'web'],
   taps: opts.taps ?? [],
   longPresses: opts.longPresses ?? [],
+  submits: opts.submits ?? {},
   automaticScopes: opts.automaticScopes ?? [],
   pending: !!opts.pending,
   ownTest: !!opts.ownTest,
