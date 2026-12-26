@@ -1,8 +1,9 @@
+import {execFileSync} from 'node:child_process';
 import {existsSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import type {Device} from '@e2e-dev/mobile';
 import {expect, type App} from 'e2e';
-import {appData, appExit, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
+import {appData, appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
 
 const OFF = {enabled: 'off'};
 
@@ -72,12 +73,16 @@ test('consent-accepted-remembered', async ({app, screen, collector, target, devi
   );
 });
 
-const storedFiles = (device: Device, target: string) =>
-  platformOf(target) === 'android'
-    ? inStorage(device, target, 'find . -type f').split('\n').filter(Boolean)
-    : readdirSync(path.join(appData(device, target), 'Library/Caches/opentelemetry'), {recursive: true, withFileTypes: true})
-        .filter(entry => entry.isFile())
-        .map(entry => path.join(entry.parentPath, entry.name));
+const storedFiles = (device: Device, target: string) => {
+  if (platformOf(target) === 'android') {
+    const {deviceId} = device.unstable_raw;
+    return execFileSync('adb', ['-s', deviceId, 'shell', `su 0 sh -c 'cd /data/data/${bundleIdOf(target)}/cache/opentelemetry 2>/dev/null && find . -type f || true'`], {encoding: 'utf8'}).split('\n').filter(Boolean);
+  }
+  const root = path.join(appData(device, target), 'Library/Caches/opentelemetry');
+  return existsSync(root)
+    ? readdirSync(root, {recursive: true, withFileTypes: true}).filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name))
+    : [];
+};
 
 const storedCrashes = (device: Device, target: string) => {
   if (platformOf(target) === 'android') return storedFiles(device, target);
