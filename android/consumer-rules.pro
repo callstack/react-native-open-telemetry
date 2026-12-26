@@ -5,4 +5,3 @@
 -dontwarn io.opentelemetry.javaagent.tooling.muzzle.NoMuzzle
 
 -keep class io.opentelemetry.sdk.resources.** { *; }
--keepclassmembers class io.opentelemetry.sdk.metrics.SdkMeterProvider { void setMeterConfigurator(...); }

@@ -26,8 +26,6 @@ import io.opentelemetry.sdk.metrics.data.MetricData
 import io.opentelemetry.sdk.metrics.export.AggregationTemporalitySelector
 import io.opentelemetry.sdk.metrics.export.MetricExporter
 import io.opentelemetry.sdk.metrics.export.PeriodicMetricReader
-import io.opentelemetry.sdk.metrics.internal.MeterConfig
-import io.opentelemetry.sdk.metrics.internal.SdkMeterProviderUtil
 import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SpanExporter
 import io.opentelemetry.sdk.resources.Resource
@@ -223,9 +221,6 @@ class OtelCore(private val config: CoreConfig, private val cacheDir: File, testM
     old?.discard()
     if (!enabled) deleteBuffers(cacheDir)
     sessions.setEnabled(enabled)
-    meterProvider?.let { provider ->
-      SdkMeterProviderUtil.setMeterConfigurator(provider) { if (enabled) MeterConfig.defaultConfig() else MeterConfig.disabled() }
-    }
   }
 
   fun handOff(spans: Array<SeamSpan>) {

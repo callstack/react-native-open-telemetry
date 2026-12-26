@@ -148,7 +148,7 @@ package final class OtelCore {
     } else {
       let reader = PeriodicMetricReaderBuilder(exporter: pipeline).setInterval(timeInterval: testMode ? 120 : 60).build()
       meterProvider = MeterProviderSdk.builder().registerMetricReader(reader: reader)
-        .registerView(selector: InstrumentSelector.builder().build(), view: viewRecordingWhileEnabled(sessions))
+        .registerView(selector: InstrumentSelector.builder().build(), view: View.builder().build())
         .setResource(resource: resource).setExemplarFilter(exemplarFilter: AlwaysOffFilter()).build()
     }
     let sampler = SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio))
