@@ -1,0 +1,91 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/render"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "name": "app.component.render",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "app.component.name",
+                  "value": {
+                    "stringValue": "OrderList"
+                  }
+                },
+                {
+                  "key": "app.component.phase",
+                  "value": {
+                    "stringValue": "mount"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0a000000000000000000000000000002",
+              "spanId": "0a00000000000002",
+              "name": "app.component.render",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "1000",
+              "attributes": [
+                {
+                  "key": "app.component.changed_props",
+                  "value": {
+                    "stringValue": "count"
+                  }
+                },
+                {
+                  "key": "app.component.name",
+                  "value": {
+                    "stringValue": "OrderList"
+                  }
+                },
+                {
+                  "key": "app.component.phase",
+                  "value": {
+                    "stringValue": "update"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

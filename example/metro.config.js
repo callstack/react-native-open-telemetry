@@ -1,5 +1,6 @@
 const path = require('path');
 const {getDefaultConfig, mergeConfig} = require('@react-native/metro-config');
+const {withInspector} = require('@callstack/inspector/metro');
 const {withOtel} = require('../metro');
 
 const root = path.resolve(__dirname, '..');
@@ -18,4 +19,4 @@ const config = {
   },
 };
 
-module.exports = withOtel(mergeConfig(getDefaultConfig(__dirname), config));
+module.exports = withInspector(withOtel(mergeConfig(getDefaultConfig(__dirname), config)), true);

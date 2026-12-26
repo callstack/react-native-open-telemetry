@@ -1,0 +1,1 @@
+export const TAG = '[react-native-open-telemetry]';

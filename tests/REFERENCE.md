@@ -398,6 +398,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `press-long` | a long press is a root span named by the visible text (`captureWidgetText`); spans in its handler are its children |
 | `press-text-input` | a tap that focuses a text field is not a press span |
 | `press-no-leak` | two presses with overlapping async work are two traces that share nothing |
+| `render-component` | a `RenderProfiler` mount and a tap-driven update are one `app.component.render` span each, the update carrying the changed prop keys; runs with the release `@callstack/inspector` shim, not on Expo |
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled |
 | `js-error-render` | an uncaught render error is reported exactly once |
 | `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in |

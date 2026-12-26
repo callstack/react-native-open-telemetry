@@ -77,6 +77,7 @@ const MS_PRECISION_SPAN = 'js.bundle';
 
 const LIVE_CLOCK_MIN_NANOS: Record<string, bigint> = {
   'react-native-open-telemetry/navigation': 1n,
+  'react-native-open-telemetry/render': 1n,
   'react-native-open-telemetry/user-action': 500_000_000n,
   [APP_START]: 1n,
   [START_SPANS]: 1n,

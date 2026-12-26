@@ -1,8 +1,9 @@
-import {useEffect, useRef, useState, type Dispatch, type SetStateAction} from 'react';
+import {useCallback, useEffect, memo, useRef, useState, type Dispatch, type SetStateAction} from 'react';
 import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
 import {getAppStart, markAppReady, setGlobalAttributes} from 'react-native-open-telemetry';
 import {UserActionInstrumentation, type UserActionInstrumentationConfig} from 'react-native-open-telemetry/user-action';
+import {RenderProfiler} from 'react-native-open-telemetry/render';
 import {getOtel} from '../../src/native/otel';
 import {at, type PressTargets, type ScenarioNavigation} from '../../tests/harness/scenario';
 import {allScenarios} from '../../tests/scenarios';
@@ -93,12 +94,21 @@ function RenderCrash(): null {
   throw new TypeError('render');
 }
 
+const ProbeTarget = memo(function ProbeTarget({count, onPress}: {count: number; onPress: () => void}) {
+  return (
+    <Pressable testID="render-target" onPress={onPress} style={styles.button}>
+      <Text>Tap render-target ({count})</Text>
+    </Pressable>
+  );
+});
+
 async function runScenario(
   name: string,
   onWait: (waiting: boolean) => void,
   navigation: ScenarioNavigation,
   renderCrash: () => void,
   showPressTargets: Dispatch<SetStateAction<PressTargets>>,
+  showRenderProbe: (name: string) => Promise<void>,
 ) {
   const s = allScenarios().find(x => x.name === name)!;
   const sdk = startSdk();
@@ -118,6 +128,7 @@ async function runScenario(
     navigation,
     renderCrash,
     pressed: pressed(showPressTargets),
+    rendered: showRenderProbe,
   });
   if (!NO_FLUSH.has(name)) await sdk.forceFlush();
 }
@@ -135,13 +146,27 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
   const [waiting, setWaiting] = useState(false);
   const [crashing, setCrashing] = useState(false);
   const [pressTargets, setPressTargets] = useState<PressTargets>({});
+  const [renderProbe, setRenderProbe] = useState<{name: string; count: number} | null>(null);
+  const finishRenderProbe = useRef<(() => void) | null>(null);
+  const probePress = useCallback(() => {
+    setRenderProbe(p => (p ? {...p, count: p.count + 1} : p));
+    finishRenderProbe.current?.();
+  }, []);
+  const rendered = useCallback(
+    (name: string) =>
+      new Promise<void>(resolve => {
+        finishRenderProbe.current = resolve;
+        setRenderProbe({name, count: 0});
+      }),
+    [],
+  );
   useEffect(() => {
     if (!running) return;
-    runScenario(running, setWaiting, navigation, () => setCrashing(true), setPressTargets).then(
+    runScenario(running, setWaiting, navigation, () => setCrashing(true), setPressTargets, rendered).then(
       () => setStatus('done'),
       e => setStatus(`error ${String(e)}`),
     ).finally(() => setRunning(null));
-  }, [running, navigation]);
+  }, [running, navigation, rendered]);
 
   const [globalSet, setGlobalSet] = useState(false);
   const setGlobal = () => {
@@ -166,6 +191,11 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
       {status === 'done' && <Text testID="scenario-done">done</Text>}
       {crashing && <RenderCrash />}
       {Object.entries(pressTargets).map(([id, target]) => <PressTarget key={id} id={id} {...target} />)}
+      {renderProbe && (
+        <RenderProfiler name={renderProbe.name}>
+          <ProbeTarget count={renderProbe.count} onPress={probePress} />
+        </RenderProfiler>
+      )}
       {waiting && <Text testID="waiting-background">waiting for background</Text>}
       {status.startsWith('error') && <Text testID="scenario-error">{status}</Text>}
       {TEST_MODE && (
