@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
+private val BATCH_FILE_NAME = Regex("\\d+")
 private const val FIRST_SEND_SECONDS = 1L
 private const val SEND_EVERY_SECONDS = 10L
 private const val SEND_TIMEOUT_SECONDS = 30L
@@ -34,6 +35,16 @@ private const val NEVER_EXPIRE_MILLIS = Long.MAX_VALUE / 2
 private fun storage() = FileStorageConfiguration.builder().setDeleteItemsOnIteration(false)
   .setMaxFileSize(MAX_BATCH_BYTES).setMaxFolderSize(EVICT_ABOVE_BYTES + MAX_BATCH_BYTES)
   .setMaxFileAgeForReadMillis(MAX_FILE_AGE_FOR_READ_MILLIS)
+
+private fun evictOldestBatches(folder: File) {
+  val batches = folder.listFiles { file -> file.isFile && BATCH_FILE_NAME.matches(file.name) }?.sortedBy { it.name } ?: return
+  var size = batches.sumOf { it.length() }
+  for (batch in batches) {
+    if (size <= EVICT_ABOVE_BYTES) break
+    val length = batch.length()
+    if (batch.delete()) size -= length
+  }
+}
 
 private val STORAGE = storage().build()
 private val CRASH_STORAGE = storage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS).build()
@@ -69,7 +80,7 @@ private class DiskBuffer<T : Any>(
   }
 
   fun store(items: Collection<T>): Boolean = try {
-    synchronized(openOrWrite) { openStorage().use { it.write(items).isSuccess } }.also { waitForNextFileName() }
+    synchronized(openOrWrite) { evictOldestBatches(folder); openStorage().use { it.write(items).isSuccess } }.also { waitForNextFileName() }
   } catch (e: Exception) {
     Log.w("RNOtel", "disk buffer unavailable", e)
     false
