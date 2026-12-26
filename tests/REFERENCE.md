@@ -296,6 +296,10 @@ old copy has `before-rerender` as its `app.widget.id`.
 
 `Pressability` and `PressResponder` are internals of React Native and react-native-web; the scenarios fail when they change.
 
+## Pulls
+
+`refresh-root` shows a refreshable list target, and the harness pulls it down from inside its box, as the scenario's `refreshes` names it. Only these scenarios enable `UserActionInstrumentation`. The pull fires `RefreshControl`'s `onRefresh` from the native gesture, so the span starts in JS when the pull releases and lasts only as long as the handler runs synchronously; `harness/normalize.ts` pins it to `0`/`0` because it never lasts the 500 ms a press does. `RefreshControl.prototype.render` is a React Native internal, like `Pressability`; the scenario fails when it changes. react-native-web's `RefreshControl` never calls `onRefresh`, so pulls are Android and iOS only.
+
 ## Failure scenarios
 
 Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `collector-down`,
@@ -398,6 +402,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `press-long` | a long press is a root span named by the visible text (`captureWidgetText`); spans in its handler are its children |
 | `press-text-input` | a tap that focuses a text field is not a press span |
 | `press-no-leak` | two presses with overlapping async work are two traces that share nothing |
+| `refresh-root` | a pull is one root span; spans in its `onRefresh`, also after `await`, are its children |
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled |
 | `js-error-render` | an uncaught render error is reported exactly once |
 | `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in |

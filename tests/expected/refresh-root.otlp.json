@@ -1,0 +1,118 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a000000000000000000000000000002",
+              "parentSpanId": "0a000000000000000000000000000001",
+              "name": "in_handler",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225600000100000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a000000000000000000000000000003",
+              "parentSpanId": "0a000000000000000000000000000001",
+              "name": "after_await",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000200000",
+              "endTimeUnixNano": "1767225600000300000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0a000000000000000000000000000002",
+              "spanId": "0a000000000000000000000000000004",
+              "name": "after_refresh",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000400000",
+              "endTimeUnixNano": "1767225600000500000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/user-action"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a000000000000000000000000000001",
+              "name": "app.widget.refresh",
+              "kind": 1,
+              "startTimeUnixNano": "0",
+              "endTimeUnixNano": "0",
+              "attributes": [
+                {
+                  "key": "app.widget.id",
+                  "value": {
+                    "stringValue": "refresh-target"
+                  }
+                },
+                {
+                  "key": "app.widget.name",
+                  "value": {
+                    "stringValue": "Feed"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

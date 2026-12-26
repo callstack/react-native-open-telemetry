@@ -1,10 +1,10 @@
 import {useEffect, useRef, useState, type Dispatch, type SetStateAction} from 'react';
-import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
 import {getAppStart, markAppReady, setGlobalAttributes} from 'react-native-open-telemetry';
 import {UserActionInstrumentation, type UserActionInstrumentationConfig} from 'react-native-open-telemetry/user-action';
 import {getOtel} from '../../src/native/otel';
-import {at, type PressTargets, type ScenarioNavigation} from '../../tests/harness/scenario';
+import {at, type PressTargets, type RefreshTargets, type ScenarioNavigation} from '../../tests/harness/scenario';
 import {allScenarios} from '../../tests/scenarios';
 import {startSdk} from './instrumentations';
 import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
@@ -59,6 +59,18 @@ const pressed = (show: Dispatch<SetStateAction<PressTargets>>) => async (targets
   );
 };
 
+const refreshed = (show: Dispatch<SetStateAction<RefreshTargets>>) => async (targets: RefreshTargets) => {
+  new UserActionInstrumentation().enable();
+  await Promise.all(
+    Object.entries(targets).map(
+      ([id, target]) =>
+        new Promise<void>(resolve =>
+          show(shown => ({...shown, [id]: {...target, onRefresh: () => target.onRefresh().then(resolve)}})),
+        ),
+    ),
+  );
+};
+
 function PressTarget({id, label, long, input, onPress: handlePress, effect}: PressTargets[string] & {id: string}) {
   const [rerendered, setRerendered] = useState(false);
   useEffect(() => setRerendered(true), []);
@@ -93,12 +105,36 @@ function RenderCrash(): null {
   throw new TypeError('render');
 }
 
+function RefreshTarget({id, label, onRefresh: handleRefresh}: RefreshTargets[string] & {id: string}) {
+  const [refreshing, setRefreshing] = useState(false);
+  return (
+    <ScrollView
+      testID={`${id}-scroll`}
+      style={styles.refresh}
+      refreshControl={
+        <RefreshControl
+          testID={id}
+          accessibilityLabel={label}
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            return handleRefresh().then(() => setRefreshing(false));
+          }}
+        />
+      }
+    >
+      <Text style={styles.tall}>Pull {id}</Text>
+    </ScrollView>
+  );
+}
+
 async function runScenario(
   name: string,
   onWait: (waiting: boolean) => void,
   navigation: ScenarioNavigation,
   renderCrash: () => void,
   showPressTargets: Dispatch<SetStateAction<PressTargets>>,
+  showRefreshTargets: Dispatch<SetStateAction<RefreshTargets>>,
 ) {
   const s = allScenarios().find(x => x.name === name)!;
   const sdk = startSdk();
@@ -118,6 +154,7 @@ async function runScenario(
     navigation,
     renderCrash,
     pressed: pressed(showPressTargets),
+    refreshed: refreshed(showRefreshTargets),
   });
   if (!NO_FLUSH.has(name)) await sdk.forceFlush();
 }
@@ -135,9 +172,10 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
   const [waiting, setWaiting] = useState(false);
   const [crashing, setCrashing] = useState(false);
   const [pressTargets, setPressTargets] = useState<PressTargets>({});
+  const [refreshTargets, setRefreshTargets] = useState<RefreshTargets>({});
   useEffect(() => {
     if (!running) return;
-    runScenario(running, setWaiting, navigation, () => setCrashing(true), setPressTargets).then(
+    runScenario(running, setWaiting, navigation, () => setCrashing(true), setPressTargets, setRefreshTargets).then(
       () => setStatus('done'),
       e => setStatus(`error ${String(e)}`),
     ).finally(() => setRunning(null));
@@ -166,6 +204,7 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
       {status === 'done' && <Text testID="scenario-done">done</Text>}
       {crashing && <RenderCrash />}
       {Object.entries(pressTargets).map(([id, target]) => <PressTarget key={id} id={id} {...target} />)}
+      {Object.entries(refreshTargets).map(([id, target]) => <RefreshTarget key={id} id={id} {...target} />)}
       {waiting && <Text testID="waiting-background">waiting for background</Text>}
       {status.startsWith('error') && <Text testID="scenario-error">{status}</Text>}
       {TEST_MODE && (
@@ -201,4 +240,6 @@ const styles = StyleSheet.create({
   chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 4},
   button: {padding: 4, backgroundColor: '#ddd'},
   chipText: {fontSize: 10},
+  refresh: {height: 300, backgroundColor: '#eee'},
+  tall: {height: 900},
 });

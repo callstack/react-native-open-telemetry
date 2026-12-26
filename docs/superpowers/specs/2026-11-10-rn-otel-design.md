@@ -1042,7 +1042,12 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
   instrumentation, whose `autoCapturedActions` option we add when someone needs to turn one action off;
   semconv makes `app.widget.name` opt-in, so by default it is only the accessibility label: visible text can hold personal data and has no length limit,
   so it needs `captureWidgetText: true`; `captureWidgetName: false` turns both off;
-  a long-press span starts after the hold, so it lasts as long as the user waited), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
+  a long-press span starts after the hold, so it lasts as long as the user waited), pull to refresh (built, #93: the same
+  instrumentation also wraps `RefreshControl.prototype.render` and swaps the element's `onRefresh` for a traced one, so a pull is
+  one root `app.widget.refresh` span with the `onRefresh` work nested under it, Android and iOS only because react-native-web's
+  `RefreshControl` never fires; the name is ours: semconv and the client-side registry define only click events,
+  and Sentry, Embrace and Datadog have no refresh span, so it extends the `app.widget.longpress` precedent with the same
+  `app.widget.id`/`app.widget.name` attributes), network (upstream XHR instrumentation + native OkHttp/URLSession, `traceparent` as
   the JS→native carrier), navigation (built, #39: `NavigationInstrumentation` in the optional
   `/navigation` subpath, its ref registered later because Expo Router only gives it from a hook, no navigation library imported; `@embrace-io/react-native-navigation`
   8.0.0 was tried and measures time on a screen, not a navigation), lifecycle

@@ -20,7 +20,7 @@ Best in class observability brought to React Native.
 * **Sampling** by session and by trace, with the same decision in JS and native
 * **App start and lifecycle** on Android and iOS: how long the native start took, and when the app went to the background and came back. [Measure](#app-start) the whole wait until your first screen
 * **Navigation** (optional): a span per navigation and `app.screen.name` on every later span, for React Navigation and Expo Router
-* **User actions** (optional): a trace per press and long press, with everything its handler starts inside it
+* **User actions** (optional): a trace per press, long press and pull to refresh, with everything its handler starts inside it
 * **Offline support** on Android and iOS: telemetry is stored on disk until it is sent, also across app launches
 * **Web**, **Android** and **iOS** support
 
@@ -485,7 +485,7 @@ The screen name is the path of route names, never param values: `Details`, `Main
 
 ### User actions (optional)
 
-`UserActionInstrumentation` starts a trace for every press and long press. Requests, navigations and spans started by `onPress` or `onLongPress`, also after an `await`, are part of it. Components rendered before the SDK starts are not covered.
+`UserActionInstrumentation` starts a trace for every press, long press and pull to refresh. Requests, navigations and spans started by `onPress`, `onLongPress` or `onRefresh`, also after an `await`, are part of it. Components rendered before the SDK starts are not covered.
 
 ```js
 import { startReactNativeSdk } from 'react-native-open-telemetry';
@@ -496,6 +496,8 @@ startReactNativeSdk({ instrumentations: [new UserActionInstrumentation()] });
 
 The `app.widget.click` span starts when the finger leaves the screen, `app.widget.longpress` when the hold completes. Both end when the handler returns, so they also show how long a busy JS thread kept the user waiting. Work that the handler awaits is in its child spans. When the handler throws, the span has the status `ERROR`. An `async` handler rejects after its span has ended, so that span keeps its status.
 
+`app.widget.refresh` starts when a `RefreshControl` pull releases and `onRefresh` runs, on Android and iOS; it ends when the handler returns like the others. Its widget is the list: `app.widget.id` is the `RefreshControl`'s `testID` and `app.widget.name` its accessibility label.
+
 `app.widget.id` is the `testID`. `app.widget.name` is the accessibility label. Components without one have no name, unless you also record their visible text:
 
 ```js
@@ -504,7 +506,7 @@ new UserActionInstrumentation({ captureWidgetText: true })
 
 That is all the text inside the component, so it can be long and contain personal data, such as a row with a person's name. If your accessibility labels contain personal data too, turn names off, visible text included, with `captureWidgetName: false`.
 
-It covers `Pressable`, `Button`, the `Touchable*` components and `Text`, also inside libraries that use them. Taps that focus a `TextInput` are not recorded.
+It covers `Pressable`, `Button`, the `Touchable*` components and `Text`, also inside libraries that use them, and `RefreshControl` pull to refresh. Taps that focus a `TextInput` are not recorded.
 
 ### 3. Connect JS and Native spans (optional)
 

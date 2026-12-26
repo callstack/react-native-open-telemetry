@@ -19,6 +19,12 @@ declare module 'react-native/Libraries/Components/TextInput/TextInputState' {
   export default TextInputState;
 }
 
+declare module 'react-native/Libraries/Components/RefreshControl/RefreshControl' {
+  import type {ReactElement} from 'react';
+  const RefreshControl: {prototype: {render(): ReactElement<any> | null}};
+  export default RefreshControl;
+}
+
 declare module 'react-native/Libraries/Pressability/Pressability' {
   const Pressability: {prototype: import('../user-action/UserActionInstrumentationBase').PressHandling};
   export default Pressability;

@@ -13,6 +13,7 @@ if (process.env.VERIFY_UPDATE === '1')
   throw new Error('tests/e2e is compare-only: unset VERIFY_UPDATE');
 
 const LONG_PRESS_MS = 2500;
+const PULL_MS = 800;
 const ANDROID_OPTION_FILES = '/sdcard/Android/data/opentelemetry.example/files/otel-';
 
 type LaunchOptions = Readonly<Record<string, string>>;
@@ -87,6 +88,13 @@ const restartOnResponsiveDevice = (app: App) =>
     return app.restart();
   });
 
+export async function pullToRefresh(screen: Screen, id: string) {
+  const box = await screen.getByTestId(`${id}-scroll`).boundingBox();
+  if (!box) throw new Error(`no box for the list of ${id}`);
+  const x = box.x + box.width / 2;
+  await screen.swipe({from: {x, y: box.y + 24}, to: {x, y: box.y + box.height - 24}, duration: PULL_MS});
+}
+
 export async function expectScenario(
   name: string,
   target: string,
@@ -108,6 +116,7 @@ export async function expectScenario(
     await button.tap();
     for (const id of s.taps) await screen.getByTestId(id).tap();
     for (const id of s.longPresses) await screen.getByTestId(id).longPress({duration: LONG_PRESS_MS});
+    for (const id of s.refreshes) await pullToRefresh(screen, id);
     await steps.afterTap?.();
     if (steps.crashes) await expect.poll(() => collector.received(), {timeout: 15_000}).toBeGreaterThan(0);
     else await expect(screen.getByTestId('scenario-done')).toBeVisible({timeout: steps.doneTimeout ?? 60_000});
