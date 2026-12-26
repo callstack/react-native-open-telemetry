@@ -10,7 +10,9 @@ export const isTestModeBuild = (): boolean => {
 
 const hex = (prefix: string, n: number, len: number) => prefix + String(n).padStart(len - prefix.length, '0');
 
-export const sequentialSessionId = (previousId?: string) => hex('0c', previousId ? Number(previousId.slice(2)) + 1 : 1, 32);
+let lastSession = 0;
+export const sequentialSessionId = (previousId?: string) =>
+  hex('0c', (lastSession = (previousId ? Number(previousId.slice(2)) : lastSession) + 1), 32);
 
 export const TEST_SESSION_TIMEOUTS = {backgroundInactivityTimeout: 2_000, maxLifetime: 30_000};
 

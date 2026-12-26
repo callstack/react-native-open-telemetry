@@ -18,7 +18,7 @@ class HybridOtel: HybridOtelSpec {
                  maxLifetime: $0.maxLifetime.map { $0 / 1000 },
                  sampleRatio: $0.sampleRatio ?? 1, traceRatio: $0.traceRatio ?? 1,
                  ignoreUrls: $0.ignoreUrls ?? [], propagateTraceHeaderCorsUrls: $0.propagateTraceHeaderCorsUrls ?? everyUrl,
-                 diskBuffering: $0.diskBuffering ?? true)
+                 diskBuffering: $0.diskBuffering ?? true, enabled: $0.enabled ?? true)
     })
     return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: r.traceRatio,
                           ignoreUrls: r.ignoreUrls, propagateTraceHeaderCorsUrls: r.propagateTraceHeaderCorsUrls,
@@ -51,7 +51,7 @@ class HybridOtel: HybridOtelSpec {
   }
 
   func getAppStart() throws -> SeamAppStart? {
-    guard let core = OtelCore.instance, !AppStart.startedInBackground, !core.sessions.leftForeground else { return nil }
+    guard let core = OtelCore.instance, !AppStart.startedInBackground, !core.sessions.startInterrupted else { return nil }
     return SeamAppStart(startTime: AppStart.startTime.timeIntervalSince1970 * 1000,
                         spanContext: core.appStart.spanContext.map {
                           SeamSpanContext(traceId: $0.traceId.hexString, spanId: $0.spanId.hexString,
@@ -66,12 +66,11 @@ class HybridOtel: HybridOtelSpec {
     return !Self.appReady
   }
 
-  func getSession() throws -> SeamSession {
-    guard let sessions = OtelCore.instance?.sessions else { throw RuntimeError.error(withMessage: "not initialized") }
-    let s = sessions.current()
-    return SeamSession(id: s.id, previousId: s.previousId, startTime: s.startTime.timeIntervalSince1970 * 1000,
-                       maxLifetime: sessions.maxLifetime * 1000, sampled: s.sampled)
+  func getSession() throws -> SeamSession? {
+    OtelCore.instance?.sessions.current().map { SeamSession(id: $0.id, previousId: $0.previousId, sampled: $0.sampled) }
   }
+
+  func setEnabled(enabled: Bool) throws { OtelCore.setEnabled(enabled) }
 
   func flush(timeoutMs: Double) throws -> Promise<Void> {
     Promise.parallel { OtelCore.instance?.flush(timeoutMs: timeoutMs) }

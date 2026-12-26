@@ -32,8 +32,9 @@ package final class AppLifecycle {
   private func enter(_ state: String) {
     guard state != self.state else { return }
     self.state = state
+    guard let session = core.sessions.current() else { return }
     let attributes = GlobalAttributes.shared.attributes
-      .merging(core.sessions.current().attributes) { $1 }
+      .merging(session.attributes) { $1 }
       .merging(["ios.app.state": .string(state)]) { $1 }
     let now = Date()
     core.handOffLogs([ReadableLogRecord(resource: core.resource, instrumentationScopeInfo: .init(name: "\(distroName)/lifecycle"),

@@ -13,10 +13,10 @@ private func matcher(_ patterns: [String]) -> (URLRequest) -> Bool {
   return { request in wildcards.contains { $0.evaluate(with: request.url?.absoluteString) } }
 }
 
-func traceNetwork(_ tracer: any Tracer, config: CoreConfig) -> URLSessionInstrumentation {
+func traceNetwork(_ tracer: any Tracer, config: CoreConfig, sessions: SessionTracker) -> URLSessionInstrumentation {
   let isIgnored = matcher(config.ignoreUrls + config.signals.map(\.url))
   return URLSessionInstrumentation(configuration: .init(
-    shouldInstrument: { !isOwnedByReactNative($0) && !isIgnored($0) },
+    shouldInstrument: { sessions.isEnabled && !isOwnedByReactNative($0) && !isIgnored($0) },
     shouldInjectTracingHeaders: matcher(config.propagateTraceHeaderCorsUrls),
     receivedError: { error, _, status, span in
       let error = error as NSError

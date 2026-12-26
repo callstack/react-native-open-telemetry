@@ -2,6 +2,7 @@ package com.callstack.otel
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +29,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 object RNOtel {
   private const val TAG = "RNOtel"
+  private const val ENABLED = "enabled"
+  private var choices: SharedPreferences? = null
+  private var choice: Boolean? = null
   private val observing = AtomicBoolean()
 
   @JvmStatic
@@ -43,8 +47,30 @@ object RNOtel {
     }
   }
 
+  @JvmStatic
+  fun enable() = setEnabled(true)
+
+  @JvmStatic
+  fun disable() = setEnabled(false)
+
+  @Synchronized
+  private fun setEnabled(enabled: Boolean) {
+    choice = enabled
+    storeChoice()
+    OtelCore.instance?.setEnabled(enabled)
+  }
+
+  private fun storeChoice() {
+    choice?.let { choices?.edit()?.putBoolean(ENABLED, it)?.commit() }
+  }
+
+  @Synchronized
   internal fun initialize(context: Context, config: CoreConfig?): InitResult {
-    val r = OtelCore.initialize(config, context.cacheDir, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
+    val saved = choices ?: context.getSharedPreferences("com.callstack.otel", Context.MODE_PRIVATE).also {
+      choices = it
+      storeChoice()
+    }
+    val r = OtelCore.initialize(config?.run { copy(enabled = saved.getBoolean(ENABLED, enabled)) }, context.cacheDir, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
     if (OtelCore.instance != null && observing.compareAndSet(false, true)) {
       OtelCore.instance?.reportCrashes(context)
       Handler(Looper.getMainLooper()).post {
@@ -94,7 +120,7 @@ object RNOtel {
 
   @JvmStatic
   fun callFactory(client: OkHttpClient): Call.Factory = Call.Factory { request ->
-    (OtelCore.instance?.network?.callFactoryFor(request.url.toString(), client) ?: client).newCall(request)
+    (OtelCore.instance?.takeIf { it.enabled }?.network?.callFactoryFor(request.url.toString(), client) ?: client).newCall(request)
   }
 
   @JvmStatic

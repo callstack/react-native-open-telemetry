@@ -3,9 +3,11 @@ import type {SdkHandle} from './config';
 
 export const noopMeterProvider: MeterProvider = {getMeter: createNoopMeter};
 
-export const noopHandle = (): SdkHandle => ({
+export const noopHandle = (setEnabled: (enabled: boolean) => void = () => {}): SdkHandle => ({
   tracerProvider: new ProxyTracerProvider(),
   meterProvider: noopMeterProvider,
+  enable: () => setEnabled(true),
+  disable: () => setEnabled(false),
   forceFlush: async () => {},
   shutdown: async () => {},
 });

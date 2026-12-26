@@ -7,7 +7,23 @@ import OpenTelemetrySdk
 package enum CrashReporting {
   package nonisolated(unsafe) static var jsReportedFatalError = false
 
+  nonisolated(unsafe) private static var isOn = false
+
+  static func stop() {
+    guard isOn else { return }
+    isOn = false
+    OpenTelemetry.registerLoggerProvider(loggerProvider: DefaultLoggerProvider.instance)
+    if let store = KSCrash.shared.reportStore {
+      for id in store.reportIDs {
+        store.deleteReport(with: id.int64Value)
+      }
+      store.cleanupOrphanedRunSidecars()
+    }
+    deleteBuffers("crashes/launches.json")
+  }
+
   static func start(in folder: URL, processor: LogRecordProcessor, resource: Resource, sessions: SessionTracker) {
+    isOn = true
     let config = KSCrashInstrumentationConfig()
     let launchesFile = folder.appendingPathComponent("launches.json")
     let stored = (try? JSONDecoder().decode([Launch].self, from: Data(contentsOf: launchesFile))) ?? []
@@ -18,12 +34,12 @@ package enum CrashReporting {
       .with(processors: [CrashProcessor(next: processor, sessions: sessions, launches: launches)]).build())
 
     config.installPath = folder.path
-    config.userInfoJSON = ["session.id": sessions.current().id]
+    config.userInfoJSON = sessions.current().map { ["session.id": $0.id] }
     config.monitors = [.machException, .signal, .cppException, .nsException]
     config.enableCompactBinaryImages = true
     config.maxStackTraceBytes = 100 * 1024
     config.willWriteReportCallback = { plan, _ in
-      if CrashReporting.jsReportedFatalError { plan.pointee.shouldWriteReport = false }
+      if CrashReporting.jsReportedFatalError || !CrashReporting.isOn { plan.pointee.shouldWriteReport = false }
     }
     KSCrashInstrumentation.install(config: config)
   }

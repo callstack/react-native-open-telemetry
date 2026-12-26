@@ -33,8 +33,9 @@ export interface SeamConfig {
   sampleRatio?: number; traceRatio?: number;
   ignoreUrls?: string[]; propagateTraceHeaderCorsUrls?: string[];
   diskBuffering?: boolean;
+  enabled?: boolean;
 }
-export interface SeamSession { id: string; previousId?: string; startTime: number; maxLifetime: number; sampled: boolean }
+export interface SeamSession { id: string; previousId?: string; sampled: boolean }
 export interface SeamAppStart { startTime: number; spanContext?: SeamSpanContext }
 export interface SeamInitResult {
   alreadyInitialized: boolean; testMode: boolean; traceRatio: number;
@@ -48,7 +49,8 @@ export interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> 
   flush(timeoutMs: number): Promise<void>;
   flushSync(timeoutMs: number): void;
   setGlobalAttributes(set: SeamAttribute[], remove: string[]): SeamAttribute[];
-  getSession(): SeamSession;
+  getSession(): SeamSession | undefined;
+  setEnabled(enabled: boolean): void;
   getAppStart(): SeamAppStart | undefined;
   claimAppReady(): boolean;
 }

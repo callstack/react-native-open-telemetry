@@ -218,10 +218,14 @@ namespace margelo::nitro::callstack::otel {
       return __vector;
     }(__result);
   }
-  SeamSession JHybridOtelSpec::getSession() {
+  std::optional<SeamSession> JHybridOtelSpec::getSession() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JSeamSession>()>("getSession");
     auto __result = method(_javaPart);
-    return __result->toCpp();
+    return __result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt;
+  }
+  void JHybridOtelSpec::setEnabled(bool enabled) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jboolean /* enabled */)>("setEnabled");
+    method(_javaPart, enabled);
   }
   std::optional<SeamAppStart> JHybridOtelSpec::getAppStart() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JSeamAppStart>()>("getAppStart");

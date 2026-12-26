@@ -5,10 +5,12 @@ import com.callstack.otel.RNOtel
 import java.io.File
 
 internal fun Application.startOtel() {
+  if (testOption("declined-before-start") != null) RNOtel.disable()
   RNOtel.start(this) {
     serviceName = "verify"
     serviceVersion = testOption("service-version")
     traceRatio = testOption("trace-ratio")?.toDouble() ?: 1.0
+    enabled = testOption("enabled") != "off"
     ignoreUrls = listOf("*/echo?ignored")
     testOption("propagate-urls")?.let { propagateTraceHeaderCorsUrls = listOf(it) }
     session { sampleRatio = testOption("session-sample-ratio")?.toDouble() ?: 1.0 }
@@ -23,6 +25,7 @@ internal fun Application.startOtel() {
       }
     }
   }
+  if (testOption("accepted-at-launch") != null) RNOtel.enable()
   RNOtel.tracer("opentelemetry.example")
 }
 

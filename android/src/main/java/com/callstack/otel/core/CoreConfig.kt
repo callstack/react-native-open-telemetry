@@ -21,6 +21,7 @@ data class CoreConfig(
   val ignoreUrls: List<String> = emptyList(),
   val propagateTraceHeaderCorsUrls: List<String> = EVERY_URL,
   val diskBuffering: Boolean = true,
+  val enabled: Boolean = true,
 )
 
 data class InitResult(

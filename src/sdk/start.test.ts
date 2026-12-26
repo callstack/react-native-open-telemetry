@@ -38,11 +38,13 @@ function fakeOtel({
   const spans: SeamSpan[] = [];
   const records: SeamLog[] = [];
   const handedMetrics: SeamScopeMetrics[] = [];
-  const session: SeamSession = {id: 's1', startTime: 0, maxLifetime: Infinity, sampled: true};
+  const session: SeamSession = {id: 's1', sampled: true};
+  let enabled = true;
   const otel = {
     getAppStart: jest.fn(() => ({startTime: Date.now() - 2_000, spanContext: {traceId: '0d'.repeat(16), spanId: '0d'.repeat(8), traceFlags: 1}})),
     claimAppReady: jest.fn(() => true),
-    getSession: jest.fn(() => ({...session})),
+    getSession: () => (enabled ? {...session} : undefined),
+    setEnabled: (on: boolean) => void (enabled = on),
     initialize(cfg?: SeamConfig) {
       calls.push(cfg);
       if (error) return {alreadyInitialized: initialized, ...resolved, error};
@@ -313,27 +315,39 @@ test('a span keeps the global value from its start, which overwrites its own sta
   ]);
 });
 
-test('JS spans carry the native session from their start; JS re-reads it on active and once the max lifetime passed', () => {
-  const {spans, otel, session} = fakeOtel({initialized: true});
-  Object.assign(session, {startTime: 1_000, maxLifetime: 500});
-  const now = jest.spyOn(Date, 'now').mockReturnValue(1_200);
+test('JS spans carry the native session from their start', () => {
+  const {spans, session} = fakeOtel({initialized: true});
   const tracer = startReactNativeSdk().tracerProvider.getTracer('t');
-  const onChange = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
-  tracer.startSpan('first').end();
-  Object.assign(session, {id: 's2', previousId: 's1', startTime: 1_250});
-  tracer.startSpan('still_first').end();
-  onChange('active');
-  tracer.startSpan('after_active').end();
-  Object.assign(session, {id: 's3', previousId: 's2', startTime: 1_750});
-  now.mockReturnValue(1_750);
-  tracer.startSpan('after_max_lifetime').end();
-  expect(spans.map(spanAttrs)).toEqual([
-    {'session.id': 's1'},
-    {'session.id': 's1'},
-    {'session.id': 's2', 'session.previous_id': 's1'},
-    {'session.id': 's3', 'session.previous_id': 's2'},
-  ]);
-  expect(otel.getSession).toHaveBeenCalledTimes(3);
+  const first = tracer.startSpan('first');
+  Object.assign(session, {id: 's2', previousId: 's1'});
+  first.end();
+  tracer.startSpan('second').end();
+  expect(spans.map(spanAttrs)).toEqual([{'session.id': 's1'}, {'session.id': 's2', 'session.previous_id': 's1'}]);
+});
+
+test('disable() stops JS spans, also under an open span; metric totals keep the off period; enable() resumes them', async () => {
+  const {spans, handedMetrics} = fakeOtel({initialized: true, metrics: true});
+  const h = startReactNativeSdk();
+  const tracer = h.tracerProvider.getTracer('t');
+  const taps = metrics.getMeter('m').createCounter('taps');
+  const open = trace.setSpan(ROOT_CONTEXT, tracer.startSpan('open'));
+  let route = 'secret';
+  metrics.getMeter('m').createObservableGauge('route').addCallback(r => r.observe(1, {route}));
+  taps.add(1);
+  h.disable();
+  await h.forceFlush();
+  route = 'cart';
+  taps.add(10);
+  tracer.startSpan('child_off', {}, open).end();
+  tracer.startSpan('root_off').end();
+  h.enable();
+  taps.add(1);
+  tracer.startSpan('on').end();
+  await h.forceFlush();
+  expect(spans.map(s => s.name)).toEqual(['on']);
+  const [onTaps, onRoute] = handedMetrics.flatMap(m => m.metrics);
+  expect(onTaps!.points.map(p => p.value)).toEqual([12]);
+  expect(onRoute!.points.map(p => p.attributes)).toEqual([[{key: 'route', value: 'cart'}]]);
 });
 
 describe('network', () => {
@@ -427,7 +441,7 @@ test('the sampling ratios and URL lists reach native', () => {
   expect(calls[0]).toMatchObject({sampleRatio: 0.25, traceRatio: 0, ...lists});
 });
 
-test.each([{traceRatio: 0}, {ignoreUrls: ['*']}, {propagateTraceHeaderCorsUrls: []}])(
+test.each([{traceRatio: 0}, {ignoreUrls: ['*']}, {propagateTraceHeaderCorsUrls: []}, {enabled: false}])(
   '%j given after a native-first init is ignored with a warning',
   config => {
     fakeOtel({initialized: true});
@@ -437,17 +451,14 @@ test.each([{traceRatio: 0}, {ignoreUrls: ['*']}, {propagateTraceHeaderCorsUrls: 
 );
 
 test.each([
-  [true, false, ['stale_root', 'child_of_open', 'open']],
+  [true, false, ['child_of_open', 'open']],
   [false, true, ['new_root']],
 ])('a trace keeps the decision of the session it started in (%s, then %s)', (first, second, exported) => {
   const {spans, session} = fakeOtel({initialized: true});
   session.sampled = first;
   const tracer = startReactNativeSdk().tracerProvider.getTracer('t');
-  const onChange = jest.mocked(AppState.addEventListener).mock.calls.at(-1)![1];
   const open = tracer.startSpan('open');
   Object.assign(session, {id: 's2', previousId: 's1', sampled: second});
-  tracer.startSpan('stale_root').end();
-  onChange('active');
   tracer.startSpan('new_root').end();
   tracer.startSpan('child_of_open', {}, trace.setSpan(ROOT_CONTEXT, open)).end();
   open.end();

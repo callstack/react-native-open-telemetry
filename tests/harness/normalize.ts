@@ -116,13 +116,18 @@ const pinClock = (time: string | undefined) => (Number(time) > 0 ? 'now' : time)
 
 const MAIN_THREAD_IMAGE = /\nBinary Images:\n[^]*\bUIKitCore \S+ +<[0-9a-f]{32}>/;
 
+const CRASH_METADATA_WIPED = /^(?:Hardware Model|Process|Path|Identifier|Version|Code Type|Role|Parent Process|OS Version):\s+\(null\)/m;
+
 const measured = () => ({stringValue: 'measured'});
 
 const LOG_PINS: Record<string, (v: any) => any> = {
   'battery.percent': measured,
   'heap.free': measured,
   'storage.free': measured,
-  'exception.stacktrace': v => (v.stringValue ? {stringValue: MAIN_THREAD_IMAGE.test(v.stringValue) ? 'stack with binary images' : 'stack'} : v),
+  'exception.stacktrace': v =>
+    (v.stringValue
+      ? {stringValue: CRASH_METADATA_WIPED.test(v.stringValue) ? 'stack without metadata' : MAIN_THREAD_IMAGE.test(v.stringValue) ? 'stack with binary images' : 'stack'}
+      : v),
   'exception.message': v => (v.stringValue ? {stringValue: v.stringValue.replace(/ at \S+ \+ \d+$/, ' at app + offset')} : v),
 };
 

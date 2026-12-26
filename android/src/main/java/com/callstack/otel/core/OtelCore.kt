@@ -30,7 +30,10 @@ import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SpanExporter
 import io.opentelemetry.sdk.resources.Resource
 import io.opentelemetry.sdk.trace.IdGenerator
+import io.opentelemetry.sdk.trace.ReadWriteSpan
+import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SdkTracerProvider
+import io.opentelemetry.sdk.trace.SpanProcessor
 import io.opentelemetry.sdk.trace.export.BatchSpanProcessor
 import io.opentelemetry.sdk.trace.samplers.Sampler
 import java.io.File
@@ -88,21 +91,7 @@ private val platformAttributes = Attributes.builder()
   .put("device.model.identifier", Build.MODEL)
   .build()
 
-class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
-  val resource: Resource = Resource.getDefault().merge(
-    Resource.create(
-      platformAttributes.toBuilder()
-        .putAll(config.resourceAttributes)
-        .put("service.name", config.serviceName)
-        .apply { config.serviceVersion?.let { put("service.version", it) } }
-        .put("telemetry.distro.name", DISTRO_NAME)
-        .put("telemetry.distro.version", distroVersion)
-        .build(),
-    ),
-  )
-
-  private val bufferDir = File(cacheDir, "opentelemetry")
-
+private class Pipeline(config: CoreConfig, bufferDir: File, resource: Resource, testMode: Boolean) {
   private val spanExporter = config.traces?.let { traces ->
     val http = LazyExporter {
       OtlpHttpSpanExporter.builder().setEndpoint(traces.url).setHeaders { traces.headers }.build()
@@ -117,32 +106,79 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     if (config.diskBuffering) BufferedLogExporter(bufferDir, http) else http
   }
 
-  private val metricExporter = config.metrics?.let { metrics ->
+  val metricExporter = config.metrics?.let { metrics ->
     val http = LazyMetricExporter {
       OtlpHttpMetricExporter.builder().setEndpoint(metrics.url).setHeaders { metrics.headers }.build()
     }
     if (config.diskBuffering) BufferedMetricExporter(bufferDir, http) else http
   }
 
-  private val bsp = spanExporter?.let {
+  val spans = spanExporter?.let {
     BatchSpanProcessor.builder(it)
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
   }
 
-  private val loggerProvider: SdkLoggerProvider? = logExporter?.let {
+  val loggerProvider: SdkLoggerProvider? = logExporter?.let {
     SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(
       BatchLogRecordProcessor.builder(it)
         .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
     ).build()
   }
 
+  val crashes: SdkLoggerProvider? = (logExporter as? BufferedLogExporter)?.let {
+    SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(crashesForNextLaunch(bufferDir, it)).build()
+  }
+
+  fun flushExporters() = CompletableResultCode.ofAll(listOfNotNull(spanExporter?.flush(), logExporter?.flush()))
+
+  fun discard() {
+    spanExporter?.shutdown()
+    logExporter?.shutdown()
+    metricExporter?.shutdown()
+    spans?.shutdown()
+    loggerProvider?.shutdown()
+    crashes?.shutdown()
+  }
+}
+
+private class PipelineSpanProcessor(private val pipeline: () -> Pipeline?) : SpanProcessor {
+  override fun onStart(parentContext: Context, span: ReadWriteSpan) {}
+  override fun isStartRequired() = false
+  override fun onEnd(span: ReadableSpan) { pipeline()?.spans?.onEnd(span) }
+  override fun isEndRequired() = true
+  override fun forceFlush(): CompletableResultCode = pipeline()?.spans?.forceFlush() ?: CompletableResultCode.ofSuccess()
+}
+
+private class PipelineMetricExporter(private val pipeline: () -> Pipeline?) :
+  MetricExporter, AggregationTemporalitySelector by AggregationTemporalitySelector.alwaysCumulative() {
+  override fun export(metrics: Collection<MetricData>) = pipeline()?.metricExporter?.export(metrics) ?: CompletableResultCode.ofSuccess()
+  override fun flush(): CompletableResultCode = pipeline()?.metricExporter?.flush() ?: CompletableResultCode.ofSuccess()
+  override fun shutdown(): CompletableResultCode = CompletableResultCode.ofSuccess()
+}
+
+class OtelCore(private val config: CoreConfig, private val cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
+  val resource: Resource = Resource.getDefault().merge(
+    Resource.create(
+      platformAttributes.toBuilder()
+        .putAll(config.resourceAttributes)
+        .put("service.name", config.serviceName)
+        .apply { config.serviceVersion?.let { put("service.version", it) } }
+        .put("telemetry.distro.name", DISTRO_NAME)
+        .put("telemetry.distro.version", distroVersion)
+        .build(),
+    ),
+  )
+
+  private val openPipeline = { Pipeline(config, File(cacheDir, "opentelemetry"), resource, testMode) }
+  @Volatile private var pipeline: Pipeline? = null
+
   private val jsMetrics = JsMetrics()
 
-  val meterProvider: SdkMeterProvider? = metricExporter?.let {
+  val meterProvider: SdkMeterProvider? = config.metrics?.let {
     SdkMeterProvider.builder().setResource(resource).setExemplarFilter(ExemplarFilter.alwaysOff())
       .registerMetricProducer(jsMetrics)
       .registerMetricReader(
-        PeriodicMetricReader.builder(it).setInternalTelemetryVersion(InternalTelemetryVersion.LEGACY)
+        PeriodicMetricReader.builder(PipelineMetricExporter { pipeline }).setInternalTelemetryVersion(InternalTelemetryVersion.LEGACY)
           .apply { if (testMode) setInterval(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
       ).build()
   }
@@ -155,14 +191,14 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
 
-  private val sampler = Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio)))
+  private val sampler = SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio))
 
   private fun tracerProviderBuilder() = SdkTracerProvider.builder()
     .setResource(resource)
     .setSampler(sampler)
     .addSpanProcessor(GlobalAttributes)
     .addSpanProcessor(sessions)
-    .apply { bsp?.let(::addSpanProcessor) }
+    .addSpanProcessor(PipelineSpanProcessor { pipeline })
 
   val tracerProvider: SdkTracerProvider = tracerProviderBuilder()
     .apply { if (testMode) setIdGenerator(SequentialIds("0b")) }
@@ -172,12 +208,27 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
 
   val network by lazy { NetworkTracing(tracerProvider, config.ignoreUrls, config.propagateTraceHeaderCorsUrls) }
 
+  val enabled get() = pipeline != null
+
+  init {
+    setEnabled(config.enabled)
+  }
+
+  @Synchronized fun setEnabled(enabled: Boolean) {
+    if (enabled && this.enabled) return
+    val old = pipeline
+    pipeline = if (enabled) openPipeline() else null
+    old?.discard()
+    if (!enabled) deleteBuffers(cacheDir)
+    sessions.setEnabled(enabled)
+  }
+
   fun handOff(spans: Array<SeamSpan>) {
-    bsp?.let { for (s in spans) it.onEnd(JsSpanData(s, resource)) }
+    pipeline?.spans?.let { for (s in spans) it.onEnd(JsSpanData(s, resource)) }
   }
 
   fun handOffLogs(logs: Array<SeamLog>) {
-    val provider = loggerProvider ?: return
+    val provider = pipeline?.loggerProvider ?: return
     for (log in logs) {
       val scope = log.scope
       provider.loggerBuilder(scope.name)
@@ -195,25 +246,24 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
   }
 
   fun handOffMetrics(metrics: Array<SeamScopeMetrics>) {
-    val provider = meterProvider ?: return
+    val provider = meterProvider?.takeIf { enabled } ?: return
     jsMetrics.add(metrics)
     provider.forceFlush()
   }
 
   fun reportCrashes(context: AndroidContext) {
-    val logs = logExporter as? BufferedLogExporter ?: return
-    val crashes = SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(crashesForNextLaunch(bufferDir, logs)).build()
-    CrashReporting.install(context, crashes, sessions)
+    if (config.logs != null && config.diskBuffering) CrashReporting.install(context, { pipeline?.crashes }, sessions)
   }
 
   fun emitAppState(state: String) {
-    val logger = loggerProvider?.get("$DISTRO_NAME/lifecycle") ?: return
+    val logger = pipeline?.loggerProvider?.get("$DISTRO_NAME/lifecycle") ?: return
+    val session = sessions.current() ?: return
     logger.logRecordBuilder()
       .setContext(Context.root())
       .setTimestamp(DeviceClock.now(), TimeUnit.NANOSECONDS)
       .setEventName("device.app.lifecycle")
       .setAllAttributes(GlobalAttributes.current)
-      .setAllAttributes(sessions.current().attributes)
+      .setAllAttributes(session.attributes)
       .setAttribute("android.app.state", state)
       .emit()
   }
@@ -222,13 +272,12 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     Severity.entries.firstOrNull { it.severityNumber == number } ?: Severity.UNDEFINED_SEVERITY_NUMBER
 
   fun forceFlush(): CompletableResultCode =
-    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), loggerProvider?.forceFlush(), meterProvider?.forceFlush()))
+    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), pipeline?.loggerProvider?.forceFlush(), meterProvider?.forceFlush()))
 
   fun flush(timeoutMs: Long) {
     val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
     forceFlush().join(timeoutMs, TimeUnit.MILLISECONDS)
-    CompletableResultCode.ofAll(listOfNotNull(spanExporter?.flush(), logExporter?.flush()))
-      .join(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
+    pipeline?.flushExporters()?.join(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
   }
 
   companion object {
@@ -245,7 +294,7 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
       state?.let { return it.copy(alreadyInitialized = true) }
       if (config == null) return InitResult(false, testMode, "not initialized: no config")
       val err = validateExport(config) ?: validateTraceRatio(config.traceRatio)
-      if (!config.diskBuffering) deleteBuffers(cacheDir)
+      if (!config.enabled || !config.diskBuffering) deleteBuffers(cacheDir)
       else if (err == null) deleteSignalBuffers(cacheDir, config)
       val result = InitResult(
         false, testMode, err, config.traceRatio, config.ignoreUrls, config.propagateTraceHeaderCorsUrls,

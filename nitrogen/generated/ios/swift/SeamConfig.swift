@@ -18,7 +18,7 @@ public extension SeamConfig {
   /**
    * Create a new instance of `SeamConfig`.
    */
-  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?, diskBuffering: Bool?) {
+  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?, diskBuffering: Bool?, enabled: Bool?) {
     self.init(std.string(serviceName), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = serviceVersion {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -99,6 +99,12 @@ public extension SeamConfig {
       }
     }(), { () -> bridge.std__optional_bool_ in
       if let __unwrappedValue = diskBuffering {
+        return bridge.create_std__optional_bool_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_bool_ in
+      if let __unwrappedValue = enabled {
         return bridge.create_std__optional_bool_(__unwrappedValue)
       } else {
         return .init()
@@ -220,6 +226,18 @@ public extension SeamConfig {
     return { () -> Bool? in
       if bridge.has_value_std__optional_bool_(self.__diskBuffering) {
         let __unwrapped = bridge.get_std__optional_bool_(self.__diskBuffering)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var enabled: Bool? {
+    return { () -> Bool? in
+      if bridge.has_value_std__optional_bool_(self.__enabled) {
+        let __unwrapped = bridge.get_std__optional_bool_(self.__enabled)
         return __unwrapped
       } else {
         return nil

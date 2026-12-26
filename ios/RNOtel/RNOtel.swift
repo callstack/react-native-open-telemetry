@@ -13,7 +13,7 @@ public enum RNOtel {
     configure(c)
     let r = initialize(c.toCore())
     if let err = r.error, !r.alreadyInitialized { NSLog("RNOtel init failed; telemetry is off: %@", err) }
-    if !r.alreadyInitialized, let core = OtelCore.instance { core.appStart.install(appTracerProvider: core.tracerProvider) }
+    if !r.alreadyInitialized, let core = OtelCore.instance { core.appStart.install(appTracerProvider: core.tracerProvider, enabled: core.sessions.isEnabled) }
   }
 
   package static func initialize(_ config: CoreConfig?) -> InitResult {
@@ -21,6 +21,10 @@ public enum RNOtel {
     if !r.alreadyInitialized, let core = OtelCore.instance { AppLifecycle(core: core).observe() }
     return r
   }
+
+  public static func enable() { OtelCore.setEnabled(true) }
+
+  public static func disable() { OtelCore.setEnabled(false) }
 
   public static func tracer(_ name: String, version: String? = nil) -> any Tracer {
     guard let p = OtelCore.instance?.tracerProvider else { return DefaultTracer.instance }

@@ -65,6 +65,8 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<jni::JArrayClass<jni::JString>> propagateTraceHeaderCorsUrls = this->getFieldValue(fieldPropagateTraceHeaderCorsUrls);
       static const auto fieldDiskBuffering = clazz->getField<jni::JBoolean>("diskBuffering");
       jni::local_ref<jni::JBoolean> diskBuffering = this->getFieldValue(fieldDiskBuffering);
+      static const auto fieldEnabled = clazz->getField<jni::JBoolean>("enabled");
+      jni::local_ref<jni::JBoolean> enabled = this->getFieldValue(fieldEnabled);
       return SeamConfig(
         serviceName->toStdString(),
         serviceVersion != nullptr ? std::make_optional(serviceVersion->toStdString()) : std::nullopt,
@@ -105,7 +107,8 @@ namespace margelo::nitro::callstack::otel {
           }
           return __vector;
         }(propagateTraceHeaderCorsUrls)) : std::nullopt,
-        diskBuffering != nullptr ? std::make_optional(static_cast<bool>(diskBuffering->value())) : std::nullopt
+        diskBuffering != nullptr ? std::make_optional(static_cast<bool>(diskBuffering->value())) : std::nullopt,
+        enabled != nullptr ? std::make_optional(static_cast<bool>(enabled->value())) : std::nullopt
       );
     }
 
@@ -115,7 +118,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamConfig::javaobject> fromCpp(const SeamConfig& value) {
-      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamSignal>, jni::alias_ref<JSeamSignal>, jni::alias_ref<JSeamSignal>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JBoolean>);
+      using JSignature = JSeamConfig(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamSignal>, jni::alias_ref<JSeamSignal>, jni::alias_ref<JSeamSignal>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JBoolean>, jni::alias_ref<jni::JBoolean>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -159,7 +162,8 @@ namespace margelo::nitro::callstack::otel {
           }
           return __array;
         }(value.propagateTraceHeaderCorsUrls.value()) : nullptr,
-        value.diskBuffering.has_value() ? jni::JBoolean::valueOf(value.diskBuffering.value()) : nullptr
+        value.diskBuffering.has_value() ? jni::JBoolean::valueOf(value.diskBuffering.value()) : nullptr,
+        value.enabled.has_value() ? jni::JBoolean::valueOf(value.enabled.value()) : nullptr
       );
     }
   };

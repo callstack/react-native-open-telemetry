@@ -26,12 +26,6 @@ data class SeamSession(
   val previousId: String?,
   @DoNotStrip
   @Keep
-  val startTime: Double,
-  @DoNotStrip
-  @Keep
-  val maxLifetime: Double,
-  @DoNotStrip
-  @Keep
   val sampled: Boolean
 ) {
   /* primary constructor */
@@ -41,8 +35,6 @@ data class SeamSession(
     if (other !is SeamSession) return false
     return Objects.deepEquals(this.id, other.id)
       && Objects.deepEquals(this.previousId, other.previousId)
-      && Objects.deepEquals(this.startTime, other.startTime)
-      && Objects.deepEquals(this.maxLifetime, other.maxLifetime)
       && Objects.deepEquals(this.sampled, other.sampled)
   }
 
@@ -50,8 +42,6 @@ data class SeamSession(
     return arrayOf<Any?>(
       id,
       previousId,
-      startTime,
-      maxLifetime,
       sampled
     ).contentDeepHashCode()
   }
@@ -64,8 +54,8 @@ data class SeamSession(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(id: String, previousId: String?, startTime: Double, maxLifetime: Double, sampled: Boolean): SeamSession {
-      return SeamSession(id, previousId, startTime, maxLifetime, sampled)
+    private fun fromCpp(id: String, previousId: String?, sampled: Boolean): SeamSession {
+      return SeamSession(id, previousId, sampled)
     }
   }
 }

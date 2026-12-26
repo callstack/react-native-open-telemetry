@@ -6,6 +6,7 @@ import OpenTelemetrySdk
 import UIKit
 
 private let lifecycleScope = "io.opentelemetry.lifecycle"
+private let launchSpan = "app.start"
 
 private final class ReservedIds: IdGenerator, @unchecked Sendable {
   let traceId: TraceId
@@ -45,26 +46,41 @@ private struct GlobalTracerProvider: TracerProvider {
   }
 }
 
+private final class LaunchSampler: Sampler {
+  let next: any Sampler
+  nonisolated(unsafe) var dropsLaunch = false
+  init(_ next: any Sampler) { self.next = next }
+
+  func shouldSample(parentContext: SpanContext?, traceId: TraceId, name: String, kind: SpanKind,
+                    attributes: [String: AttributeValue], parentLinks: [SpanData.Link]) -> any Decision {
+    (dropsLaunch && name == launchSpan ? Samplers.alwaysOff : next)
+      .shouldSample(parentContext: parentContext, traceId: traceId, name: name, kind: kind, attributes: attributes, parentLinks: parentLinks)
+  }
+
+  var description: String { next.description }
+}
+
 package final class AppStart {
   private let ids: ReservedIds
   private let tracerProvider: TracerProviderSdk
-  private let sampler: any Sampler
+  private let sampler: LaunchSampler
   private var reservedContext: SpanContext?
   package var spanContext: SpanContext? { OpenTelemetry.instance.tracerProvider is GlobalTracerProvider ? reservedContext : nil }
 
   init(provider: TracerProviderBuilder, ids: any IdGenerator, sampler: any Sampler) {
     self.ids = ReservedIds(ids)
-    self.sampler = sampler
-    tracerProvider = provider.with(idGenerator: self.ids).build()
+    self.sampler = LaunchSampler(sampler)
+    tracerProvider = provider.with(sampler: self.sampler).with(idGenerator: self.ids).build()
   }
 
-  package func install(appTracerProvider: any TracerProvider) {
+  package func install(appTracerProvider: any TracerProvider, enabled: Bool) {
+    sampler.dropsLaunch = !enabled
     guard OpenTelemetry.instance.tracerProvider is DefaultTracerProvider else { return }
     OpenTelemetry.registerTracerProvider(tracerProvider: GlobalTracerProvider(lifecycle: tracerProvider, app: appTracerProvider))
     let launchMissed = UIApplication.shared.applicationState == .active
     MincoreLaunchInstrumentation.install()
     if launchMissed { return }
-    let decision = sampler.shouldSample(parentContext: nil, traceId: ids.traceId, name: "app.start", kind: .internal, attributes: [:], parentLinks: [])
+    let decision = sampler.shouldSample(parentContext: nil, traceId: ids.traceId, name: launchSpan, kind: .internal, attributes: [:], parentLinks: [])
     reservedContext = SpanContext.create(traceId: ids.traceId, spanId: ids.spanId, traceFlags: TraceFlags().settingIsSampled(decision.isSampled),
                                          traceState: TraceState())
   }

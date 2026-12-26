@@ -6,7 +6,7 @@ import '../setup';
 import {NativeHandOffProcessor} from '../handoff/NativeHandOffProcessor';
 import {attrs} from '../handoff/toSeamSpan';
 import {sequentialIds} from '../internal/testMode';
-import type {Otel, SeamConfig, SeamSignal} from '../native/Otel.nitro';
+import type {SeamConfig, SeamSignal} from '../native/Otel.nitro';
 import {getOtel} from '../native/otel';
 import {attachAppStart} from './appStart';
 import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
@@ -14,7 +14,7 @@ import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './conf
 import {reportErrors} from './errors';
 import {createMeterProvider} from './metrics';
 import {noopHandle} from './noop';
-import {sessionProcessor, sessionSampler, type Session} from './session';
+import {sessionProcessor, sessionSampler} from './session';
 import {register, startOnce, TAG} from './shared';
 
 const toSeamSignal = ({url, headers}: SignalExport): SeamSignal => ({url, headers: attrs(headers)});
@@ -34,21 +34,11 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
     ...(c.ignoreUrls ? {ignoreUrls: c.ignoreUrls} : {}),
     ...(c.propagateTraceHeaderCorsUrls ? {propagateTraceHeaderCorsUrls: c.propagateTraceHeaderCorsUrls} : {}),
     ...(c.diskBuffering?.enabled !== undefined ? {diskBuffering: c.diskBuffering.enabled} : {}),
+    ...(c.enabled !== undefined ? {enabled: c.enabled} : {}),
   };
 }
 
 const FATAL_FLUSH_TIMEOUT_MS = 2000;
-
-function nativeSession(native: Otel): () => Session {
-  let s = native.getSession();
-  AppState.addEventListener('change', state => {
-    if (state === 'active') s = native.getSession();
-  });
-  return () => {
-    if (Date.now() >= s.startTime + s.maxLifetime) s = native.getSession();
-    return s;
-  };
-}
 
 function start(config: SdkConfig | undefined): SdkHandle {
   let native;
@@ -62,18 +52,19 @@ function start(config: SdkConfig | undefined): SdkHandle {
     console.error(`${TAG} native module not found (Expo Go or a build without it); telemetry is off.`);
     return noopHandle();
   }
+  const setEnabled = (enabled: boolean) => native.setEnabled(enabled);
   const seam = config && toSeamConfig(config);
   const result = native.initialize(seam);
   if (result.error) {
-    if (result.alreadyInitialized) return noopHandle();
+    if (result.alreadyInitialized) return noopHandle(setEnabled);
     if (config && !seam) {
       console.error(`${TAG} serviceName and a url in exportConfig.traces, logs or metrics are required to initialize native; telemetry is off.`);
     } else {
       console.error(`${TAG} native init failed; telemetry is off: ${result.error}`);
     }
-    return noopHandle();
+    return noopHandle(setEnabled);
   }
-  const ignored = (['exportConfig', 'session', 'traceRatio', 'ignoreUrls', 'propagateTraceHeaderCorsUrls', 'diskBuffering'] as const)
+  const ignored = (['exportConfig', 'session', 'traceRatio', 'ignoreUrls', 'propagateTraceHeaderCorsUrls', 'diskBuffering', 'enabled'] as const)
     .filter(key => config?.[key] !== undefined);
   if (result.alreadyInitialized && ignored.length > 0) {
     console.warn(`${TAG} native was initialized first; ignored from JS: ${ignored.join(', ')}.`);
@@ -81,7 +72,8 @@ function start(config: SdkConfig | undefined): SdkHandle {
 
   attachGlobalAttributes(native);
   attachAppStart(native);
-  const session = nativeSession(native);
+  const session = () => native.getSession();
+  const isEnabled = () => session() !== undefined;
   const stampSession = sessionProcessor(session);
   const handOff = new NativeHandOffProcessor(native);
   const provider = new TracerProvider({
@@ -103,12 +95,12 @@ function start(config: SdkConfig | undefined): SdkHandle {
     });
     reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
   }
-  const meterProvider = result.metrics ? createMeterProvider(handOff, emptyResource(), result.testMode) : undefined;
+  const meterProvider = result.metrics ? createMeterProvider(handOff, emptyResource(), result.testMode, isEnabled) : undefined;
   if (meterProvider)
     AppState.addEventListener('change', state => {
       if (state === 'background') void meterProvider.forceFlush();
     });
-  return register(provider, result, config?.instrumentations, loggerProvider, meterProvider);
+  return register(provider, result, isEnabled, setEnabled, config?.instrumentations, loggerProvider, meterProvider);
 }
 
 export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);
