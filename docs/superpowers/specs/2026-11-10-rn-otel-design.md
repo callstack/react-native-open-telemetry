@@ -1034,8 +1034,9 @@ aggregation or encoding.
 Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
 
 ## 10. v1 backlog
-- Spike: Nitro call cost on Android, Kotlin vs C++ HybridObject; context patch overhead on a
-  low-end Android device (spike numbers are from an M-series Mac).
+- Spikes (done): Nitro call cost on Android, Kotlin vs C++ HybridObject (#35); context patch overhead on a low-end Android
+  device (#36). The patch adds ~0.2–0.3 µs per intercepted call on both an M-series Mac and a 1-core Android emulator
+  (release+Hermes); installing it is 8 µs, the ~30 ms cold cost is OTel module evaluation, not the patch. Nothing changed.
 - Instrumentations: user actions (presses and long presses built, #37: `UserActionInstrumentation` in the optional `/user-action`
   subpath, wraps the handler inside React Native's `Pressability` and react-native-web's `PressResponder`; the JSX
   runtime was tried and gives two spans when a component wraps `onPress`; named after OpenTelemetry's browser
@@ -1070,6 +1071,14 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
   ~0.15–0.3 µs per await on an M-series Mac. The naive await plugin gave wrong parents
   (ROOT work seen as an interaction). Native `await` on current Hermes still calls a patched
   `then`; Hermes main commit `a9d054c8c9` will change that.
+- Context patch on Android (emulator, 1 core, 2 GB, Android 16, release+Hermes, #36): the same
+  ~0.2–0.3 µs held — +275 ns per awaited continuation under an active context (423 → 698 ns,
+  1.65× over the unpatched baseline), +200 ns on the root fast path, +274–324 ns per timer
+  schedule, +930 ns per `queueMicrotask` (worst ratio, <1 µs absolute). A press shape is
+  dominated by ~16.6 ms `setTimeout` latency there and the patch adds <0.1%. `installContextPatch`
+  itself is 8 µs warm. An arm64 emulator on an M4 Pro cannot slow the CPU, so these absolute ns
+  are the fast end of the range; the ratios are engine-level and stable, the absolute numbers
+  scale with single-core slowness.
 - Prior art: Sentry RN (JS spans + native envelope transport, native init with JS fallback,
   no async context), Embrace RN (OTel API facade over native spans, async `spanContext`,
   stack context only), OTel demo RN app (`StackContextManager`, CORS-regex hack),
