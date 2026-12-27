@@ -34,6 +34,13 @@ public enum RNOtel {
     return builder.build()
   }
 
+  public static func logger(_ name: String, version: String? = nil) -> any Logger {
+    guard let core = OtelCore.instance, core.hasLogs else {
+      return DefaultLoggerProvider.instance.get(instrumentationScopeName: name)
+    }
+    return CoreLogger(core: core, name: name, version: version)
+  }
+
   public static func setGlobalAttributes(_ attributes: [String: AttributeValue]) {
     GlobalAttributes.shared.update(set: attributes, remove: [])
   }

@@ -91,6 +91,12 @@ namespace margelo::nitro::callstack::testnative {
         std::rethrow_exception(__result.error());
       }
     }
+    inline void log(const std::string& scope, const std::string& body) override {
+      auto __result = _swiftPart.log(scope, body);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
     inline void reload() override {
       auto __result = _swiftPart.reload();
       if (__result.hasError()) [[unlikely]] {

@@ -1,4 +1,4 @@
-import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, logs, metrics, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
@@ -87,6 +87,7 @@ beforeEach(() => {
   delete marker.warned;
   trace.disable();
   metrics.disable();
+  logs.disable();
   jest.mocked(getOtel).mockReset();
   err = jest.spyOn(console, 'error').mockImplementation(() => {});
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -265,6 +266,29 @@ test('without a metrics url in native, JS metrics are off', async () => {
   metrics.getMeter('cart').createCounter('adds').add(1);
   await h.forceFlush();
   expect(handedMetrics).toEqual([]);
+});
+
+test('logs from the global API are handed to native through the registered provider', async () => {
+  const {records} = fakeOtel({initialized: true});
+  const h = startReactNativeSdk(CONFIG);
+  expect(h.loggerProvider).toBeDefined();
+  logs.getLogger('shop.logs', '1.0.0').emit({body: 'saved', severityNumber: SeverityNumber.INFO, attributes: {'order.id': 'o-1'}});
+  logs.getLogger('shop.x').emit({body: {nested: 'dropped'}, severityNumber: SeverityNumber.ERROR});
+  await h.forceFlush();
+  expect(records.map(r => [r.scope.name, r.scope.version, r.body, r.severity])).toEqual([
+    ['shop.logs', '1.0.0', 'saved', SeverityNumber.INFO],
+    ['shop.x', undefined, undefined, SeverityNumber.ERROR],
+  ]);
+  await h.shutdown();
+});
+
+test('without a logs url in native, the global logger stays a no-op', async () => {
+  const {records} = fakeOtel({logs: false});
+  const h = startReactNativeSdk(CONFIG);
+  logs.getLogger('shop.logs').emit({body: 'dropped'});
+  h.loggerProvider.getLogger('shop.logs').emit({body: 'dropped'});
+  await h.forceFlush();
+  expect(records).toEqual([]);
 });
 
 test('test-mode native gives 0a ids', () => {

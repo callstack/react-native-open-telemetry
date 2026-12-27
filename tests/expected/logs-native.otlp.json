@@ -1,0 +1,42 @@
+{
+  "resourceSpans": [],
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "shop.native"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "now",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "saved from native code"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "observedTimeUnixNano": "now"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

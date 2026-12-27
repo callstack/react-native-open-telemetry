@@ -55,6 +55,7 @@ package final class OtelCore {
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
   private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter)?
+  package var hasLogs: Bool { logs != nil }
   private var metrics: (provider: MeterProviderSdk, exporter: MetricExporter)?
   private let jsMetrics = DispatchQueue(label: "RNOtel JS metrics", qos: .utility)
   var meterProvider: MeterProviderSdk? { metrics?.provider }

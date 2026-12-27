@@ -419,3 +419,6 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `metrics-js` | every kind of JS instrument is exported with its values, unit, attributes, buckets and scope |
 | `metrics-native` | a native and a JS counter with one name are exported under one resource, each in its own scope |
 | `metrics-off` | without a metrics url nothing is exported and nothing fails |
+| `logs-js` | records from the global logging API are exported with their body, severity, attributes, event name, scope and the trace ID of the active span |
+| `logs-native` | a record from native code (`RNOtel.logger`) is exported under one resource with `session.id` |
+| `logs-off` | without a logs url nothing is exported and nothing fails |

@@ -323,6 +323,21 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
     return optional.value();
   }
   
+  // pragma MARK: std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>
+  /**
+   * Specialized version of `std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>`.
+   */
+  using std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__ = std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>;
+  inline std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>> create_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(const std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>& value) noexcept {
+    return std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>(value);
+  }
+  inline bool has_value_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(const std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double> get_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(const std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>& optional) noexcept {
+    return optional.value();
+  }
+  
   // pragma MARK: std::vector<SeamLog>
   /**
    * Specialized version of `std::vector<SeamLog>`.

@@ -44,6 +44,10 @@ abstract class HybridTestNativeSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun log(scope: String, body: String): Unit
+  
+  @DoNotStrip
+  @Keep
   abstract fun reload(): Unit
   
   @DoNotStrip

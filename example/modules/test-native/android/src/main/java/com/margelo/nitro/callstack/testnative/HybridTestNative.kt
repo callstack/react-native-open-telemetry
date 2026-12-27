@@ -52,6 +52,13 @@ class HybridTestNative : HybridTestNativeSpec() {
     RNOtel.meter(meter).counterBuilder(name).build().add(value.toLong(), tags)
   }
 
+  override fun log(scope: String, body: String) {
+    RNOtel.logger(scope).logRecordBuilder()
+      .setSeverity(io.opentelemetry.api.logs.Severity.INFO)
+      .setBody(body)
+      .emit()
+  }
+
   override fun reload() {
     (NitroModules.applicationContext?.applicationContext as? ReactApplication)?.reactHost?.reload("verify")
   }

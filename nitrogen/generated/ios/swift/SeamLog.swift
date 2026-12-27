@@ -18,7 +18,7 @@ public extension SeamLog {
   /**
    * Create a new instance of `SeamLog`.
    */
-  init(context: SeamSpanContext?, eventName: String?, severity: Double, time: [Double], observedTime: [Double], attributes: [SeamAttribute], scope: SeamScope) {
+  init(context: SeamSpanContext?, eventName: String?, severity: Double, body: Variant_Bool__Bool___String___Double__String_Double?, time: [Double], observedTime: [Double], attributes: [SeamAttribute], scope: SeamScope) {
     self.init({ () -> bridge.std__optional_SeamSpanContext_ in
       if let __unwrappedValue = context {
         return bridge.create_std__optional_SeamSpanContext_(__unwrappedValue)
@@ -31,7 +31,46 @@ public extension SeamLog {
       } else {
         return .init()
       }
-    }(), severity, { () -> bridge.std__vector_double_ in
+    }(), severity, { () -> bridge.std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__ in
+      if let __unwrappedValue = body {
+        return bridge.create_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__({ () -> bridge.std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_ in
+          switch __unwrappedValue {
+            case .first(let __value):
+              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_(__value)
+            case .second(let __value):
+              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_({ () -> bridge.std__vector_bool_ in
+                var __vector = bridge.create_std__vector_bool_(__value.count)
+                for __item in __value {
+                  __vector.push_back(__item)
+                }
+                return __vector
+              }())
+            case .third(let __value):
+              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_({ () -> bridge.std__vector_std__string_ in
+                var __vector = bridge.create_std__vector_std__string_(__value.count)
+                for __item in __value {
+                  __vector.push_back(std.string(__item))
+                }
+                return __vector
+              }())
+            case .fourth(let __value):
+              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_({ () -> bridge.std__vector_double_ in
+                var __vector = bridge.create_std__vector_double_(__value.count)
+                for __item in __value {
+                  __vector.push_back(__item)
+                }
+                return __vector
+              }())
+            case .fifth(let __value):
+              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_(std.string(__value))
+            case .sixth(let __value):
+              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_(__value)
+          }
+        }().variant)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__vector_double_ in
       var __vector = bridge.create_std__vector_double_(time.count)
       for __item in time {
         __vector.push_back(__item)
@@ -72,6 +111,42 @@ public extension SeamLog {
   @inline(__always)
   var severity: Double {
     return self.__severity
+  }
+  
+  @inline(__always)
+  var body: Variant_Bool__Bool___String___Double__String_Double? {
+    return { () -> Variant_Bool__Bool___String___Double__String_Double? in
+      if bridge.has_value_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(self.__body) {
+        let __unwrapped = bridge.get_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(self.__body)
+        return { () -> Variant_Bool__Bool___String___Double__String_Double in
+          let __variant = bridge.std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_(__unwrapped)
+          switch __variant.index() {
+            case 0:
+              let __actual = __variant.get_0()
+              return .first(__actual)
+            case 1:
+              let __actual = __variant.get_1()
+              return .second(__actual.map({ __item in Bool(fromCxx: __item) }))
+            case 2:
+              let __actual = __variant.get_2()
+              return .third(__actual.map({ __item in String(__item) }))
+            case 3:
+              let __actual = __variant.get_3()
+              return .fourth(__actual.map({ __item in __item }))
+            case 4:
+              let __actual = __variant.get_4()
+              return .fifth(String(__actual))
+            case 5:
+              let __actual = __variant.get_5()
+              return .sixth(__actual)
+            default:
+              fatalError("Variant can never have index \(__variant.index())!")
+          }
+        }()
+      } else {
+        return nil
+      }
+    }()
   }
   
   @inline(__always)

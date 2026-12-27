@@ -15,45 +15,6 @@
       "scopeLogs": [
         {
           "scope": {
-            "name": "react-native-open-telemetry/errors"
-          },
-          "logRecords": [
-            {
-              "timeUnixNano": "now",
-              "severityNumber": 21,
-              "attributes": [
-                {
-                  "key": "exception.message",
-                  "value": {
-                    "stringValue": "handled by the app"
-                  }
-                },
-                {
-                  "key": "exception.stacktrace",
-                  "value": {
-                    "stringValue": "stack"
-                  }
-                },
-                {
-                  "key": "exception.type",
-                  "value": {
-                    "stringValue": "Error"
-                  }
-                },
-                {
-                  "key": "session.id",
-                  "value": {
-                    "stringValue": "0c000000000000000000000000000001"
-                  }
-                }
-              ],
-              "observedTimeUnixNano": "now",
-              "eventName": "exception"
-            }
-          ]
-        },
-        {
-          "scope": {
             "name": "io.opentelemetry.crash"
           },
           "logRecords": [
@@ -118,6 +79,45 @@
               ],
               "observedTimeUnixNano": "now",
               "eventName": "app.crash"
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/errors"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "now",
+              "severityNumber": 21,
+              "attributes": [
+                {
+                  "key": "exception.message",
+                  "value": {
+                    "stringValue": "handled by the app"
+                  }
+                },
+                {
+                  "key": "exception.stacktrace",
+                  "value": {
+                    "stringValue": "stack"
+                  }
+                },
+                {
+                  "key": "exception.type",
+                  "value": {
+                    "stringValue": "Error"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "observedTimeUnixNano": "now",
+              "eventName": "exception"
             }
           ]
         }

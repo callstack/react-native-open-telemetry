@@ -1,0 +1,156 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "name": "logged_work",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225600000010000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "shop.logs",
+            "version": "1.2.0"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "now",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "order saved"
+              },
+              "attributes": [
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "o-1"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "flags": 1,
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "observedTimeUnixNano": "now"
+            },
+            {
+              "timeUnixNano": "now",
+              "severityNumber": 13,
+              "body": {
+                "intValue": "42"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "flags": 1,
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "observedTimeUnixNano": "now",
+              "eventName": "checkout.slow"
+            },
+            {
+              "timeUnixNano": "now",
+              "severityNumber": 17,
+              "attributes": [
+                {
+                  "key": "retry",
+                  "value": {
+                    "boolValue": true
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "flags": 1,
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "observedTimeUnixNano": "now"
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "shop.other"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "now",
+              "body": {
+                "stringValue": "outside the span"
+              },
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "observedTimeUnixNano": "now"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

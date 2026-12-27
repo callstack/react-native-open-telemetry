@@ -16,6 +16,7 @@ import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter
 import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.common.InternalTelemetryVersion
+import io.opentelemetry.sdk.logs.ReadWriteLogRecord
 import io.opentelemetry.sdk.logs.SdkLoggerProvider
 import io.opentelemetry.sdk.logs.data.LogRecordData
 import io.opentelemetry.sdk.logs.export.BatchLogRecordProcessor
@@ -129,13 +130,6 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
   }
 
-  private val loggerProvider: SdkLoggerProvider? = logExporter?.let {
-    SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(
-      BatchLogRecordProcessor.builder(it)
-        .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
-    ).build()
-  }
-
   private val jsMetrics = JsMetrics()
 
   val meterProvider: SdkMeterProvider? = metricExporter?.let {
@@ -154,6 +148,25 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     sampleRatio = config.sampleRatio,
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
+
+  private inner class StampLogs(private val sessions: SessionManager) : io.opentelemetry.sdk.logs.LogRecordProcessor {
+    override fun onEmit(context: Context, record: ReadWriteLogRecord) {
+      record.setAllAttributes(GlobalAttributes.current)
+      record.setAllAttributes(sessions.current().attributes)
+    }
+
+    override fun forceFlush() = CompletableResultCode.ofSuccess()
+    override fun shutdown() = CompletableResultCode.ofSuccess()
+  }
+
+  val loggerProvider: SdkLoggerProvider? = logExporter?.let {
+    SdkLoggerProvider.builder().setResource(resource)
+      .addLogRecordProcessor(StampLogs(sessions))
+      .addLogRecordProcessor(
+        BatchLogRecordProcessor.builder(it)
+          .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
+      ).build()
+  }
 
   private val sampler = Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio)))
 
@@ -189,6 +202,7 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
         .setObservedTimestamp(epochNanos(log.observedTime), TimeUnit.NANOSECONDS)
         .setSeverity(severityOf(log.severity.toInt()))
         .apply { log.eventName?.let(::setEventName) }
+        .apply { log.body?.let { setBody(bodyOf(it)) } }
         .setAllAttributes(attributesOf(log.attributes))
         .emit()
     }
@@ -212,8 +226,6 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
       .setContext(Context.root())
       .setTimestamp(DeviceClock.now(), TimeUnit.NANOSECONDS)
       .setEventName("device.app.lifecycle")
-      .setAllAttributes(GlobalAttributes.current)
-      .setAllAttributes(sessions.current().attributes)
       .setAttribute("android.app.state", state)
       .emit()
   }

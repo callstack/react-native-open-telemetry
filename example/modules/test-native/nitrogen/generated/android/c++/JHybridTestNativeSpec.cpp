@@ -89,6 +89,10 @@ namespace margelo::nitro::callstack::testnative {
       return __map;
     }());
   }
+  void JHybridTestNativeSpec::log(const std::string& scope, const std::string& body) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<jni::JString> /* scope */, jni::alias_ref<jni::JString> /* body */)>("log");
+    method(_javaPart, jni::make_jstring(scope), jni::make_jstring(body));
+  }
   void JHybridTestNativeSpec::reload() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("reload");
     method(_javaPart);

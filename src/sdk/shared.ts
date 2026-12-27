@@ -1,4 +1,4 @@
-import {metrics, trace, type Context} from '@opentelemetry/api';
+import {logs, metrics, trace, type Context} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
 import type {LoggerProvider} from '@opentelemetry/sdk-logs';
 import type {MeterProvider} from '@opentelemetry/sdk-metrics';
@@ -8,7 +8,7 @@ import {probeAsyncContext} from '../context/probe';
 import {stampScope} from '../context/scope';
 import type {SdkConfig, SdkHandle} from './config';
 import {instrumentNetwork, type NetworkConfig} from './network';
-import {noopHandle, noopMeterProvider} from './noop';
+import {noopHandle, noopLoggerProvider, noopMeterProvider} from './noop';
 
 import {TAG} from '../internal/tag';
 
@@ -36,6 +36,9 @@ export function register(
   if (meterProvider && !metrics.setGlobalMeterProvider(meterProvider)) {
     console.error(`${TAG} another meter provider is already registered; metrics.getMeter() will not reach this SDK.`);
   }
+  if (loggerProvider && !logs.setGlobalLoggerProvider(loggerProvider)) {
+    console.error(`${TAG} another logger provider is already registered; logs.getLogger() will not reach this SDK.`);
+  }
   instrumentNetwork(provider, network);
   const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {
     for (const instrumentation of instrumentations)
@@ -50,10 +53,11 @@ export function register(
   return {
     tracerProvider: provider,
     meterProvider: meterProvider ?? noopMeterProvider,
-    forceFlush: async () => void (await Promise.all([provider.forceFlush(), meterProvider?.forceFlush()])),
+    loggerProvider: loggerProvider ?? noopLoggerProvider,
+    forceFlush: async () => void (await Promise.all([provider.forceFlush(), meterProvider?.forceFlush(), loggerProvider?.forceFlush()])),
     shutdown: async () => {
       forEachInstrumentation('disable', i => i.disable());
-      await Promise.all([provider.shutdown(), meterProvider?.shutdown()]);
+      await Promise.all([provider.shutdown(), meterProvider?.shutdown(), loggerProvider?.shutdown()]);
     },
   };
 }

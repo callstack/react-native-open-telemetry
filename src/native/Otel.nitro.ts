@@ -14,7 +14,7 @@ export interface SeamSpan {
   links: SeamLink[]; status: SeamStatus; scope: SeamScope;
 }
 export interface SeamLog {
-  context?: SeamSpanContext; eventName?: string; severity: number;
+  context?: SeamSpanContext; eventName?: string; severity: number; body?: AttrValue;
   time: HrTime; observedTime: HrTime; attributes: SeamAttribute[]; scope: SeamScope;
 }
 export interface SeamHistogram { count: number; sum?: number; min?: number; max?: number; boundaries: number[]; counts: number[] }

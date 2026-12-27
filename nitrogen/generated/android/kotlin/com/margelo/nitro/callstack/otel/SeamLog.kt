@@ -29,6 +29,9 @@ data class SeamLog(
   val severity: Double,
   @DoNotStrip
   @Keep
+  val body: Variant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double?,
+  @DoNotStrip
+  @Keep
   val time: DoubleArray,
   @DoNotStrip
   @Keep
@@ -48,6 +51,7 @@ data class SeamLog(
     return Objects.deepEquals(this.context, other.context)
       && Objects.deepEquals(this.eventName, other.eventName)
       && Objects.deepEquals(this.severity, other.severity)
+      && Objects.deepEquals(this.body, other.body)
       && Objects.deepEquals(this.time, other.time)
       && Objects.deepEquals(this.observedTime, other.observedTime)
       && Objects.deepEquals(this.attributes, other.attributes)
@@ -59,6 +63,7 @@ data class SeamLog(
       context,
       eventName,
       severity,
+      body,
       time,
       observedTime,
       attributes,
@@ -74,8 +79,8 @@ data class SeamLog(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(context: SeamSpanContext?, eventName: String?, severity: Double, time: DoubleArray, observedTime: DoubleArray, attributes: Array<SeamAttribute>, scope: SeamScope): SeamLog {
-      return SeamLog(context, eventName, severity, time, observedTime, attributes, scope)
+    private fun fromCpp(context: SeamSpanContext?, eventName: String?, severity: Double, body: Variant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double?, time: DoubleArray, observedTime: DoubleArray, attributes: Array<SeamAttribute>, scope: SeamScope): SeamLog {
+      return SeamLog(context, eventName, severity, body, time, observedTime, attributes, scope)
     }
   }
 }

@@ -14,6 +14,7 @@
 #include "JSeamAttribute.hpp"
 #include "JSeamScope.hpp"
 #include "JSeamSpanContext.hpp"
+#include "JVariant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double.hpp"
 #include "SeamAttribute.hpp"
 #include "SeamScope.hpp"
 #include "SeamSpanContext.hpp"
@@ -47,6 +48,8 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<jni::JString> eventName = this->getFieldValue(fieldEventName);
       static const auto fieldSeverity = clazz->getField<double>("severity");
       double severity = this->getFieldValue(fieldSeverity);
+      static const auto fieldBody = clazz->getField<JVariant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double>("body");
+      jni::local_ref<JVariant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double> body = this->getFieldValue(fieldBody);
       static const auto fieldTime = clazz->getField<jni::JArrayDouble>("time");
       jni::local_ref<jni::JArrayDouble> time = this->getFieldValue(fieldTime);
       static const auto fieldObservedTime = clazz->getField<jni::JArrayDouble>("observedTime");
@@ -59,6 +62,7 @@ namespace margelo::nitro::callstack::otel {
         context != nullptr ? std::make_optional(context->toCpp()) : std::nullopt,
         eventName != nullptr ? std::make_optional(eventName->toStdString()) : std::nullopt,
         severity,
+        body != nullptr ? std::make_optional(body->toCpp()) : std::nullopt,
         [&]() {
           size_t __size = time->size();
           std::vector<double> __vector(__size);
@@ -91,7 +95,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamLog::javaobject> fromCpp(const SeamLog& value) {
-      using JSignature = JSeamLog(jni::alias_ref<JSeamSpanContext>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamScope>);
+      using JSignature = JSeamLog(jni::alias_ref<JSeamSpanContext>, jni::alias_ref<jni::JString>, double, jni::alias_ref<JVariant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamScope>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -99,6 +103,7 @@ namespace margelo::nitro::callstack::otel {
         value.context.has_value() ? JSeamSpanContext::fromCpp(value.context.value()) : nullptr,
         value.eventName.has_value() ? jni::make_jstring(value.eventName.value()) : nullptr,
         value.severity,
+        value.body.has_value() ? JVariant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double::fromCpp(value.body.value()) : nullptr,
         [&]() {
           size_t __size = value.time.size();
           jni::local_ref<jni::JArrayDouble> __array = jni::JArrayDouble::newArray(__size);

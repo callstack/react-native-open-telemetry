@@ -1,4 +1,4 @@
-import type {Attributes, MeterProvider, TracerProvider} from '@opentelemetry/api';
+import type {Attributes, LoggerProvider, MeterProvider, TracerProvider} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
 import type {SpanProcessor} from '@opentelemetry/sdk-trace';
 
@@ -36,6 +36,7 @@ export interface SdkConfig {
 export interface SdkHandle {
   tracerProvider: TracerProvider;
   meterProvider: MeterProvider;
+  loggerProvider: LoggerProvider;
   forceFlush(): Promise<void>;
   shutdown(): Promise<void>;
 }

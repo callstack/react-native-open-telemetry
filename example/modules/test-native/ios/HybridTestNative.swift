@@ -28,6 +28,10 @@ class HybridTestNative: HybridTestNativeSpec {
     counter.add(value: Int(value), attributes: attributes.mapValues(AttributeValue.string))
   }
 
+  func log(scope: String, body: String) throws {
+    RNOtel.logger(scope).logRecordBuilder().setSeverity(.info).setBody(.string(body)).emit()
+  }
+
   func reload() throws {
     DispatchQueue.main.async { RCTTriggerReloadCommandListeners("verify") }
   }

@@ -7,18 +7,31 @@ func int(_ d: Double) -> Int { Int(exactly: d.rounded(.towardZero)) ?? 0 }
 
 private func isLong(_ v: Double) -> Bool { v == v.rounded() && v >= -9.223372036854775807E18 && v < 9.223372036854775807E18 }
 
+func attributeValue(_ v: AttrValue) -> AttributeValue {
+  switch v {
+  case let .first(x): return .bool(x)
+  case let .second(x): return .boolArray(x)
+  case let .third(x): return .stringArray(x)
+  case let .fourth(x): return x.allSatisfy(isLong) ? .intArray(x.map { Int($0) }) : .doubleArray(x)
+  case let .fifth(x): return .string(x)
+  case let .sixth(x): return isLong(x) ? .int(Int(x)) : .double(x)
+  }
+}
+
+func attributeValue(_ v: Variant_Bool__Bool___String___Double__String_Double) -> AttributeValue {
+  switch v {
+  case let .first(x): return .bool(x)
+  case let .second(x): return .boolArray(x)
+  case let .third(x): return .stringArray(x)
+  case let .fourth(x): return x.allSatisfy(isLong) ? .intArray(x.map { Int($0) }) : .doubleArray(x)
+  case let .fifth(x): return .string(x)
+  case let .sixth(x): return isLong(x) ? .int(Int(x)) : .double(x)
+  }
+}
+
 func attributes(of list: [SeamAttribute]) -> [String: AttributeValue] {
   var out = [String: AttributeValue](minimumCapacity: list.count)
-  for a in list {
-    switch a.value {
-    case let .first(v): out[a.key] = .bool(v)
-    case let .second(v): out[a.key] = .boolArray(v)
-    case let .third(v): out[a.key] = .stringArray(v)
-    case let .fourth(v): out[a.key] = v.allSatisfy(isLong) ? .intArray(v.map { Int($0) }) : .doubleArray(v)
-    case let .fifth(v): out[a.key] = .string(v)
-    case let .sixth(v): out[a.key] = isLong(v) ? .int(Int(v)) : .double(v)
-    }
-  }
+  for a in list { out[a.key] = attributeValue(a.value) }
   return out
 }
 
@@ -80,8 +93,8 @@ func scopeInfo(_ scope: SeamScope) -> InstrumentationScopeInfo {
 func readableLogRecord(_ log: SeamLog, resource: Resource) -> ReadableLogRecord {
   ReadableLogRecord(resource: resource, instrumentationScopeInfo: scopeInfo(log.scope), timestamp: date(log.time),
                     observedTimestamp: date(log.observedTime), spanContext: log.context.map(spanContext),
-                    severity: Severity(rawValue: int(log.severity)), attributes: attributes(of: log.attributes),
-                    eventName: log.eventName)
+                    severity: Severity(rawValue: int(log.severity)), body: log.body.flatMap { attributeValue($0) },
+                    attributes: attributes(of: log.attributes), eventName: log.eventName)
 }
 
 private final class FixedClock: Clock {

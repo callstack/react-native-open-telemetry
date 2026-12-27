@@ -76,4 +76,14 @@ describe('iOS known gaps', () => {
     const span = ios.resourceSpans[0]!.scopeSpans[0]!.spans[0]!;
     expect(() => assertExpected('sc', 'ios', otlp({...span, ...wrong}))).toThrow('strictly deep-equal');
   });
+
+  test('iOS log records may carry the severityText it derives from the number', () => {
+    const resource = {attributes: [] as any[]};
+    const withText = (severityText?: string) => ({resourceLogs: [{resource, scopeLogs: [{scope: {name: 's'}, logRecords: [
+      {severityNumber: 9, ...(severityText ? {severityText} : {}), body: {stringValue: 'saved'}},
+    ]}]}]});
+    fs.writeFileSync(file, JSON.stringify(withText()));
+    assertExpected('sc', 'ios', withText('INFO') as any);
+    expect(() => assertExpected('sc', 'android', withText('INFO') as any)).toThrow('strictly deep-equal');
+  });
 });
