@@ -55,7 +55,7 @@ package final class OtelCore {
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
   private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter)?
-  package var hasLogs: Bool { logs != nil }
+  package let nativeLogs: LoggerProvider?
   private var metrics: (provider: MeterProviderSdk, exporter: MetricExporter)?
   private let jsMetrics = DispatchQueue(label: "RNOtel JS metrics", qos: .utility)
   var meterProvider: MeterProviderSdk? { metrics?.provider }
@@ -108,6 +108,13 @@ package final class OtelCore {
     appStart = AppStart(provider: b, ids: testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator(), sampler: sampler)
     if config.diskBuffering, let logs, let folder = try? createBufferFolder("crashes") {
       CrashReporting.start(in: folder, processor: logs.processor, resource: resource, sessions: sessions)
+    }
+    if let logs {
+      nativeLogs = LoggerProviderBuilder().with(resource: resource)
+        .with(processors: [StampLogs(sessions: sessions, next: logs.processor)])
+        .build()
+    } else {
+      nativeLogs = nil
     }
     network = traceNetwork(tracerProvider.get(instrumentationName: "NSURLSession", instrumentationVersion: "1.0.0"), config: config)
   }

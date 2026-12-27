@@ -663,12 +663,14 @@ flowchart LR
   `severityText` that must not appear).
 - **Times default where the app omits them.** otel-java's `SdkLogRecordBuilder` defaults only the observed timestamp: a
   record without one exports with time 0 (`logs-native` caught it). `RNOtel.logger` therefore defaults both times on
-  Android, and the iOS adapter (`CoreLogger`, which forwards to the core's log pipeline) defaults them the same way. JS
-  records always carry their times from `sdk-logs`.
+  Android, at builder creation. On iOS the upstream `LoggerProviderSdk` already defaults both times and the ambient
+  span (`LogRecordBuilderSdk.emit()`), so `RNOtel.logger` there is the upstream logger wired to the core's pipeline.
+  JS records always carry their times from `sdk-logs`.
 - **Every record carries `session.id` and the global attributes**, as on the spans: JS stamps them with its processors;
   Android's logger provider stamps them with the same `GlobalAttributes` and session objects the spans use, which now
   stamp log records too, like the JS `stampProcessor` does, so native records match JS ones (JS records pass through
-  with the same values); the iOS adapter merges them like the lifecycle events do.
+  with the same values); iOS stamps them in a small processor (`StampLogs`) in front of the batch processor, because
+  its log pipeline takes ready-made records and crashes share that pipeline untouched.
 - **A record inside a span carries the span's context**, so a backend can jump from the log to the work that caused it.
   Trace and session sampling don't apply, as §4.3 says: every session exports its logs.
 - **Crashes and lifecycle keep their own paths** (§4.3, §4.7); the crash record is stored by a provider of its own and
