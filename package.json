@@ -120,6 +120,7 @@
     "e2e": "0.26.1",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "30.5.2",
+    "metro": "0.87.3",
     "nitrogen": "0.37.2",
     "oxlint": "^1.95.0",
     "protobufjs": "^8.8.1",
