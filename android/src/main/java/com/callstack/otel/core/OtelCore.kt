@@ -16,7 +16,6 @@ import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter
 import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.common.InternalTelemetryVersion
-import io.opentelemetry.sdk.logs.ReadWriteLogRecord
 import io.opentelemetry.sdk.logs.SdkLoggerProvider
 import io.opentelemetry.sdk.logs.data.LogRecordData
 import io.opentelemetry.sdk.logs.export.BatchLogRecordProcessor
@@ -149,19 +148,10 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
 
-  private inner class StampLogs(private val sessions: SessionManager) : io.opentelemetry.sdk.logs.LogRecordProcessor {
-    override fun onEmit(context: Context, record: ReadWriteLogRecord) {
-      record.setAllAttributes(GlobalAttributes.current)
-      record.setAllAttributes(sessions.current().attributes)
-    }
-
-    override fun forceFlush() = CompletableResultCode.ofSuccess()
-    override fun shutdown() = CompletableResultCode.ofSuccess()
-  }
-
   val loggerProvider: SdkLoggerProvider? = logExporter?.let {
     SdkLoggerProvider.builder().setResource(resource)
-      .addLogRecordProcessor(StampLogs(sessions))
+      .addLogRecordProcessor(GlobalAttributes)
+      .addLogRecordProcessor(sessions)
       .addLogRecordProcessor(
         BatchLogRecordProcessor.builder(it)
           .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),

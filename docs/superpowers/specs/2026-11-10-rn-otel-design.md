@@ -666,8 +666,9 @@ flowchart LR
   Android, and the iOS adapter (`CoreLogger`, which forwards to the core's log pipeline) defaults them the same way. JS
   records always carry their times from `sdk-logs`.
 - **Every record carries `session.id` and the global attributes**, as on the spans: JS stamps them with its processors;
-  Android's logger provider stamps them in a `LogRecordProcessor`, so native records match JS ones (JS records pass
-  through it with the same values); the iOS adapter merges them like the lifecycle events do.
+  Android's logger provider stamps them with the same `GlobalAttributes` and session objects the spans use, which now
+  stamp log records too, like the JS `stampProcessor` does, so native records match JS ones (JS records pass through
+  with the same values); the iOS adapter merges them like the lifecycle events do.
 - **A record inside a span carries the span's context**, so a backend can jump from the log to the work that caused it.
   Trace and session sampling don't apply, as §4.3 says: every session exports its logs.
 - **Crashes and lifecycle keep their own paths** (§4.3, §4.7); the crash record is stored by a provider of its own and

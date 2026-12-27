@@ -11,6 +11,9 @@ import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.context.Context
 import io.opentelemetry.sdk.common.Clock
+import io.opentelemetry.sdk.common.CompletableResultCode
+import io.opentelemetry.sdk.logs.LogRecordProcessor
+import io.opentelemetry.sdk.logs.ReadWriteLogRecord
 import io.opentelemetry.sdk.trace.ReadWriteSpan
 import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SpanProcessor
@@ -28,7 +31,7 @@ class SessionManager(
   val maxLifetime: Duration,
   private val sampleRatio: Double,
   private val newId: () -> String,
-) : SpanProcessor, SessionProvider {
+) : SpanProcessor, LogRecordProcessor, SessionProvider {
   private var session: LinkedSession? = null
   private var foreground = true
   @Volatile var leftForeground = false
@@ -66,9 +69,19 @@ class SessionManager(
     span.setAllAttributes(current().attributes)
   }
 
+  override fun onEmit(context: Context, record: ReadWriteLogRecord) {
+    record.setAllAttributes(current().attributes)
+  }
+
   override fun isStartRequired() = true
 
   override fun onEnd(span: ReadableSpan) {}
 
   override fun isEndRequired() = false
+
+  override fun forceFlush() = CompletableResultCode.ofSuccess()
+
+  override fun shutdown() = CompletableResultCode.ofSuccess()
+
+  override fun close() {}
 }
