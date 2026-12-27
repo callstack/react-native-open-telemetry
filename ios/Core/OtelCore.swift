@@ -54,8 +54,8 @@ package final class OtelCore {
   private let network: URLSessionInstrumentation
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
-  private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter)?
-  package let nativeLogs: LoggerProvider?
+  private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter, native: LoggerProviderSdk)?
+  var nativeLogs: LoggerProviderSdk? { logs?.native }
   private var metrics: (provider: MeterProviderSdk, exporter: MetricExporter)?
   private let jsMetrics = DispatchQueue(label: "RNOtel JS metrics", qos: .utility)
   var meterProvider: MeterProviderSdk? { metrics?.provider }
@@ -80,12 +80,18 @@ package final class OtelCore {
       let exporter: SpanExporter = folder.map { BufferedSpanExporter(folder: $0, http: http) } ?? http
       spans = (BatchSpanProcessor(spanExporter: exporter, scheduleDelay: scheduleDelay), exporter)
     }
+    sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
+                              maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60,
+                              sampleRatio: config.sampleRatio, testMode: testMode)
     if let export = config.logs, let url = URL(string: export.url) {
       let folder = config.diskBuffering ? try? createBufferFolder("logs") : nil
       let http = OtlpHttpLogExporter(endpoint: url, httpClient: OtlpClient(), envVarHeaders: export.headers.map { ($0.key, $0.value) },
                                      requeueOnFailure: folder == nil)
       let exporter: LogRecordExporter = folder.map { BufferedLogExporter(folder: $0, http: http) } ?? http
-      logs = (BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay), exporter)
+      let processor = BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay)
+      logs = (processor, exporter, LoggerProviderBuilder().with(resource: resource)
+        .with(processors: [StampLogs(sessions: sessions, next: processor)])
+        .build())
     }
     if let export = config.metrics, let url = URL(string: export.url) {
       let folder = config.diskBuffering ? try? createBufferFolder("metrics") : nil
@@ -97,9 +103,6 @@ package final class OtelCore {
         .registerView(selector: InstrumentSelector.builder().build(), view: View.builder().build())
         .setResource(resource: resource).setExemplarFilter(exemplarFilter: AlwaysOffFilter()).build(), exporter)
     }
-    sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
-                              maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60,
-                              sampleRatio: config.sampleRatio, testMode: testMode)
     let sampler = Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio)))
     var b = TracerProviderBuilder().with(resource: resource).with(sampler: sampler)
       .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions)
@@ -108,13 +111,6 @@ package final class OtelCore {
     appStart = AppStart(provider: b, ids: testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator(), sampler: sampler)
     if config.diskBuffering, let logs, let folder = try? createBufferFolder("crashes") {
       CrashReporting.start(in: folder, processor: logs.processor, resource: resource, sessions: sessions)
-    }
-    if let logs {
-      nativeLogs = LoggerProviderBuilder().with(resource: resource)
-        .with(processors: [StampLogs(sessions: sessions, next: logs.processor)])
-        .build()
-    } else {
-      nativeLogs = nil
     }
     network = traceNetwork(tracerProvider.get(instrumentationName: "NSURLSession", instrumentationVersion: "1.0.0"), config: config)
   }

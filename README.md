@@ -256,15 +256,7 @@ logger.emit({
 });
 ```
 
-The same record through the other React Native SDKs:
-
-| SDK | The call |
-| --- | --- |
-| Sentry | `Sentry.logger.info('order saved', {'order.id': 'o-123'})` |
-| Embrace | `logMessage('order saved', 'info', {'order.id': 'o-123'})` |
-| Datadog | `DdLogs.info('order saved', {'order.id': 'o-123'})` |
-
-Native code logs the same way, next to [`RNOtel.tracer`](#connect-js-and-native-spans-optional):
+Native code logs the same way, next to [`RNOtel.tracer`](#3-connect-js-and-native-spans-optional):
 
 ```kt
 RNOtel.logger("shop.native").logRecordBuilder()
