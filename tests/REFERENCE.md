@@ -420,5 +420,5 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `metrics-native` | a native and a JS counter with one name are exported under one resource, each in its own scope |
 | `metrics-off` | without a metrics url nothing is exported and nothing fails |
 | `logs-js` | records from the global logging API are exported with their body, severity, attributes, event name, scope and the trace ID of the active span |
-| `logs-native` | a record from native code (`RNOtel.logger`) is exported under one resource with `session.id` |
+| `logs-native` | a record from native code (`RNOtel.logger`) is exported under one resource with `session.id`, and inside a span it carries that span's trace ID |
 | `logs-off` | without a logs url nothing is exported and nothing fails |

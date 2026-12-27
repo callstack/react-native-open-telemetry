@@ -14,6 +14,7 @@
 #include <NitroModules/JPromise.hpp>
 #include <vector>
 #include <unordered_map>
+#include <optional>
 
 namespace margelo::nitro::callstack::testnative {
 
@@ -89,9 +90,9 @@ namespace margelo::nitro::callstack::testnative {
       return __map;
     }());
   }
-  void JHybridTestNativeSpec::log(const std::string& scope, const std::string& body) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<jni::JString> /* scope */, jni::alias_ref<jni::JString> /* body */)>("log");
-    method(_javaPart, jni::make_jstring(scope), jni::make_jstring(body));
+  void JHybridTestNativeSpec::log(const std::string& scope, const std::string& body, const std::optional<std::string>& traceparent) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<jni::JString> /* scope */, jni::alias_ref<jni::JString> /* body */, jni::alias_ref<jni::JString> /* traceparent */)>("log");
+    method(_javaPart, jni::make_jstring(scope), jni::make_jstring(body), traceparent.has_value() ? jni::make_jstring(traceparent.value()) : nullptr);
   }
   void JHybridTestNativeSpec::reload() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("reload");

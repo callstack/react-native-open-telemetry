@@ -28,8 +28,14 @@ class HybridTestNative: HybridTestNativeSpec {
     counter.add(value: Int(value), attributes: attributes.mapValues(AttributeValue.string))
   }
 
-  func log(scope: String, body: String) throws {
-    RNOtel.logger(scope).logRecordBuilder().setSeverity(.info).setBody(.string(body)).emit()
+  func log(scope: String, body: String, traceparent: String?) throws {
+    let emit = { RNOtel.logger(scope).logRecordBuilder().setSeverity(.info).setBody(.string(body)).emit() }
+    if let traceparent, let parent = RNOtel.contextFrom(traceparent: traceparent) {
+      let span = DefaultTracer.instance.spanBuilder(spanName: "").setParent(parent).startSpan()
+      OpenTelemetry.instance.contextProvider.withActiveSpan(span, emit)
+    } else {
+      emit()
+    }
   }
 
   func reload() throws {

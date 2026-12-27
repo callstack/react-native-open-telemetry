@@ -678,7 +678,7 @@ Verification (§9.6's table for logs):
 | Scenario | Guarantee | Targets |
 |---|---|---|
 | `logs-js` | body, severity, attributes, event name, scope version and the active span's trace ID cross intact; `severityText` does not | android, ios, web |
-| `logs-native` | a native record is exported under one resource with `session.id` and its time | android, ios |
+| `logs-native` | a native record is exported under one resource with `session.id` and its time, and inside a span it carries that span's trace ID | android, ios |
 | `logs-off` | without a logs url nothing is exported and nothing fails | android-bare, ios-bare, web |
 
 Jest covers the wiring: the global provider hands records to `handOffLogs`, an unsupported body is dropped at the seam,

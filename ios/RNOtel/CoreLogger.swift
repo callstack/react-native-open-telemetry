@@ -73,8 +73,9 @@ final class CoreLogger: Logger {
       let stamped = GlobalAttributes.shared.attributes
         .merging(core.sessions.current().attributes) { $1 }
         .merging(attributes) { $1 }
+      let context = spanContext ?? OpenTelemetry.instance.contextProvider.activeSpan?.context
       core.handOffLogs([ReadableLogRecord(resource: core.resource, instrumentationScopeInfo: scope, timestamp: now,
-                                          observedTimestamp: observedTimestamp ?? now, spanContext: spanContext,
+                                          observedTimestamp: observedTimestamp ?? now, spanContext: context,
                                           severity: severity, body: body, attributes: stamped, eventName: eventName)])
     }
   }

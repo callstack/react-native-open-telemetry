@@ -52,11 +52,15 @@ class HybridTestNative : HybridTestNativeSpec() {
     RNOtel.meter(meter).counterBuilder(name).build().add(value.toLong(), tags)
   }
 
-  override fun log(scope: String, body: String) {
-    RNOtel.logger(scope).logRecordBuilder()
-      .setSeverity(io.opentelemetry.api.logs.Severity.INFO)
-      .setBody(body)
-      .emit()
+  override fun log(scope: String, body: String, traceparent: String?) {
+    val emit = {
+      RNOtel.logger(scope).logRecordBuilder()
+        .setSeverity(io.opentelemetry.api.logs.Severity.INFO)
+        .setBody(body)
+        .emit()
+    }
+    val context = traceparent?.let(RNOtel::contextFrom)
+    if (context == null) emit() else context.makeCurrent().use { emit() }
   }
 
   override fun reload() {

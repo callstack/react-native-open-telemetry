@@ -35,7 +35,7 @@ fun bodyOf(v: SeamBody): Value<*> = when (v) {
   is SeamBody.Third -> Value.of(v.value.map { Value.of(it) as Value<*> })
   is SeamBody.Second -> Value.of(v.value.map { Value.of(it) as Value<*> })
   is SeamBody.Fourth ->
-    Value.of(v.value.map { (if (isLong(it)) Value.of(it.toLong()) else Value.of(it)) as Value<*> })
+    Value.of(if (v.value.all(::isLong)) v.value.map { Value.of(it.toLong()) as Value<*> } else v.value.map { Value.of(it) as Value<*> })
 }
 
 @Suppress("UNCHECKED_CAST")

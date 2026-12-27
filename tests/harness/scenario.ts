@@ -6,7 +6,7 @@ export interface TestNative {
   request(url: string, traceparent: string): Promise<string>;
   crash(kind: string): void;
   count(meter: string, name: string, value: number, attributes: Record<string, string>): void;
-  log(scope: string, body: string): void;
+  log(scope: string, body: string, traceparent?: string): void;
 }
 
 export type ScenarioNavigation = {

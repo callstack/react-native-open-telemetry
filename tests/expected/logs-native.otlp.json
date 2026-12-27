@@ -1,5 +1,45 @@
 {
-  "resourceSpans": [],
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "name": "logged_native",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225600000010000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "resourceLogs": [
     {
       "resource": {
@@ -32,6 +72,9 @@
                   }
                 }
               ],
+              "flags": 1,
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
               "observedTimeUnixNano": "now"
             }
           ]
