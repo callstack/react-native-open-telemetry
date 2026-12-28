@@ -110,7 +110,8 @@ Log records are compared like spans. `harness/normalize.ts` pins their times and
   no timed export: only the blocking `flushSync` before the crash can deliver it. Checked in release builds: with no
   flush 0 of 5 arrive on both platforms, and with a flush nobody waits for, 0 of 5 on iOS.
 - **Render errors skip `ErrorUtils`** in React Native 0.88 (`onUncaughtError` and `onCaughtError` call `ExceptionsManager` directly), so
-  `src/sdk/errors.ts` wraps both. On web, react-dom passes a caught one only to `console.error`, so there is nothing to listen to.
+  `src/sdk/errors.ts` wraps both. On web, react-dom passes a caught one only to `console.error`, not to a `window` event. Upstream's
+  `ConsoleInstrumentation` would record every `console.error`, as text without `exception.*` attributes, so web doesn't report them.
 - **Web has its own files** (`*-web`): upstream's instrumentation has another scope, reports everything as ERROR, and the
   browser's rejection event carries no trace context.
 - `js-error-uncaught` also runs with each sampling ratio at 0, against the same file.

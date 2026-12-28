@@ -590,6 +590,15 @@ describe('errors', () => {
     expect(jest.mocked(reactNativeHandler).mock.calls).toEqual([[error, isFatal]]);
   });
 
+  test('a caught render error thrown again outside React adds one record, not two', () => {
+    const {records} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    const error = Object.assign(new Error('render'), {isComponentError: true});
+    ExceptionsManager.handleException(error, false);
+    throwUncaught(error);
+    expect(records.map(r => r.severity)).toEqual([17, 21]);
+  });
+
   test.each([[true, 1], [false, 0]])('an unhandled rejection keeps the trace it failed in; React Native warns in dev only (%s)', (dev, warnings) => {
     jest.mocked(reactNativeRejectionTracking.onUnhandled).mockClear();
     Object.assign(globalThis, {__DEV__: dev});
