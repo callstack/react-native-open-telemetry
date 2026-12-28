@@ -251,7 +251,8 @@ OTel data model.
     is dropped, and a file still being appended to can be sent and deleted. Hence one file per batch and 4 MB. It stores JSON, which
     has no NaN or Infinity: a span with one is sent directly. It ignores flush timeouts, so the core waits with its own.
     It reports success when a write fails (`FileWriter` has an empty `catch`), so the core checks that the file is there and
-    complete. `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one.
+    complete. `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one. A dropped batch is
+    logged with upstream's `InternalLogger.error`, because its `warn` is off by default.
   - **Not on web:** no upstream exporter stores telemetry, and an uncaught error does not close the page.
 - **Consent** (#47) has no API of its own. The documented setup starts native on every launch, for app start, lifecycle, native requests and
   crashes, and JS once the user agrees. An app that may collect nothing before that puts the native start behind its stored answer too. Withdrawn

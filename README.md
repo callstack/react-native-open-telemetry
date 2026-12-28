@@ -149,6 +149,8 @@ startReactNativeSdk({
 
 Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. Each signal also takes its own `headers`, which win over the shared ones.
 
+If the server rejects a batch, for example because of a wrong key or path, that batch is dropped. Logcat and the Xcode console show the HTTP status. On web, the browser console shows the failed request, sometimes as a CORS error without the status.
+
 ### Trace your own code
 
 Create spans with OpenTelemetry's own API. `withActiveSpan` runs your function in a span and returns its result. The span ends when the function returns or its promise settles, and an error is recorded on it before it is thrown again.

@@ -3,7 +3,7 @@ import {chmodSync, existsSync, mkdirSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import type {Device} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
-import {appData, appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, requestHeaders, tapFlush, test, wait, withLaunchOptions} from './fixtures';
+import {appData, appExit, bundleIdOf, clearDeviceLog, deviceLog, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, requestHeaders, tapFlush, test, wait, withLaunchOptions} from './fixtures';
 
 const FATAL_CRASH_MS = 4_000;
 
@@ -46,10 +46,16 @@ test('disk-fatal-error-offline', {platforms: MOBILE}, async ({app, screen, colle
   });
 });
 
-test('disk-rejected-batch', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
+test('disk-rejected-batch', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
+  const ios = platformOf(target) === 'ios';
+  const {deviceId} = device.unstable_raw;
+  if (ios) await clearDeviceLog('ios', deviceId);
   await expectScenario('disk-rejected-batch', target, {app, screen, collector}, {
     afterBegin: () => collector.refuse(400, 1),
   });
+  if (!ios) return;
+  const warnings = () => deviceLog('ios', deviceId, 'Failed to export').map(line => line.slice(line.indexOf('Failed to export')));
+  await expect.poll(warnings, {timeout: 10_000}).toEqual(['Failed to export traces. Server responded with HTTP status code 400.']);
 });
 
 test('disk-buffering-off', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {

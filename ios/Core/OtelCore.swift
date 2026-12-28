@@ -73,7 +73,7 @@ package final class OtelCore {
       let folder = config.diskBuffering ? try? createBufferFolder("spans") : nil
       let http = LazyExporter {
         URL(string: traces.url).map {
-          OtlpHttpTraceExporter(endpoint: $0, httpClient: OtlpClient(), envVarHeaders: traces.headers.map { ($0.key, $0.value) },
+          OtlpHttpTraceExporter(endpoint: $0, httpClient: OtlpClient(signal: "traces"), envVarHeaders: traces.headers.map { ($0.key, $0.value) },
                                 requeueOnFailure: folder == nil)
         }
       }
@@ -85,7 +85,7 @@ package final class OtelCore {
                               sampleRatio: config.sampleRatio, testMode: testMode)
     if let export = config.logs, let url = URL(string: export.url) {
       let folder = config.diskBuffering ? try? createBufferFolder("logs") : nil
-      let http = OtlpHttpLogExporter(endpoint: url, httpClient: OtlpClient(), envVarHeaders: export.headers.map { ($0.key, $0.value) },
+      let http = OtlpHttpLogExporter(endpoint: url, httpClient: OtlpClient(signal: "logs"), envVarHeaders: export.headers.map { ($0.key, $0.value) },
                                      requeueOnFailure: folder == nil)
       let exporter: LogRecordExporter = folder.map { BufferedLogExporter(folder: $0, http: http) } ?? http
       let processor = BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay)
@@ -95,7 +95,7 @@ package final class OtelCore {
     }
     if let export = config.metrics, let url = URL(string: export.url) {
       let folder = config.diskBuffering ? try? createBufferFolder("metrics") : nil
-      let http = OtlpHttpMetricExporter(endpoint: url, httpClient: OtlpClient(), envVarHeaders: export.headers.map { ($0.key, $0.value) },
+      let http = OtlpHttpMetricExporter(endpoint: url, httpClient: OtlpClient(signal: "metrics"), envVarHeaders: export.headers.map { ($0.key, $0.value) },
                                         requeueOnFailure: false)
       let exporter: MetricExporter = folder.map { BufferedMetricExporter(folder: $0, http: http) } ?? http
       let reader = PeriodicMetricReaderBuilder(exporter: exporter).setInterval(timeInterval: testMode ? 120 : 60).build()

@@ -179,7 +179,7 @@ export async function clearDeviceLog(platform: 'android' | 'ios', deviceId: stri
     const child = spawn(
       'xcrun',
       ['simctl', 'spawn', deviceId, 'log', 'stream', '--timeout', '3m', '--style', 'compact', '--level', 'info',
-        '--predicate', 'process == "OpenTelemetryExample" AND (eventMessage CONTAINS "RNOtel" OR eventMessage CONTAINS "[react-native-open-telemetry]")'],
+        '--predicate', 'process BEGINSWITH "OpenTelemetryEx" AND (subsystem == "io.opentelemetry.swift" OR eventMessage CONTAINS "RNOtel" OR eventMessage CONTAINS "[react-native-open-telemetry]")'],
       {stdio: ['ignore', 'pipe', 'ignore']},
     );
     child.stdout.setEncoding('utf8');

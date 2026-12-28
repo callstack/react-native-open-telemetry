@@ -413,7 +413,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in |
 | `disk-offline-relaunch` | a span, a log, and a JS and a native counter recorded offline arrive once after a kill and relaunch, gzip-compressed, with their own session and resource |
 | `disk-fatal-error-offline` | a fatal JS error that could not be sent arrives on the next launch |
-| `disk-rejected-batch` | a 400 drops only its own batch |
+| `disk-rejected-batch` | a 400 drops only its own batch; iOS logs the signal and the status |
 | `disk-buffering-off` | nothing is stored when `diskBuffering` is off |
 | `disk-buffering-turned-off`, `disk-buffering-turned-off-without-export` | what was stored before `diskBuffering` was turned off is deleted, not sent, also when the export url is invalid |
 | `disk-signal-off` | a signal that stored telemetry and then lost its url has that telemetry deleted at init, while the signals with a url still deliver theirs |
