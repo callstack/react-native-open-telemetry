@@ -30,8 +30,8 @@ export function reportErrors(loggerProvider: LoggerProvider, flushBeforeCrash: (
 
   const handleException = ExceptionsManager.handleException;
   ExceptionsManager.handleException = (error, isFatal) => {
-    const isUncaughtRenderError = isFatal && (error as {isComponentError?: boolean} | undefined)?.isComponentError;
-    if (isUncaughtRenderError) report(error, true);
+    const isRenderError = (error as {isComponentError?: boolean} | undefined)?.isComponentError;
+    if (isRenderError) report(error, isFatal);
     handleException(error, isFatal);
   };
 

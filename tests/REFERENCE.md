@@ -109,8 +109,8 @@ Log records are compared like spans. `harness/normalize.ts` pins their times and
 - **Fatal errors close the release app**, so `errors.e2e.ts` waits for the record instead of `scenario-done`. Test mode has
   no timed export: only the blocking `flushSync` before the crash can deliver it. Checked in release builds: with no
   flush 0 of 5 arrive on both platforms, and with a flush nobody waits for, 0 of 5 on iOS.
-- **Render errors skip `ErrorUtils`** in React Native 0.88 (`onUncaughtError` calls `ExceptionsManager` directly), so
-  `src/sdk/errors.ts` wraps both.
+- **Render errors skip `ErrorUtils`** in React Native 0.88 (`onUncaughtError` and `onCaughtError` call `ExceptionsManager` directly), so
+  `src/sdk/errors.ts` wraps both. On web, react-dom passes a caught one only to `console.error`, so there is nothing to listen to.
 - **Web has its own files** (`*-web`): upstream's instrumentation has another scope, reports everything as ERROR, and the
   browser's rejection event carries no trace context.
 - `js-error-uncaught` also runs with each sampling ratio at 0, against the same file.
@@ -408,6 +408,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `render-component` | a `RenderProfiler` mount and a tap-driven update are one `app.component.render` span each, the update carrying the changed prop keys; runs with the release `@callstack/inspector` shim, not on Expo |
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled |
 | `js-error-render` | an uncaught render error is reported exactly once |
+| `js-error-render-caught` | a render error caught by an error boundary is one record with severity ERROR |
 | `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in |
 | `disk-offline-relaunch` | a span, a log, and a JS and a native counter recorded offline arrive once after a kill and relaunch, with their own session and resource |
 | `disk-fatal-error-offline` | a fatal JS error that could not be sent arrives on the next launch |
