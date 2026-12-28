@@ -99,11 +99,11 @@ function start(config: SdkConfig | undefined): SdkHandle {
   if (result.logs) {
     loggerProvider = new LoggerProvider({
       resource: emptyResource(),
-      processors: [stampSession, globalAttributesProcessor, handOff],
+      processors: [stampSession, globalAttributesProcessor, ...(config?.logRecordProcessors ?? []), handOff],
     });
     reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
   }
-  const meterProvider = result.metrics ? createMeterProvider(handOff, emptyResource(), result.testMode) : undefined;
+  const meterProvider = result.metrics ? createMeterProvider(handOff, emptyResource(), result.testMode, config?.views) : undefined;
   if (meterProvider)
     AppState.addEventListener('change', state => {
       if (state === 'background') void meterProvider.forceFlush();

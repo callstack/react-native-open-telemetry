@@ -211,6 +211,36 @@ Every span, log and metric says which app and platform it came from. The SDK add
 
 The SDK doesn't collect a device or installation ID.
 
+### Processors and views (optional)
+
+Change what JS records before it is exported, or send it somewhere else too, with OpenTelemetry's own [span processors](https://opentelemetry.io/docs/specs/otel/trace/sdk/#span-processor), [log record processors](https://opentelemetry.io/docs/specs/otel/logs/sdk/#logrecordprocessor) and [metric views](https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view):
+
+```js
+import { createDenyListAttributesProcessor } from '@opentelemetry/sdk-metrics';
+import { BatchSpanProcessor, ConsoleSpanExporter } from '@opentelemetry/sdk-trace';
+
+const redactEmail = {
+  onEmit(record) {
+    if (record.attributes['user.email']) record.setAttribute('user.email', '[redacted]');
+  },
+  forceFlush: async () => {},
+  shutdown: async () => {},
+};
+
+startReactNativeSdk({
+  spanProcessors: [new BatchSpanProcessor({ exporter: new ConsoleSpanExporter() })],
+  logRecordProcessors: [redactEmail],
+  views: [{ instrumentName: 'cart.adds', attributesProcessors: [createDenyListAttributesProcessor(['user.id'])] }],
+});
+```
+
+* **They cover what JS records**, including its requests, presses, navigations and errors. What native code records, crashes included, doesn't pass through them.
+* **Processors run just before the SDK's own export and don't replace it.** The session and global attributes are already set. A processor can change a log record in `onEmit`, and a span in `onStart` or, to see attributes added later, `onEnding` (experimental). It can't drop them, but a processor that throws loses the log record or span it was given, error reports included.
+* **Your own exporter may miss a fatal error on Android and iOS**, because the app closes before it has sent it. The SDK's own export [stores it first](#errors).
+* **A view can also drop a metric**, with `AggregationType.DROP`.
+* **`logRecordProcessors` need a `logs` url, and `views` a `metrics` url.** Without one they do nothing.
+* **Exponential histograms are exported on web only.** On Android and iOS, a metric whose view asks for one is lost.
+
 ### Metrics
 
 With a `metrics` url set, every OpenTelemetry instrument works: counters, up-down counters, gauges, histograms and the observable ones. In Swift, build observable ones with `ofDoubles()`: with an `Int` they [export 0](#known-limitations).
@@ -637,7 +667,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 * **React Navigation**: when a screen is opened from inside an effect (such as a redirect in `useEffect`), spans started in the new screen's first effects still carry the previous `app.screen.name`. Opening it from a press or after an `await` is not affected.
 * **App start**: the native spans need the SDK to be started in native code. Started from JS, `app.ready` still has the real start time, and starts its own trace. On Android it then can't tell that a push started the app shortly before someone opened it, so those starts look too long. Android records no `AppStart` when a push started the app, or for a return once the app has opened a second activity (an image picker or a login screen from a library, for example), and on a return its `app.screen.name` is the activity, not your screen. On iOS, OpenTelemetry's app start uses the provider registered with `OpenTelemetry.registerTracerProvider`: the SDK registers itself, and with a provider of your own there are no native spans from this SDK.
 * **User actions**: `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced.
-* **Metrics**: on iOS, observable instruments created in native code export 0 when they record an `Int`; use `ofDoubles()`. On Android, a histogram whose `min` or `max` is 0 is exported without that field, unless `diskBuffering` is off.
+* **Metrics**: on iOS, observable instruments created in native code export 0 when they record an `Int`; use `ofDoubles()`. On Android, a histogram whose `min` or `max` is 0 is exported without that field, unless `diskBuffering` is off, and one made by a view from an up-down counter or a gauge is exported with a `sum` of 0.
 * **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 
 ## Contributing

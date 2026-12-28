@@ -46,7 +46,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     return noopHandle();
   }
   const testMode = isTestModeBuild();
-  const {serviceName, serviceVersion, resourceAttributes, spanProcessors = [], session} = config;
+  const {serviceName, serviceVersion, resourceAttributes, spanProcessors = [], logRecordProcessors = [], views, session} = config;
   const resource = defaultResource().merge(resourceFromAttributes({
     ...resourceAttributes,
     'service.name': serviceName,
@@ -59,9 +59,9 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const stampSession = sessionProcessor(current);
   const loggerProvider = logs && new LoggerProvider({
     resource,
-    processors: [stampSession, globalAttributesProcessor, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
+    processors: [stampSession, globalAttributesProcessor, ...logRecordProcessors, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
   });
-  const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode);
+  const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode, views);
   if (meterProvider && typeof document !== 'undefined')
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') void meterProvider.forceFlush();

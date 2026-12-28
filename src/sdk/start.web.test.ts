@@ -7,6 +7,7 @@ import {contextManager} from '../setup';
 import pkg from '../../package.json';
 import type {getAppStart} from './appStart.web';
 import {webSession} from './session';
+import {stampProcessor} from './stampProcessor';
 import {startReactNativeSdk} from './start.web';
 
 const CONFIG = {serviceName: 'shop', exportConfig: {traces: {url: 'https://c.example.com:4318/v1/traces'}, headers: {'x-api-key': 'k'}}};
@@ -104,6 +105,22 @@ test('instrumentations send spans and logs through this SDK', async () => {
   });
   await h.forceFlush();
   expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual(['https://c.example.com/v1/logs', 'https://c.example.com/v1/traces']);
+});
+
+test('user log record processors and views change what is exported', async () => {
+  const h = startReactNativeSdk({
+    serviceName: 'shop',
+    exportConfig: {logs: {url: 'https://c.example.com/v1/logs'}, metrics: {url: 'https://c.example.com/v1/metrics'}},
+    logRecordProcessors: [stampProcessor(() => ({tagged: true}))],
+    views: [{instrumentName: 'adds', name: 'renamed'}],
+  });
+  h.loggerProvider.getLogger('t').emit({body: 'log'});
+  h.meterProvider.getMeter('t').createCounter('adds').add(1);
+  await h.forceFlush();
+  const sent = (signal: string) => String.fromCharCode(...fetchMock.mock.calls.find(([url]) => url.endsWith(signal))![1].body);
+  expect(sent('logs')).toContain('tagged');
+  expect(sent('metrics')).toContain('renamed');
+  await h.shutdown();
 });
 
 test('missing exportConfig returns a no-op handle', () => {
