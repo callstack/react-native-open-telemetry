@@ -410,7 +410,7 @@ Child spans always follow their parent, across JS and native, so a trace that is
 
 ### Consent
 
-Start the SDK only once the user has agreed: until then nothing is recorded or stored. When they withdraw, call `shutdown()`.
+Start native on every launch, and JS once the user has agreed. When they withdraw, call `shutdown()`.
 
 ```js
 let sdk = hasAgreed ? startReactNativeSdk(config) : undefined;
@@ -419,16 +419,24 @@ const onAgree = () => { sdk = startReactNativeSdk(config); };
 const onWithdraw = () => sdk?.shutdown();
 ```
 
-If you [start the SDK in native code](#1-start-the-native-sdk-recommended), do it only when the answer you stored on an earlier launch is yes. When the user agrees for the first time, JS starts the SDK, so give it the full config.
+**Native collects and sends the basics before the user answers**, and keeps doing so if they decline:
+
+* how long the app took to start, and when it goes to the background and comes back
+* requests made by native code: all `URLSession` requests on iOS, only the clients you wrapped on Android
+* native crashes
+* the spans, logs and metrics you record in native code yourself
+* with each of them, a random `session.id`, and the device model, OS and app version
+
+Nothing from JS is collected until you start it: no spans, logs, metrics, errors, presses or screens.
+
+**To collect nothing before consent**, start native only when the answer stored on an earlier launch is yes. Store it where native code can read it, such as `SharedPreferences` or `UserDefaults`. When the user first agrees, JS starts native too, so give it the full config. That launch has no native [app start](#app-start) spans; later ones do.
 
 `shutdown()` stops everything, in JS and native code: spans, logs, metrics, crash reports and the `traceparent` header on requests.
 
-* **What was queued is sent first.** What can't be sent then is deleted from the device. This can take a few seconds; if the app is closed before the promise resolves, the rest stays [stored](#offline) and is sent if the user agrees again.
-* **Call it from JS.** Native code has no `shutdown()` of its own.
-* **It lasts until the app restarts.** Starting the SDK again before that has no effect.
+* **What was queued is sent first.** What can't be sent then is deleted from the device. This can take a few seconds; if the app is closed before the promise resolves, the rest stays [stored](#offline) and is sent the next time the SDK starts.
+* **Call it from JS.** Native code has no `shutdown()` of its own yet.
+* **It lasts until the app restarts.** Starting the SDK again before that has no effect, and native starts again on the next launch unless your code skips it.
 * **The SDK does not store the answer.** Keep it in your app, and check it on every launch.
-
-The launch in which the user first agrees has no native [app start](#app-start) spans, because the app started before the SDK did. Later launches have them, if you start the SDK in native code.
 
 ### Offline
 

@@ -253,8 +253,10 @@ OTel data model.
     It reports success when a write fails (`FileWriter` has an empty `catch`), so the core checks that the file is there and
     complete. `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one.
   - **Not on web:** no upstream exporter stores telemetry, and an uncaught error does not close the page.
-- **Consent** (#47) has no API of its own. Not agreed means the app does not start the SDK, as with Sentry and Embrace; withdrawn means
-  [`shutdown()`](https://opentelemetry.io/docs/specs/otel/trace/sdk/#shutdown), which ends the pipeline for the rest of the process.
+- **Consent** (#47) has no API of its own. The documented setup starts native on every launch, for app start, lifecycle, native requests and
+  crashes, and JS once the user agrees. An app that may collect nothing before that puts the native start behind its stored answer too. Withdrawn
+  means [`shutdown()`](https://opentelemetry.io/docs/specs/otel/trace/sdk/#shutdown), which ends the pipeline for the rest of the process. It
+  is called from JS; a native `RNOtel.shutdown()` can follow.
   - **No `enabled` option:** an SDK started silent could only be turned on by a restart, while one that was not started can start when the user agrees.
   - **Order:** JS instrumentations are disabled and the JS providers shut down. Native follows once the last JS metrics are handed over; it does
     not wait for custom processors, which may hang. Native flushes, shuts the upstream providers down and deletes the buffers. The flush comes
