@@ -40,6 +40,53 @@
       ]
     }
   ],
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "test-native"
+          },
+          "logRecords": [
+            {
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "before shutdown"
+              },
+              "attributes": [
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "own"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "flags": 1,
+              "traceId": "0b000000000000000000000000000001",
+              "spanId": "0b00000000000001",
+              "observedTimeUnixNano": "now"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "resourceMetrics": [
     {
       "resource": {

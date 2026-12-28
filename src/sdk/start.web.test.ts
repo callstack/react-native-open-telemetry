@@ -183,15 +183,17 @@ test('shutdown() sends what was queued, then stops: no spans, metrics, tracepare
     exportConfig: {traces: {url: url + 'traces'}, logs: {url: url + 'logs'}, metrics: {url: url + 'metrics'}}});
   const adds = metrics.getMeter('cart').createCounter('adds');
   h.tracerProvider.getTracer('t').startSpan('queued').end();
+  h.loggerProvider.getLogger('t').emit({body: 'queued'});
   adds.add(1);
   const off = h.shutdown();
   await fetch('https://api.example.com/orders');
   await off;
-  expect(fetchMock.mock.calls.map(([sent]) => String(sent)).sort()).toEqual(['https://api.example.com/orders', url + 'metrics', url + 'traces']);
+  expect(fetchMock.mock.calls.map(([sent]) => String(sent)).sort()).toEqual(['https://api.example.com/orders', url + 'logs', url + 'metrics', url + 'traces']);
   const own = fetchMock.mock.calls.find(([sent]) => String(sent).includes('orders'))!;
   expect(new Headers(own[1]?.headers).has('traceparent')).toBe(false);
   fetchMock.mockClear();
   h.tracerProvider.getTracer('t').startSpan('after').end();
+  h.loggerProvider.getLogger('t').emit({body: 'after'});
   adds.add(1);
   await h.forceFlush();
   expect(fetchMock).not.toHaveBeenCalled();

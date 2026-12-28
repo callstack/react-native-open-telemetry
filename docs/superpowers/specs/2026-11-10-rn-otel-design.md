@@ -260,8 +260,8 @@ OTel data model.
     not wait for custom processors, which may hang. Native flushes, shuts the upstream providers down and deletes the buffers. The flush comes
     first because otel-java's `BatchSpanProcessor.shutdown()` only queues the last batch in our disk buffer, and closing the exporter cancels it.
   - **iOS exports once more after the shutdown:** opentelemetry-swift's `BatchSpanProcessor` thread wakes up to 5 s later and sends the spans that
-    ended meanwhile. `LazyExporter` therefore drops its exporter on `shutdown()`.
-  - **Off is `OtelCore.instance == nil`.** Sessions, native network tracing, lifecycle events and both crash handlers ask only that.
+    ended meanwhile. `LazyExporter` therefore drops its exporter on `shutdown()`. Its loggers never check for a shutdown, so `StampLogs` does.
+  - **Off is `OtelCore.instance == nil`.** Sessions, native logs on iOS, native network tracing, lifecycle events and both crash handlers ask only that.
     `initialize` keeps answering with an error afterwards, so a JS reload gets the no-op handle.
   - **Crashes:** neither crash handler can be uninstalled. KSCrash's write callback refuses the report; on Android the previous handler gets the crash.
   - **The answer is not stored.** Turning telemetry back on in the same process is #129.
