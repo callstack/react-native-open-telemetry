@@ -106,21 +106,21 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
 
   private val spanExporter = config.traces?.let { traces ->
     val http = LazyExporter {
-      OtlpHttpSpanExporter.builder().setEndpoint(traces.url).setHeaders { traces.headers }.build()
+      OtlpHttpSpanExporter.builder().setEndpoint(traces.url).setHeaders { traces.headers }.setCompression("gzip").build()
     }
     if (config.diskBuffering) BufferedSpanExporter(bufferDir, http) else http
   }
 
   private val logExporter = config.logs?.let { logs ->
     val http = LazyLogExporter {
-      OtlpHttpLogRecordExporter.builder().setEndpoint(logs.url).setHeaders { logs.headers }.build()
+      OtlpHttpLogRecordExporter.builder().setEndpoint(logs.url).setHeaders { logs.headers }.setCompression("gzip").build()
     }
     if (config.diskBuffering) BufferedLogExporter(bufferDir, http) else http
   }
 
   private val metricExporter = config.metrics?.let { metrics ->
     val http = LazyMetricExporter {
-      OtlpHttpMetricExporter.builder().setEndpoint(metrics.url).setHeaders { metrics.headers }.build()
+      OtlpHttpMetricExporter.builder().setEndpoint(metrics.url).setHeaders { metrics.headers }.setCompression("gzip").build()
     }
     if (config.diskBuffering) BufferedMetricExporter(bufferDir, http) else http
   }
