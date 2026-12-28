@@ -92,8 +92,10 @@ class HybridOtel : HybridOtelSpec() {
 
   override fun claimAppReady() = appReady.compareAndSet(false, true)
 
-  override fun getSession(): SeamSession {
-    val sessions = checkNotNull(OtelCore.instance) { "not initialized" }.sessions
+  override fun shutdown(): Promise<Unit> = Promise.async(io) { OtelCore.shutdown() }
+
+  override fun getSession(): SeamSession? {
+    val sessions = OtelCore.instance?.sessions ?: return null
     val s = sessions.current()
     return SeamSession(s.id, s.previousId, s.startTimestamp / 1e6, sessions.maxLifetime.inWholeMilliseconds.toDouble(), s.sampled)
   }

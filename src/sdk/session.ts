@@ -38,9 +38,9 @@ export function webSession(
   maxLifetime: number,
   sampleRatio: number,
   newId: (previousId?: string) => string,
-): () => Session {
+): {current(): Session; end(): void} {
   let s = load();
-  const save = () => {
+  let save = () => {
     try {
       localStorage.setItem(KEY, JSON.stringify(s));
     } catch {}
@@ -65,5 +65,11 @@ export function webSession(
   };
   onVisibilityChange();
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
-  return current;
+  const end = () => {
+    save = () => {};
+    try {
+      localStorage.removeItem(KEY);
+    } catch {}
+  };
+  return {current, end};
 }

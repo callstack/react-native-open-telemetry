@@ -172,9 +172,31 @@ function fakeBrowser() {
     },
   };
   (globalThis as any).document = page;
-  (globalThis as any).localStorage = {getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v)};
+  (globalThis as any).localStorage = {getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k)};
   return page;
 }
+
+test('shutdown() sends what was queued, then stops: no spans, metrics, traceparent or stored session', async () => {
+  fakeBrowser();
+  const url = 'https://c.example.com/v1/';
+  const h = startReactNativeSdk({serviceName: 'shop', propagateTraceHeaderCorsUrls: ['https://api.example.com/*'],
+    exportConfig: {traces: {url: url + 'traces'}, logs: {url: url + 'logs'}, metrics: {url: url + 'metrics'}}});
+  const adds = metrics.getMeter('cart').createCounter('adds');
+  h.tracerProvider.getTracer('t').startSpan('queued').end();
+  adds.add(1);
+  const off = h.shutdown();
+  await fetch('https://api.example.com/orders');
+  await off;
+  expect(fetchMock.mock.calls.map(([sent]) => String(sent)).sort()).toEqual(['https://api.example.com/orders', url + 'metrics', url + 'traces']);
+  const own = fetchMock.mock.calls.find(([sent]) => String(sent).includes('orders'))!;
+  expect(new Headers(own[1]?.headers).has('traceparent')).toBe(false);
+  fetchMock.mockClear();
+  h.tracerProvider.getTracer('t').startSpan('after').end();
+  adds.add(1);
+  await h.forceFlush();
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(localStorage.getItem('otel.session')).toBeNull();
+});
 
 describe('web session', () => {
   let now: jest.SpyInstance;
@@ -191,9 +213,9 @@ describe('web session', () => {
 
   test('a reload keeps the stored session until its max lifetime, then links the next one', () => {
     fakeBrowser();
-    expect(webSession(100, 1_000, 1, newId)()).toMatchObject({id: 's1'});
+    expect(webSession(100, 1_000, 1, newId).current()).toMatchObject({id: 's1'});
     now.mockReturnValue(999);
-    const afterReload = webSession(100, 1_000, 1, newId);
+    const {current: afterReload} = webSession(100, 1_000, 1, newId);
     expect(afterReload()).toMatchObject({id: 's1'});
     now.mockReturnValue(1_000);
     expect(afterReload()).toMatchObject({id: 's2', previousId: 's1'});
@@ -201,7 +223,7 @@ describe('web session', () => {
 
   test('hidden for the background inactivity timeout rotates; a shorter hide does not', () => {
     const page = fakeBrowser();
-    const current = webSession(100, 10_000, 1, newId);
+    const {current} = webSession(100, 10_000, 1, newId);
     page.setVisibility('hidden');
     now.mockReturnValue(99);
     page.setVisibility('visible');
@@ -215,26 +237,26 @@ describe('web session', () => {
 
   test('a stored session left hidden past the timeout is not resumed on the next load', () => {
     const page = fakeBrowser();
-    webSession(100, 10_000, 1, newId)();
+    webSession(100, 10_000, 1, newId).current();
     page.setVisibility('hidden');
     now.mockReturnValue(100);
     page.visibilityState = 'visible';
-    expect(webSession(100, 10_000, 1, newId)()).toMatchObject({id: 's2', previousId: 's1'});
+    expect(webSession(100, 10_000, 1, newId).current()).toMatchObject({id: 's2', previousId: 's1'});
   });
 
   test('the sampling decision is drawn once per session and survives a reload', () => {
     fakeBrowser();
     const random = jest.spyOn(Math, 'random').mockReturnValue(0.4);
-    expect(webSession(100, 1_000, 0.5, newId)()).toMatchObject({id: 's1', sampled: true});
+    expect(webSession(100, 1_000, 0.5, newId).current()).toMatchObject({id: 's1', sampled: true});
     random.mockReturnValue(0.6);
-    const afterReload = webSession(100, 1_000, 0.5, newId);
+    const {current: afterReload} = webSession(100, 1_000, 0.5, newId);
     expect(afterReload()).toMatchObject({id: 's1', sampled: true});
     now.mockReturnValue(1_000);
     expect(afterReload()).toMatchObject({id: 's2', sampled: false});
   });
 
   test('works without localStorage or document', () => {
-    const current = webSession(100, 1_000, 1, newId);
+    const {current} = webSession(100, 1_000, 1, newId);
     expect(current()).toMatchObject({id: 's1'});
     now.mockReturnValue(1_000);
     expect(current()).toMatchObject({id: 's2', previousId: 's1'});

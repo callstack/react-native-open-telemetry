@@ -14,6 +14,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 }
 
 func startOtel() {
+  if testOption("start") == "later" { return }
   RNOtel.start { c in
     c.serviceName = "verify"
     c.serviceVersion = testOption("service-version")

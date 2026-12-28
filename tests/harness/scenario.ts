@@ -27,6 +27,8 @@ export type ScenarioCtx = {
   echoUrl?: string;
   crossOriginEchoUrl?: string;
   forceFlush?: () => Promise<void>;
+  shutdown?: () => Promise<void>;
+  startSdk?: () => {forceFlush: () => Promise<void>};
   setGlobalAttributes?: (update: Record<string, AttributeValue | null>) => void;
   backgrounded?: () => Promise<void>;
   getAppStart?: () => {startTime: number; context: Context} | undefined;

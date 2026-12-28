@@ -66,8 +66,10 @@ class HybridOtel: HybridOtelSpec {
     return !Self.appReady
   }
 
-  func getSession() throws -> SeamSession {
-    guard let sessions = OtelCore.instance?.sessions else { throw RuntimeError.error(withMessage: "not initialized") }
+  func shutdown() throws -> Promise<Void> { Promise.parallel { OtelCore.shutdown() } }
+
+  func getSession() throws -> SeamSession? {
+    guard let sessions = OtelCore.instance?.sessions else { return nil }
     let s = sessions.current()
     return SeamSession(id: s.id, previousId: s.previousId, startTime: s.startTime.timeIntervalSince1970 * 1000,
                        maxLifetime: sessions.maxLifetime * 1000, sampled: s.sampled)

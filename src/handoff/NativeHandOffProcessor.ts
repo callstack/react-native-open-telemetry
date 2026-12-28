@@ -8,10 +8,11 @@ import {toSeamLog, toSeamMetrics, toSeamSpan} from './toSeamSpan';
 
 export class NativeHandOffProcessor implements SpanProcessor, LogRecordProcessor, PushMetricExporter {
   private reported = false;
+  private isShutdown = false;
   constructor(private readonly native: Otel) {}
   onStart(): void {}
   onEnd(span: ReadableSpan): void {
-    if (!(span.spanContext().traceFlags & TraceFlags.SAMPLED)) return;
+    if (this.isShutdown || !(span.spanContext().traceFlags & TraceFlags.SAMPLED)) return;
     this.attempt(() => this.native.handOff([toSeamSpan(span)]));
   }
   onEmit(record: ReadableLogRecord): void {
@@ -29,10 +30,10 @@ export class NativeHandOffProcessor implements SpanProcessor, LogRecordProcessor
       this.reported = true;
     }
   }
-  forceFlush(): Promise<void> {
-    return this.native.flush(5000);
+  async forceFlush(): Promise<void> {
+    if (!this.isShutdown) await this.native.flush(5000);
   }
-  shutdown(): Promise<void> {
-    return this.native.flush(5000);
+  async shutdown(): Promise<void> {
+    this.isShutdown = true;
   }
 }

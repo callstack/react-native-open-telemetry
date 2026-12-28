@@ -13,9 +13,7 @@ private func buffersFolder() throws -> URL {
     .appendingPathComponent("opentelemetry", isDirectory: true)
 }
 
-func deleteBufferFolders() {
-  DispatchQueue.global(qos: .utility).async { try? FileManager.default.removeItem(at: buffersFolder()) }
-}
+func deleteBufferFolders() { try? FileManager.default.removeItem(at: buffersFolder()) }
 
 func deleteSignalBufferFolders(_ config: CoreConfig) {
   var names: [String] = []
@@ -72,7 +70,7 @@ final class BufferedSpanExporter: SpanExporter, @unchecked Sendable {
   }
 
   func flush(explicitTimeout: TimeInterval?) -> SpanExporterResultCode { disk.flush(explicitTimeout: explicitTimeout) }
-  func shutdown(explicitTimeout: TimeInterval?) { disk.shutdown(explicitTimeout: explicitTimeout) }
+  func shutdown(explicitTimeout: TimeInterval?) { http.shutdown(explicitTimeout: explicitTimeout) }
 }
 
 final class BufferedLogExporter: LogRecordExporter, @unchecked Sendable {
@@ -92,7 +90,7 @@ final class BufferedLogExporter: LogRecordExporter, @unchecked Sendable {
   }
 
   func forceFlush(explicitTimeout: TimeInterval?) -> ExportResult { disk.forceFlush(explicitTimeout: explicitTimeout) }
-  func shutdown(explicitTimeout: TimeInterval?) { disk.shutdown(explicitTimeout: explicitTimeout) }
+  func shutdown(explicitTimeout: TimeInterval?) { http.shutdown(explicitTimeout: explicitTimeout) }
 }
 
 final class BufferedMetricExporter: MetricExporter, @unchecked Sendable {
@@ -112,6 +110,6 @@ final class BufferedMetricExporter: MetricExporter, @unchecked Sendable {
   }
 
   func flush() -> ExportResult { disk.flush() }
-  func shutdown() -> ExportResult { disk.shutdown() }
+  func shutdown() -> ExportResult { http.shutdown() }
   func getAggregationTemporality(for instrument: InstrumentType) -> AggregationTemporality { http.getAggregationTemporality(for: instrument) }
 }

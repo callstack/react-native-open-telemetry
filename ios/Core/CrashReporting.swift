@@ -23,7 +23,7 @@ package enum CrashReporting {
     config.enableCompactBinaryImages = true
     config.maxStackTraceBytes = 100 * 1024
     config.willWriteReportCallback = { plan, _ in
-      if CrashReporting.jsReportedFatalError { plan.pointee.shouldWriteReport = false }
+      if CrashReporting.jsReportedFatalError || OtelCore.instance == nil { plan.pointee.shouldWriteReport = false }
     }
     KSCrashInstrumentation.install(config: config)
   }

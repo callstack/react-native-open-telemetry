@@ -21,6 +21,7 @@ test('app-start-cold-js-init', {platforms: MOBILE}, async ({app, screen, collect
     afterDone: async () => {
       await screen.getByTestId('reload').tap();
       await expect(screen.getByTestId('scenario-done')).toBeHidden({timeout: 15_000});
+      await screen.scrollTo('top');
       const button = screen.getByTestId('scenario-app-start-cold-js-init');
       await screen.scrollUntilVisible(button);
       await button.tap();

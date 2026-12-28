@@ -50,7 +50,7 @@ private val STORAGE = storage().build()
 private val CRASH_STORAGE = storage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS).build()
 
 internal fun deleteBuffers(cacheDir: File) {
-  deleteOnCleanupThread(cacheDir, listOf("spans", "logs", "metrics", "crashes"))
+  deleteFolders(cacheDir, listOf("spans", "logs", "metrics", "crashes"))
 }
 
 internal fun deleteSignalBuffers(cacheDir: File, config: CoreConfig) {
@@ -62,11 +62,15 @@ internal fun deleteSignalBuffers(cacheDir: File, config: CoreConfig) {
     }
     if (config.metrics == null) add("metrics")
   }
-  if (folders.isNotEmpty()) deleteOnCleanupThread(cacheDir, folders)
+  if (folders.isNotEmpty()) onCleanupThread { deleteFolders(cacheDir, folders) }
 }
 
-private fun deleteOnCleanupThread(cacheDir: File, folders: List<String>) {
-  thread(name = "RNOtel disk buffer cleanup") { for (name in folders) File(cacheDir, "opentelemetry/$name").deleteRecursively() }
+internal fun onCleanupThread(cleanUp: () -> Unit) {
+  thread(name = "RNOtel disk buffer cleanup", block = cleanUp)
+}
+
+private fun deleteFolders(cacheDir: File, folders: List<String>) {
+  for (name in folders) File(cacheDir, "opentelemetry/$name").deleteRecursively()
 }
 
 private class DiskBuffer<T : Any>(
@@ -93,6 +97,10 @@ private class DiskBuffer<T : Any>(
 
   fun flush() = CompletableResultCode().also { result ->
     worker.execute { if (sendStored()) result.succeed() else result.fail() }
+  }
+
+  fun close() {
+    worker.shutdownNow()
   }
 
   fun store(items: Collection<T>): Boolean = try {
@@ -137,7 +145,7 @@ internal class BufferedSpanExporter(dir: File, private val http: SpanExporter) :
   private val buffer = DiskBuffer(folder, { FileSpanStorage.create(folder, STORAGE) }, MAX_FILE_AGE_FOR_READ_MILLIS, http::export)
   override fun export(spans: Collection<SpanData>) = buffer.export(spans)
   override fun flush() = buffer.flush()
-  override fun shutdown(): CompletableResultCode = http.shutdown()
+  override fun shutdown(): CompletableResultCode = http.shutdown().also { buffer.close() }
 }
 
 internal class BufferedLogExporter(dir: File, private val http: LogRecordExporter) : LogRecordExporter {
@@ -145,7 +153,7 @@ internal class BufferedLogExporter(dir: File, private val http: LogRecordExporte
   private val buffer = DiskBuffer(folder, { FileLogRecordStorage.create(folder, STORAGE) }, MAX_FILE_AGE_FOR_READ_MILLIS, http::export)
   override fun export(logs: Collection<LogRecordData>) = buffer.export(logs)
   override fun flush() = buffer.flush()
-  override fun shutdown(): CompletableResultCode = http.shutdown()
+  override fun shutdown(): CompletableResultCode = http.shutdown().also { buffer.close() }
 }
 
 internal fun crashesForNextLaunch(dir: File, logs: LogRecordExporter): LogRecordProcessor {
@@ -160,5 +168,5 @@ internal class BufferedMetricExporter(dir: File, private val http: MetricExporte
   private val buffer = DiskBuffer(folder, { FileMetricStorage.create(folder, STORAGE) }, MAX_FILE_AGE_FOR_READ_MILLIS, http::export)
   override fun export(metrics: Collection<MetricData>) = buffer.export(metrics)
   override fun flush() = buffer.flush()
-  override fun shutdown(): CompletableResultCode = http.shutdown()
+  override fun shutdown(): CompletableResultCode = http.shutdown().also { buffer.close() }
 }

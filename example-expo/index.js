@@ -1,17 +1,14 @@
 import {Platform} from 'react-native';
-import {startSdk} from '../example/src/instrumentations';
+import {exportConfig, startSdk} from '../example/src/instrumentations';
 
 const webOption = name => (Platform.OS === 'web' ? new URLSearchParams(location.search).get(name) : null);
 
-const collector = Platform.OS === 'android' ? 'http://10.0.2.2:4318' : 'http://localhost:4318';
-
-startSdk({
+if (webOption('start') !== 'later') startSdk({
   serviceName: 'verify',
   exportConfig: {
-    headers: {'x-api-key': 'test'},
-    traces: {url: `${collector}/v1/traces`},
-    ...(webOption('logs') === 'off' ? {} : {logs: {url: `${collector}/v1/logs`}}),
-    ...(webOption('metrics') === 'off' ? {} : {metrics: {url: `${collector}/v1/metrics`, headers: {'x-dataset': 'test'}}}),
+    ...exportConfig,
+    ...(webOption('logs') === 'off' && {logs: undefined}),
+    ...(webOption('metrics') === 'off' && {metrics: undefined}),
   },
   session: {sampleRatio: Number(webOption('session-sample-ratio') ?? 1)},
   traceRatio: Number(webOption('trace-ratio') ?? 1),

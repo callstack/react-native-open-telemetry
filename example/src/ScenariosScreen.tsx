@@ -7,7 +7,7 @@ import {RenderProfiler} from 'react-native-open-telemetry/render';
 import {getOtel} from '../../src/native/otel';
 import {at, type PressTargets, type ScenarioNavigation} from '../../tests/harness/scenario';
 import {allScenarios} from '../../tests/scenarios';
-import {startSdk} from './instrumentations';
+import {exportConfig, startSdk} from './instrumentations';
 import type {TestNative} from '../modules/test-native/src/TestNative.nitro';
 
 const NO_FLUSH = new Set(['collector-down', 'flush-after-reload', 'background-flush']);
@@ -111,6 +111,7 @@ async function runScenario(
   showRenderProbe: (name: string) => Promise<void>,
 ) {
   const s = allScenarios().find(x => x.name === name)!;
+  if (name === 'consent-agreed-later') return s.run({at, startSdk: () => startSdk({serviceName: 'verify', exportConfig})} as Parameters<typeof s.run>[0]);
   const sdk = startSdk();
   await s.run({
     tracer: sdk.tracerProvider.getTracer('verify'),
@@ -121,6 +122,7 @@ async function runScenario(
     echoUrl: ECHO_URL,
     crossOriginEchoUrl: CROSS_ORIGIN_ECHO_URL,
     forceFlush: sdk.forceFlush,
+    shutdown: sdk.shutdown,
     setGlobalAttributes,
     backgrounded: backgrounded(onWait),
     getAppStart,

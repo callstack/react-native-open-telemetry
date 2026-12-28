@@ -54,7 +54,8 @@ function fakeOtel({
     handOff: (s: SeamSpan[]) => spans.push(...s),
     handOffLogs: (l: SeamLog[]) => records.push(...l),
     handOffMetrics: (m: SeamScopeMetrics[]) => handedMetrics.push(...m),
-    flush: async () => {},
+    flush: jest.fn(async () => {}),
+    shutdown: jest.fn(async () => {}),
     flushSync: jest.fn(),
     setGlobalAttributes(set: SeamAttribute[], remove: string[]) {
       for (const key of remove) delete globals[key];
@@ -232,7 +233,6 @@ test('instrumentations send spans and logs through this SDK until shutdown', asy
 
 test('an instrumentation that throws does not stop the SDK, the other instrumentations or the shutdown', async () => {
   const {spans, otel} = fakeOtel({initialized: true});
-  const flush = jest.spyOn(otel, 'flush');
   const fail = () => {
     throw new Error('broken');
   };
@@ -241,7 +241,7 @@ test('an instrumentation that throws does not stop the SDK, the other instrument
   expect(isNoop(h)).toBe(false);
   expect(spans.map(s => s.name)).toEqual(['span']);
   await h.shutdown();
-  expect(flush).toHaveBeenCalled();
+  expect(otel.shutdown).toHaveBeenCalled();
 });
 
 test('metrics from the global API are handed to native on flush and when the app goes to background', async () => {
@@ -362,6 +362,22 @@ test('JS spans carry the native session from their start; JS re-reads it on acti
     {'session.id': 's3', 'session.previous_id': 's2'},
   ]);
   expect(otel.getSession).toHaveBeenCalledTimes(3);
+});
+
+test('shutdown() stops JS at once and reaches native after the last metrics, also when a custom processor never finishes', async () => {
+  const {spans, handedMetrics, otel} = fakeOtel({initialized: true, metrics: true});
+  const never = () => new Promise<void>(() => {});
+  jest.mocked(otel.flush).mockImplementation(never);
+  let metricsBefore = 0;
+  jest.mocked(otel.shutdown).mockImplementation(async () => void (metricsBefore = handedMetrics.length));
+  const h = startReactNativeSdk({spanProcessors: [{onStart() {}, onEnd() {}, forceFlush: never, shutdown: never}]});
+  h.meterProvider.getMeter('t').createCounter('adds').add(1);
+  void h.shutdown();
+  h.tracerProvider.getTracer('t').startSpan('after').end();
+  await new Promise(resolve => setTimeout(resolve));
+  expect(spans).toEqual([]);
+  expect(otel.shutdown).toHaveBeenCalledTimes(1);
+  expect(metricsBefore).toBe(1);
 });
 
 describe('network', () => {

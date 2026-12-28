@@ -4,18 +4,18 @@ import OpenTelemetrySdk
 import UIKit
 
 package final class AppLifecycle {
-  private let core: OtelCore
+  private var core: OtelCore? { OtelCore.instance }
   private var state: String?
 
-  package init(core: OtelCore) { self.core = core }
+  package init() {}
 
   package func observe() {
     on(UIApplication.willEnterForegroundNotification) {
-      self.core.sessions.onForeground()
+      self.core?.sessions.onForeground()
       self.enter("foreground")
     }
     on(UIApplication.didEnterBackgroundNotification) {
-      self.core.sessions.onBackground()
+      self.core?.sessions.onBackground()
       self.enter("background")
       self.flush()
     }
@@ -32,6 +32,7 @@ package final class AppLifecycle {
   private func enter(_ state: String) {
     guard state != self.state else { return }
     self.state = state
+    guard let core else { return }
     let attributes = GlobalAttributes.shared.attributes
       .merging(core.sessions.current().attributes) { $1 }
       .merging(["ios.app.state": .string(state)]) { $1 }
@@ -46,7 +47,7 @@ package final class AppLifecycle {
     let end = { if task != .invalid { app.endBackgroundTask(task); task = .invalid } }
     task = app.beginBackgroundTask(withName: "RNOtel flush", expirationHandler: end)
     DispatchQueue.global(qos: .utility).async {
-      self.core.flush(timeoutMs: 10_000)
+      self.core?.flush(timeoutMs: 10_000)
       DispatchQueue.main.async(execute: end)
     }
   }

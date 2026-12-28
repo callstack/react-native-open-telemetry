@@ -55,7 +55,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     'telemetry.distro.version': pkg.version,
   }));
   const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
-  const current = webSession(backgroundInactivityTimeout, maxLifetime, session?.sampleRatio ?? 1, testMode ? sequentialSessionId : newSessionId);
+  const {current, end} = webSession(backgroundInactivityTimeout, maxLifetime, session?.sampleRatio ?? 1, testMode ? sequentialSessionId : newSessionId);
   const stampSession = sessionProcessor(current);
   const loggerProvider = logs && new LoggerProvider({
     resource,
@@ -82,6 +82,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     config.instrumentations,
     loggerProvider,
     meterProvider,
+    end,
   );
   attachAppStart();
   if (loggerProvider) reportErrors(loggerProvider, contextManager);

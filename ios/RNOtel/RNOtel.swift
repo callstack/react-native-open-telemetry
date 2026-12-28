@@ -18,7 +18,7 @@ public enum RNOtel {
 
   package static func initialize(_ config: CoreConfig?) -> InitResult {
     let r = OtelCore.initialize(config, testMode: testMode, distroVersion: packageVersion)
-    if !r.alreadyInitialized, let core = OtelCore.instance { AppLifecycle(core: core).observe() }
+    if !r.alreadyInitialized, OtelCore.instance != nil { AppLifecycle().observe() }
     return r
   }
 

@@ -5,6 +5,7 @@ import com.callstack.otel.RNOtel
 import java.io.File
 
 internal fun Application.startOtel() {
+  if (testOption("start") == "later") return
   RNOtel.start(this) {
     serviceName = "verify"
     serviceVersion = testOption("service-version")
