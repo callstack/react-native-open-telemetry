@@ -57,6 +57,14 @@ Every proposal, and the Evidence section of every PR, has this table, with one r
 | Platform | Upstream code used | Code we wrote | Upstream symbol and options tried instead, with the output that rules them out |
 | --- | --- | --- | --- |
 
+## Scope
+
+- Every proposal says what Sentry, Embrace and Datadog do, and defaults to the smallest version they ship that the
+  specification allows. Anything beyond that is a separate decision.
+- File extra features and edge cases in the Beta milestone, with Priority P2 on the
+  [project board](https://github.com/orgs/callstack/projects/13), and name them in one line. Ask only if they block the
+  release. Lost data, wrong output and crashes aren't edge cases: fix them, or ask when they're outside the task.
+
 ## Review
 
 The author reads these. A PR and a hand-back name the changed ones first, with what to decide in each:
