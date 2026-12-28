@@ -205,6 +205,7 @@ export function withoutAutomatic(request: OtlpJson, automaticScopes: string[]): 
 export function normalize(requests: OtlpJson[]): OtlpJson {
   const resourceLogs = merge(requests, LOGS);
   const resourceMetrics = merge(requests, METRICS);
+  for (const r of resourceLogs) r.scopeLogs.sort(by(s => [s.scope.name]));
   for (const r of resourceMetrics) r.scopeMetrics.sort(by(s => [s.scope.name]));
   return {
     resourceSpans: merge(requests, SPANS),

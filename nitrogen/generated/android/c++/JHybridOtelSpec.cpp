@@ -78,6 +78,8 @@ namespace margelo::nitro::callstack::otel { struct SeamHistogram; }
 #include "JSeamScope.hpp"
 #include "SeamLog.hpp"
 #include "JSeamLog.hpp"
+#include <NitroModules/AnyMap.hpp>
+#include <NitroModules/JAnyMap.hpp>
 #include "SeamScopeMetrics.hpp"
 #include "JSeamScopeMetrics.hpp"
 #include "SeamMetric.hpp"

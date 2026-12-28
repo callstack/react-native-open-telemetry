@@ -17,6 +17,8 @@
 #include "SeamAttribute.hpp"
 #include "SeamScope.hpp"
 #include "SeamSpanContext.hpp"
+#include <NitroModules/AnyMap.hpp>
+#include <NitroModules/JAnyMap.hpp>
 #include <optional>
 #include <string>
 #include <variant>
@@ -47,6 +49,10 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<jni::JString> eventName = this->getFieldValue(fieldEventName);
       static const auto fieldSeverity = clazz->getField<double>("severity");
       double severity = this->getFieldValue(fieldSeverity);
+      static const auto fieldSeverityText = clazz->getField<jni::JString>("severityText");
+      jni::local_ref<jni::JString> severityText = this->getFieldValue(fieldSeverityText);
+      static const auto fieldBody = clazz->getField<JAnyMap::javaobject>("body");
+      jni::local_ref<JAnyMap::javaobject> body = this->getFieldValue(fieldBody);
       static const auto fieldTime = clazz->getField<jni::JArrayDouble>("time");
       jni::local_ref<jni::JArrayDouble> time = this->getFieldValue(fieldTime);
       static const auto fieldObservedTime = clazz->getField<jni::JArrayDouble>("observedTime");
@@ -59,6 +65,8 @@ namespace margelo::nitro::callstack::otel {
         context != nullptr ? std::make_optional(context->toCpp()) : std::nullopt,
         eventName != nullptr ? std::make_optional(eventName->toStdString()) : std::nullopt,
         severity,
+        severityText != nullptr ? std::make_optional(severityText->toStdString()) : std::nullopt,
+        body != nullptr ? std::make_optional(body->cthis()->getMap()) : std::nullopt,
         [&]() {
           size_t __size = time->size();
           std::vector<double> __vector(__size);
@@ -91,7 +99,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamLog::javaobject> fromCpp(const SeamLog& value) {
-      using JSignature = JSeamLog(jni::alias_ref<JSeamSpanContext>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamScope>);
+      using JSignature = JSeamLog(jni::alias_ref<JSeamSpanContext>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, jni::alias_ref<JAnyMap::javaobject>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamScope>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -99,6 +107,8 @@ namespace margelo::nitro::callstack::otel {
         value.context.has_value() ? JSeamSpanContext::fromCpp(value.context.value()) : nullptr,
         value.eventName.has_value() ? jni::make_jstring(value.eventName.value()) : nullptr,
         value.severity,
+        value.severityText.has_value() ? jni::make_jstring(value.severityText.value()) : nullptr,
+        value.body.has_value() ? JAnyMap::create(value.body.value()) : nullptr,
         [&]() {
           size_t __size = value.time.size();
           jni::local_ref<jni::JArrayDouble> __array = jni::JArrayDouble::newArray(__size);

@@ -28,6 +28,13 @@ class HybridTestNative: HybridTestNativeSpec {
     counter.add(value: Int(value), attributes: attributes.mapValues(AttributeValue.string))
   }
 
+  func log(scope: String, body: String, traceparent: String) throws {
+    let span = DefaultTracer.instance.spanBuilder(spanName: "").setParent(RNOtel.contextFrom(traceparent: traceparent)!).startSpan()
+    OpenTelemetry.instance.contextProvider.withActiveSpan(span) {
+      RNOtel.logger(scope).logRecordBuilder().setSeverity(.info).setBody(.string(body)).setAttributes(["order.id": .string("own")]).emit()
+    }
+  }
+
   func reload() throws {
     DispatchQueue.main.async { RCTTriggerReloadCommandListeners("verify") }
   }

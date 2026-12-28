@@ -5,6 +5,7 @@ import com.margelo.nitro.callstack.otel.SeamAttribute
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.AttributeType
 import io.opentelemetry.api.common.Attributes
+import io.opentelemetry.api.common.Value
 
 private fun isLong(v: Double) = v == Math.rint(v) && v >= -9.223372036854775807E18 && v < 9.223372036854775807E18
 
@@ -24,6 +25,15 @@ fun attributesOf(list: Array<SeamAttribute>): Attributes {
     }
   }
   return b.build()
+}
+
+fun bodyOf(v: Any?): Value<*> = when (v) {
+  is String -> Value.of(v)
+  is Boolean -> Value.of(v)
+  is Double -> if (isLong(v)) Value.of(v.toLong()) else Value.of(v)
+  is Array<*> -> Value.of(v.map(::bodyOf))
+  is Map<*, *> -> Value.of(v.entries.associate { it.key as String to bodyOf(it.value) })
+  else -> Value.empty()
 }
 
 @Suppress("UNCHECKED_CAST")

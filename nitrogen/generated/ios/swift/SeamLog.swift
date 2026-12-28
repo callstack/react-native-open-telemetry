@@ -18,7 +18,7 @@ public extension SeamLog {
   /**
    * Create a new instance of `SeamLog`.
    */
-  init(context: SeamSpanContext?, eventName: String?, severity: Double, time: [Double], observedTime: [Double], attributes: [SeamAttribute], scope: SeamScope) {
+  init(context: SeamSpanContext?, eventName: String?, severity: Double, severityText: String?, body: AnyMap?, time: [Double], observedTime: [Double], attributes: [SeamAttribute], scope: SeamScope) {
     self.init({ () -> bridge.std__optional_SeamSpanContext_ in
       if let __unwrappedValue = context {
         return bridge.create_std__optional_SeamSpanContext_(__unwrappedValue)
@@ -31,7 +31,19 @@ public extension SeamLog {
       } else {
         return .init()
       }
-    }(), severity, { () -> bridge.std__vector_double_ in
+    }(), severity, { () -> bridge.std__optional_std__string_ in
+      if let __unwrappedValue = severityText {
+        return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_std__shared_ptr_AnyMap__ in
+      if let __unwrappedValue = body {
+        return bridge.create_std__optional_std__shared_ptr_AnyMap__(__unwrappedValue.cppPart)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__vector_double_ in
       var __vector = bridge.create_std__vector_double_(time.count)
       for __item in time {
         __vector.push_back(__item)
@@ -72,6 +84,30 @@ public extension SeamLog {
   @inline(__always)
   var severity: Double {
     return self.__severity
+  }
+  
+  @inline(__always)
+  var severityText: String? {
+    return { () -> String? in
+      if bridge.has_value_std__optional_std__string_(self.__severityText) {
+        let __unwrapped = bridge.get_std__optional_std__string_(self.__severityText)
+        return String(__unwrapped)
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var body: AnyMap? {
+    return { () -> AnyMap? in
+      if bridge.has_value_std__optional_std__shared_ptr_AnyMap__(self.__body) {
+        let __unwrapped = bridge.get_std__optional_std__shared_ptr_AnyMap__(self.__body)
+        return AnyMap(withCppPart: __unwrapped)
+      } else {
+        return nil
+      }
+    }()
   }
   
   @inline(__always)

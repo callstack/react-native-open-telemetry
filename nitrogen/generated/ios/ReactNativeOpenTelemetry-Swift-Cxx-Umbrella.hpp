@@ -67,6 +67,7 @@ namespace margelo::nitro::callstack::otel { struct SeamStatus; }
 #include "SeamSpan.hpp"
 #include "SeamSpanContext.hpp"
 #include "SeamStatus.hpp"
+#include <NitroModules/AnyMap.hpp>
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/Result.hpp>
 #include <exception>

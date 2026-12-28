@@ -129,11 +129,13 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
   }
 
-  private val loggerProvider: SdkLoggerProvider? = logExporter?.let {
-    SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(
-      BatchLogRecordProcessor.builder(it)
-        .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
-    ).build()
+  private val logProcessor = logExporter?.let {
+    BatchLogRecordProcessor.builder(it)
+      .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
+  }
+
+  private val jsLoggerProvider = logProcessor?.let {
+    SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(it).build()
   }
 
   private val jsMetrics = JsMetrics()
@@ -154,6 +156,15 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     sampleRatio = config.sampleRatio,
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
+
+  val loggerProvider: SdkLoggerProvider? = logProcessor?.let {
+    SdkLoggerProvider.builder().setResource(resource)
+      .addLogRecordProcessor { _, record ->
+        val stamps = GlobalAttributes.current.toBuilder().putAll(sessions.current().attributes)
+        record.setAllAttributes(stamps.putAll(record.attributes).build())
+      }
+      .addLogRecordProcessor(it).build()
+  }
 
   private val sampler = Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio)))
 
@@ -177,7 +188,7 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
   }
 
   fun handOffLogs(logs: Array<SeamLog>) {
-    val provider = loggerProvider ?: return
+    val provider = jsLoggerProvider ?: return
     for (log in logs) {
       val scope = log.scope
       provider.loggerBuilder(scope.name)
@@ -189,6 +200,8 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
         .setObservedTimestamp(epochNanos(log.observedTime), TimeUnit.NANOSECONDS)
         .setSeverity(severityOf(log.severity.toInt()))
         .apply { log.eventName?.let(::setEventName) }
+        .apply { log.severityText?.let(::setSeverityText) }
+        .apply { log.body?.let { setBody(bodyOf(it.getAny("value"))) } }
         .setAllAttributes(attributesOf(log.attributes))
         .emit()
     }
@@ -212,8 +225,6 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
       .setContext(Context.root())
       .setTimestamp(DeviceClock.now(), TimeUnit.NANOSECONDS)
       .setEventName("device.app.lifecycle")
-      .setAllAttributes(GlobalAttributes.current)
-      .setAllAttributes(sessions.current().attributes)
       .setAttribute("android.app.state", state)
       .emit()
   }

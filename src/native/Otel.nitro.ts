@@ -1,4 +1,4 @@
-import type {HybridObject} from 'react-native-nitro-modules';
+import type {AnyMap, HybridObject} from 'react-native-nitro-modules';
 
 export type HrTime = number[];
 export interface SeamSpanContext { traceId: string; spanId: string; traceFlags: number; traceState?: string }
@@ -14,7 +14,7 @@ export interface SeamSpan {
   links: SeamLink[]; status: SeamStatus; scope: SeamScope;
 }
 export interface SeamLog {
-  context?: SeamSpanContext; eventName?: string; severity: number;
+  context?: SeamSpanContext; eventName?: string; severity: number; severityText?: string; body?: AnyMap;
   time: HrTime; observedTime: HrTime; attributes: SeamAttribute[]; scope: SeamScope;
 }
 export interface SeamHistogram { count: number; sum?: number; min?: number; max?: number; boundaries: number[]; counts: number[] }

@@ -120,3 +120,9 @@ test('normalize pins the times of navigation spans but keeps whether they lasted
   expect(times('react-native-open-telemetry/navigation', '5000', '5000')).toEqual(['0', '0']);
   expect(times('other', '5000', '5001')).toEqual(['5000', '5001']);
 });
+
+test('normalize sorts scopeLogs by scope name', () => {
+  const scopeLogs = ['shop.b', 'shop.a'].map(name => ({scope: {name}, logRecords: []}));
+  const out = normalize([{resourceLogs: [{resource: res, scopeLogs}]}]);
+  expect(out.resourceLogs![0].scopeLogs.map((s: any) => s.scope.name)).toEqual(['shop.a', 'shop.b']);
+});

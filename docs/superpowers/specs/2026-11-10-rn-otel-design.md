@@ -39,7 +39,7 @@ nesting**, to a collector — on iOS, Android and web.
 - React-specific APIs (hooks, providers, `trace()` helpers, `'use trace'`).
 - Sessions, sampling config, disk buffering, runtime header updates, enable/consent switch.
 - Cross-platform data-shaping processors (`attributes`, `filter`, `redaction`).
-- Logs, except errors (§4.3). Metrics came after v0 (§4.6). Old architecture (New Architecture only).
+- Logs, except errors (§4.3). Metrics and logs came after v0 (§4.6, §4.8). Old architecture (New Architecture only).
 
 **Anti-goals** (would make this a failure even if it technically works)
 - A span attached to the **wrong parent** through `await`, promise or timer flows. Losing a
@@ -382,10 +382,10 @@ OTel data model.
   apps without a config plugin; it loses only pre-JS capture. Prior art: §12 P7.
 - When native init did happen, `startReactNativeSdk({...})` attaches; JS export config is
   ignored with one warning.
-- Returns `{ tracerProvider, meterProvider, forceFlush(), shutdown() }`, the names OTel JS
+- Returns `{ tracerProvider, meterProvider, loggerProvider, forceFlush(), shutdown() }`, the names OTel JS
   uses on every provider and SDK. On mobile `shutdown` stops only the JS provider, never the
   native singleton. The returned providers are the ones registered globally. `forceFlush`
-  flushes both signals (on mobile the JS meter provider, which hands its metrics to native,
+  flushes all three signals (on mobile the JS meter and logger providers, which hand their telemetry to native,
   then native `flush` for spans and all metrics).
 - Missing or invalid config logs one error and returns a no-op handle (as browser-sdk does
   with `invalidConfig`); it never throws.
@@ -630,6 +630,24 @@ needs to measure the second.
 - **Foreground and background** are `device.app.lifecycle` log events with `android.app.state` or `ios.app.state`, as semconv defines them.
   Neither upstream SDK emits them, so the core does, with the session and global attributes. The core sends the first `foreground` too, and only changes.
   iOS flushes at `didEnterBackground` as well as `willResignActive`; before that the `background` event stayed behind in 4 of 5 launches.
+
+### 4.8 Logs (built, #60)
+
+The public API is OpenTelemetry's own: `logs.getLogger()` in JS, registered with `logs.setGlobalLoggerProvider`, and
+`RNOtel.logger(name, version?)` in native code, with the no-op rule of `RNOtel.tracer` and `RNOtel.meter`. Records take the
+pipeline errors already use (§4.3): one `handOffLogs` call per record on mobile, `OTLPLogExporter` on web. Sampling doesn't apply.
+
+- **`body` crosses as an `AnyMap`** with one key, `value`. The data model says a body MUST support AnyValue, so objects and nested
+  arrays cross too, as far as JSON holds them: the round trip in `toSeamLog` drops `undefined`, which Nitro rejects. opentelemetry-swift
+  has no null, so iOS drops it. Attributes stay `AttrValue`, as on spans. As an `AttrValue` it would also make
+  Nitro generate a second, identical variant type.
+- **`severityText` crosses as the app set it.** opentelemetry-swift has no field for it and writes the name of the number instead.
+- **Stamping.** Every record gets `session.id` and the global attributes, and the record's own attributes win. JS records are
+  stamped in JS only, like JS spans: Android sends them through a logger provider without the stamp, and iOS hands JS records to
+  the batch processor behind `StampLogs`. opentelemetry-swift gives each processor its own copy of a record, so `StampLogs`
+  has to wrap the next processor instead of standing before it in the list.
+- **Times are upstream's.** otel-java leaves `timeUnixNano` empty unless the app sets it, which the data model allows, and backends
+  then read `observedTimeUnixNano`. JS and Swift fill in both.
 
 ## 5. Trace model
 
@@ -1061,7 +1079,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
 - Opt-in "swap" Babel plugin for apps that can't downlevel async.
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
-- Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3; C and C++ crashes on Android are open), logs beyond errors.
+- Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3; C and C++ crashes on Android are open), logs beyond errors (done: 4.8).
 - Metrics (built, §4.6), follow-ups in #62: a temporality option, views, native exemplars, a configurable export interval and
   cardinality limit.
 - Native → JS callbacks (avoided in v0 because of Nitro reload hazards).

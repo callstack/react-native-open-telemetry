@@ -59,7 +59,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const stampSession = sessionProcessor(current);
   const loggerProvider = logs && new LoggerProvider({
     resource,
-    processors: [globalAttributesProcessor, stampSession, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
+    processors: [stampSession, globalAttributesProcessor, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
   });
   const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode);
   if (meterProvider && typeof document !== 'undefined')
@@ -84,13 +84,8 @@ function start(config: SdkConfig | undefined): SdkHandle {
     meterProvider,
   );
   attachAppStart();
-  if (!loggerProvider) return handle;
-  reportErrors(loggerProvider, contextManager);
-  return {
-    ...handle,
-    forceFlush: async () => void (await Promise.all([handle.forceFlush(), loggerProvider.forceFlush()])),
-    shutdown: async () => void (await Promise.all([handle.shutdown(), loggerProvider.shutdown()])),
-  };
+  if (loggerProvider) reportErrors(loggerProvider, contextManager);
+  return handle;
 }
 
 export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);

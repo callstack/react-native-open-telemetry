@@ -16,7 +16,7 @@ export function reportErrors(loggerProvider: LoggerProvider, flushBeforeCrash: (
         exception: isErrorLike ? error : String(error),
         attributes: isErrorLike && typeof error.name === 'string' ? {[ATTR_EXCEPTION_TYPE]: error.name} : {},
       });
-      if (isFatal && !__DEV__) flushBeforeCrash();
+      if (isFatal && !__DEV__ && logger.enabled()) flushBeforeCrash();
     } catch (e) {
       diag.error('failed to report an error', e);
     }

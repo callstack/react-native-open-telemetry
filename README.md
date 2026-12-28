@@ -13,6 +13,7 @@ Best in class observability brought to React Native.
 * **Telemetry without lock-in**. Send to **any OTLP compliant backend** including [vendors](https://opentelemetry.io/ecosystem/vendors/)
 * [**Tracing** API](https://opentelemetry.io/docs/specs/otel/trace/api/)
 * [**Metrics** API](https://opentelemetry.io/docs/specs/otel/metrics/api/) in JS and native code, exported together
+* [**Logs** API](https://opentelemetry.io/docs/specs/otel/logs/api/) in JS and native code, with the trace ID of the span that caused them
 * **One trace across JS and Native**, exported together
 * Context carried through `await`, promises and timers
 * **Sessions**: `session.id` and `session.previous_id` on every JS and native span
@@ -238,6 +239,44 @@ Metrics are exported every 60 seconds and when the app goes to the background (w
 * **Keep attribute values few.** A metric holds 2,000 combinations of attributes per launch. JS and Android add the rest up in one series marked `otel.metric.overflow`; metrics recorded in Swift drop them.
 * **[Sampling](#sampling) doesn't apply to metrics**: every session exports them, so totals stay complete.
 * **Prometheus mixes up the totals of different devices**, whatever their model, because it tells senders apart only by `service.name`, `service.namespace` and `service.instance.id`. If your backend does the same, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or remove it by aggregating in your Collector.
+
+### Logs
+
+With a `logs` url set, send any log record with OpenTelemetry's own [Logging API](https://opentelemetry.io/docs/specs/otel/logs/api/). [Sampling](#sampling) doesn't apply: every session exports its logs.
+
+```js
+import { logs, SeverityNumber } from '@opentelemetry/api';
+
+const logger = logs.getLogger('shop.checkout', '1.0.0');
+
+logger.emit({
+  body: 'order saved',
+  severityNumber: SeverityNumber.INFO,
+  attributes: {'order.id': 'o-123'},
+});
+```
+
+Native code logs the same way, next to [`RNOtel.tracer`](#3-connect-js-and-native-spans-optional):
+
+```kt
+RNOtel.logger("shop.native").logRecordBuilder()
+  .setSeverity(Severity.INFO)
+  .setBody("saved")
+  .emit()
+```
+
+```swift
+RNOtel.logger("shop.native").logRecordBuilder()
+  .setSeverity(.info)
+  .setBody(.string("saved"))
+  .emit()
+```
+
+Every record carries `session.id` and your [global attributes](#foreground-and-background), and one created inside a span carries that span's trace ID, so a backend can jump from the log to the work that caused it. An attribute set on the record wins over a global one with the same name.
+
+* **In native code, start the SDK first.** A logger requested before `RNOtel.start` never records. A JS logger can be requested earlier and records once `startReactNativeSdk()` has run.
+* **On Android and iOS, put nested data in the `body`.** An attribute must be a string, number, boolean or an array of one of them; others are dropped. A body can be anything JSON can hold, except that iOS drops `null` inside it.
+* **iOS replaces `severityText`** with the name of the `severityNumber`, because opentelemetry-swift has no field for it.
 
 ### Errors
 

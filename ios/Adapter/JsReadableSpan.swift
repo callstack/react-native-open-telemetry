@@ -22,6 +22,17 @@ func attributes(of list: [SeamAttribute]) -> [String: AttributeValue] {
   return out
 }
 
+func bodyValue(_ v: Any?) -> AttributeValue? {
+  switch v {
+  case let x as String: return .string(x)
+  case let x as Bool: return .bool(x)
+  case let x as Double: return isLong(x) ? .int(Int(x)) : .double(x)
+  case let x as [Any?]: return .array(AttributeArray(values: x.compactMap(bodyValue)))
+  case let x as [String: Any?]: return .set(AttributeSet(labels: x.compactMapValues(bodyValue)))
+  default: return nil
+  }
+}
+
 func seamValue(_ v: AttributeValue) -> AttrValue? {
   switch v {
   case let .string(x): return .fifth(x)
@@ -80,8 +91,8 @@ func scopeInfo(_ scope: SeamScope) -> InstrumentationScopeInfo {
 func readableLogRecord(_ log: SeamLog, resource: Resource) -> ReadableLogRecord {
   ReadableLogRecord(resource: resource, instrumentationScopeInfo: scopeInfo(log.scope), timestamp: date(log.time),
                     observedTimestamp: date(log.observedTime), spanContext: log.context.map(spanContext),
-                    severity: Severity(rawValue: int(log.severity)), attributes: attributes(of: log.attributes),
-                    eventName: log.eventName)
+                    severity: Severity(rawValue: int(log.severity)), body: log.body.flatMap { bodyValue($0.getAny(key: "value")) },
+                    attributes: attributes(of: log.attributes), eventName: log.eventName)
 }
 
 private final class FixedClock: Clock {

@@ -35,6 +35,8 @@ export const toSeamLog = (r: ReadableLogRecord): SeamLog => ({
   ...(r.spanContext ? {context: ctxOf(r.spanContext)} : {}),
   ...(r.eventName ? {eventName: r.eventName} : {}),
   severity: r.severityNumber ?? SeverityNumber.UNSPECIFIED,
+  ...(r.severityText ? {severityText: r.severityText} : {}),
+  ...(r.body != null ? {body: JSON.parse(JSON.stringify({value: r.body}))} : {}),
   time: r.hrTime,
   observedTime: r.hrTimeObserved,
   attributes: attrs(r.attributes as Attributes),

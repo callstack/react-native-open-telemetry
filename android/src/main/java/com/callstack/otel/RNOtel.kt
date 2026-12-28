@@ -17,6 +17,7 @@ import com.margelo.nitro.callstack.otel.BuildConfig
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.Attributes
+import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.api.metrics.Meter
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.Tracer
@@ -77,6 +78,13 @@ object RNOtel {
   fun meter(name: String, version: String? = null): Meter {
     val provider = OtelCore.instance?.meterProvider ?: OpenTelemetry.noop().meterProvider
     return provider.meterBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
+  }
+
+  @JvmStatic
+  @JvmOverloads
+  fun logger(name: String, version: String? = null): Logger {
+    val provider = OtelCore.instance?.loggerProvider ?: OpenTelemetry.noop().logsBridge
+    return provider.loggerBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
   }
 
   @JvmField

@@ -38,7 +38,7 @@ const snapTime = (e: any, a: any, k: string) => {
   if (d >= -IOS_TIME_STEP_NS && d <= IOS_TIME_STEP_NS) a[k] = e[k];
 };
 
-const IOS_SEVERITY_TEXT: Record<number, string> = {17: 'ERROR', 21: 'FATAL'};
+const IOS_SEVERITY_TEXT: Record<number, string> = {9: 'INFO', 13: 'WARN', 17: 'ERROR', 21: 'FATAL'};
 
 const OKHTTP = 'io.opentelemetry.okhttp-3.0';
 const URL_SESSION = {name: 'NSURLSession', version: '1.0.0'};
@@ -49,7 +49,11 @@ const without = (keys: string[], attributes: any[]) => attributes.filter(({key})
 function iosView(e: any, a: any) {
   delete e.scopeSchemaUrl;
   if (e.severityNumber) {
-    if (a.severityText === IOS_SEVERITY_TEXT[a.severityNumber]) delete a.severityText;
+    if (a.severityText === IOS_SEVERITY_TEXT[a.severityNumber]) {
+      delete a.severityText;
+      delete e.severityText;
+    }
+    if (!e.timeUnixNano) delete a.timeUnixNano;
     return;
   }
   for (const attribute of e.attributes ?? []) if (attribute.key === 'android.app.state') attribute.key = 'ios.app.state';
