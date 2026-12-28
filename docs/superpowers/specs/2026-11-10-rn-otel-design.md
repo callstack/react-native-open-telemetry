@@ -241,8 +241,8 @@ OTel data model.
   batch is deleted after the server's answer, so a kill in between sends it twice: a duplicate is better than a loss. Network
   errors and the statuses OTLP calls retryable (429, 502, 503, 504) keep it; any other status drops only that batch.
   A batch that cannot be stored is sent directly. With the option off, `initialize` deletes the buffers of earlier launches, also when the export config is invalid, and sends nothing:
-  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans`, `logs`, `metrics`
-  and `crashes` are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
+  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans`, `logs`, `metrics`,
+  `crashes` and `launches` are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
   - **Android:** `opentelemetry-disk-buffering` stores, and we send (upstream has no sender). Every batch gets its own storage
     instance, closed at once: an open file cannot be read until its 30 s write window ends. Its files are named by
     millisecond, so the writer waits 1 ms. Opening a storage promotes temporary files, so opening and writing share a lock.
@@ -312,9 +312,20 @@ OTel data model.
     froze instead of closing. The core wraps it, so the previous handler always runs. The record can still be lost then.
   - **Fatal JS errors:** React Native throws a `JavascriptException` for them, which is left out once JS has reported the error. Other
     exceptions are still reported: an app that handles its fatal errors itself stays open and can crash later.
-  - **C and C++ crashes are a follow-up.** Upstream's `native-crash` 1.9.0-alpha works in a release build, but its record is only
-    `SIGSEGV` and `Native crash signal SIGSEGV (11)`, without a stack: its README calls stack capture follow-up work. It also deletes the
-    crash before it is exported. Look again when it captures stacks.
+- **C and C++ crashes on Android** (#135) come from the system's `ApplicationExitInfo`, read on the next launch. There is no signal handler, so
+  nothing competes with other crash reporters. Android app freezes (#136) can use the same source.
+  - **Upstream's `native-crash` rejected:** its record is only `SIGSEGV` and `Native crash signal SIGSEGV (11)`, without a stack, and it deletes the
+    crash before it is exported. It would cover Android 8 to 10. Look again when it captures stacks.
+  - **Two parts, so upstream can replace one:** `NativeCrashInstrumentation` is an upstream `AndroidInstrumentation` that reads the exits. `Launches` is
+    the logger it writes to, which adds the session and the resource. An upstream reader goes in the same place.
+  - **`Launches`** stores a log record per session with the resource and the process ID. A crash takes the last one of its process, and is dropped without
+    one: it happened before the SDK was installed, before it started, or after `shutdown()`. Matching by time alone would give a crash
+    before `start` to the launch before it. The stored record is deleted once the crash is on disk in `logs`, so it is reported once, although Android keeps listing it.
+  - **`setProcessStateSummary` rejected** for the session: a process has one, and other SDKs write it.
+  - **`epitaph`** decodes the system's report. It is 32 KB without dependencies; Google's documented way adds the protobuf runtime.
+  - **The stack** is the crashed thread's, as text that `ndk-stack` reads.
+  - **Memory errors the app survives are left out.** Since Android 14, GWP-ASan reports some and lets the app run on. Android lists them as native
+    crashes too, and only the description `recoverable_crash` tells them apart.
 - `flush()` — Promise; flushes JS processors, then native export, with a timeout. Must never
   block the main thread; must resolve safely after a JS runtime reload.
 - **Background flush:** native flushes when the app goes to background, without blocking:
@@ -1118,7 +1129,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
 - Opt-in "swap" Babel plugin for apps that can't downlevel async.
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
-- Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3; C and C++ crashes on Android are open), app freezes (iOS done: 4.3; Android is open), logs beyond errors (done: 4.8).
+- Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3), app freezes (iOS done: 4.3; Android is open), logs beyond errors (done: 4.8).
 - Metrics (built, §4.6), follow-ups in #62: a temporality option, exponential histograms on mobile, native views and
   exemplars, a configurable export interval and cardinality limit.
 - Native → JS callbacks (avoided in v0 because of Nitro reload hazards).

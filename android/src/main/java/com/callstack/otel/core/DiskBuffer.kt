@@ -29,6 +29,7 @@ private const val SEND_EVERY_SECONDS = 10L
 private const val SEND_TIMEOUT_SECONDS = 30L
 private const val MAX_BATCH_BYTES = 4 * 1024 * 1024
 private const val EVICT_ABOVE_BYTES = 10 * 1024 * 1024
+private const val MAX_LAUNCH_BYTES = 64 * 1024
 private const val MAX_FILE_AGE_FOR_READ_MILLIS = 18L * 60 * 60 * 1000
 private const val NEVER_EXPIRE_MILLIS = Long.MAX_VALUE / 2
 
@@ -48,9 +49,11 @@ private fun evictOldestBatches(folder: File) {
 
 private val STORAGE = storage().build()
 private val CRASH_STORAGE = storage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS).build()
+internal val LAUNCH_STORAGE = storage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS)
+  .setMaxFileSize(MAX_LAUNCH_BYTES).setMaxFolderSize(2 * MAX_LAUNCH_BYTES).build()
 
 internal fun deleteBuffers(cacheDir: File) {
-  deleteFolders(cacheDir, listOf("spans", "logs", "metrics", "crashes"))
+  deleteFolders(cacheDir, listOf("spans", "logs", "metrics", "crashes", "launches"))
 }
 
 internal fun deleteSignalBuffers(cacheDir: File, config: CoreConfig) {
@@ -59,6 +62,7 @@ internal fun deleteSignalBuffers(cacheDir: File, config: CoreConfig) {
     if (config.logs == null) {
       add("logs")
       add("crashes")
+      add("launches")
     }
     if (config.metrics == null) add("metrics")
   }

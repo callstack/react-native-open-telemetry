@@ -105,6 +105,7 @@ dependencies {
   implementation "io.opentelemetry.android.instrumentation:android-instrumentation:1.9.0"
   implementation "io.opentelemetry.android.instrumentation:activity:1.9.0-alpha"
   implementation "io.opentelemetry.android.instrumentation:crash:1.9.0-alpha"
+  implementation "com.abovevacant:epitaph:0.2.0"
   implementation "io.opentelemetry:opentelemetry-sdk"
   implementation "io.opentelemetry:opentelemetry-exporter-common"
   implementation "io.opentelemetry.contrib:opentelemetry-disk-buffering:1.63.0-alpha"

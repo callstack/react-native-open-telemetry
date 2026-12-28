@@ -4,18 +4,18 @@ import {appExit, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStor
 const STORED_IN_1970 = '1000';
 const FREEZE_REPORTED_MS = 8_000;
 
-for (const name of ['crash-android-next-launch', 'crash-android-after-js-error', 'crash-ios-next-launch', 'crash-ios-mach', 'crash-ios-signal'])
+for (const name of ['crash-android-next-launch', 'crash-android-after-js-error', 'crash-android-cpp', 'crash-ios-next-launch', 'crash-ios-mach', 'crash-ios-signal'])
   test(name, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
     await expectScenario(name, target, {app, screen, collector}, {
       afterTap: async () => {
-        if (name === 'crash-android-next-launch') await goAwayAndBack(device, screen, target);
+        if (['crash-android-next-launch', 'crash-android-cpp'].includes(name)) await goAwayAndBack(device, screen, target);
         await appExit(device, target);
-        if (platformOf(target) === 'android') inStorage(device, target, `cd crashes && mv * ${STORED_IN_1970}`);
+        if (platformOf(target) === 'android' && name !== 'crash-android-cpp') inStorage(device, target, `cd crashes && mv * ${STORED_IN_1970}`);
         await relaunchAsNewVersion(app, device, target);
       },
       crashes: true,
       afterDone: async () => {
-        if (platformOf(target) === 'android') await expect.poll(() => inStorage(device, target, 'find . -type f'), {timeout: 15_000}).toBe('');
+        if (platformOf(target) === 'android') await expect.poll(() => inStorage(device, target, 'find . -type f ! -path "./launches/*"'), {timeout: 15_000}).toBe('');
         await app.restart();
         await wait(DUPLICATE_OR_LEFTOVER_MS);
       },

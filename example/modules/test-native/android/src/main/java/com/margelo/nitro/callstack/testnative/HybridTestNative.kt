@@ -70,8 +70,10 @@ class HybridTestNative : HybridTestNativeSpec() {
     val error = if (kind != "unreportable") IllegalStateException(kind) else object : RuntimeException() {
       override val message get() = throw IllegalStateException("no message")
     }
-    Handler(Looper.getMainLooper()).postDelayed({ throw error }, UNTIL_TAP_IS_CONFIRMED_MS)
+    Handler(Looper.getMainLooper()).postDelayed({ if (kind == "cpp") crashInCpp() else throw error }, UNTIL_TAP_IS_CONFIRMED_MS)
   }
+
+  private external fun crashInCpp()
 
   private fun nanos(t: DoubleArray) = t[0].toLong() * 1_000_000_000L + t[1].toLong()
 }
