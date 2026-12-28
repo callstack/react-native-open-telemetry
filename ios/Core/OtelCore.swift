@@ -30,12 +30,12 @@ private let platformAttributes: [String: AttributeValue] = {
 private final class LazyExporter: SpanExporter, @unchecked Sendable {
   private let lock = NSLock()
   private var built: OtlpHttpTraceExporter?
-  private let build: () -> OtlpHttpTraceExporter?
+  private var build: () -> OtlpHttpTraceExporter?
   init(_ build: @escaping () -> OtlpHttpTraceExporter?) { self.build = build }
   private var d: OtlpHttpTraceExporter? { lock.withLock { if built == nil { built = build() }; return built } }
   func export(spans: [SpanData], explicitTimeout: TimeInterval?) -> SpanExporterResultCode { d?.export(spans: spans, explicitTimeout: explicitTimeout) ?? .failure }
   func flush(explicitTimeout: TimeInterval?) -> SpanExporterResultCode { d?.flush(explicitTimeout: explicitTimeout) ?? .failure }
-  func shutdown(explicitTimeout: TimeInterval?) { d?.shutdown(explicitTimeout: explicitTimeout) }
+  func shutdown(explicitTimeout: TimeInterval?) { lock.withLock { built = nil; build = { nil } } }
   func export(spans: [SpanData], explicitTimeout: TimeInterval?) async -> SpanExporterResultCode {
     guard let d else { return .failure }
     return await d.export(spans: spans, explicitTimeout: explicitTimeout)
@@ -44,7 +44,7 @@ private final class LazyExporter: SpanExporter, @unchecked Sendable {
     guard let d else { return .failure }
     return await d.flush(explicitTimeout: explicitTimeout)
   }
-  func shutdown(explicitTimeout: TimeInterval?) async { await d?.shutdown(explicitTimeout: explicitTimeout) }
+  func shutdown(explicitTimeout: TimeInterval?) async { lock.withLock { built = nil; build = { nil } } }
 }
 
 package final class OtelCore {
@@ -150,6 +150,14 @@ package final class OtelCore {
     _ = flushed.wait(timeout: .now() + remaining())
   }
 
+  private func shutdown() {
+    flush(timeoutMs: 10_000)
+    tracerProvider.shutdown()
+    logs?.processor.shutdown()
+    _ = metrics?.provider.shutdown()
+    deleteBufferFolders()
+  }
+
   private static let lock = NSLock()
   private static var state: InitResult?
   package private(set) static var instance: OtelCore?
@@ -159,7 +167,7 @@ package final class OtelCore {
     lock.withLock {
       if var s = state { s.alreadyInitialized = true; return s }
       guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
-      if !config.diskBuffering { deleteBufferFolders() }
+      if !config.diskBuffering { DispatchQueue.global(qos: .utility).async(execute: deleteBufferFolders) }
       let err = validateExport(config) ?? validateTraceRatio(config.traceRatio)
       if err == nil && config.diskBuffering { deleteSignalBufferFolders(config) }
       let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
@@ -169,6 +177,17 @@ package final class OtelCore {
       state = result
       return result
     }
+  }
+
+  package static func shutdown() {
+    let core = lock.withLock {
+      defer {
+        instance = nil
+        state?.error = "telemetry was shut down"
+      }
+      return instance
+    }
+    core?.shutdown()
   }
 
   static func resetForTest() { lock.withLock { state = nil; instance = nil } }

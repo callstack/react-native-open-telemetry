@@ -33,7 +33,7 @@ object CrashReporting {
     Thread.setDefaultUncaughtExceptionHandler { thread, error ->
       try {
         val isReported = jsReportedFatalError && error is JavascriptException
-        (if (isReported) previous else reporter)?.uncaughtException(thread, error)
+        (if (isReported || OtelCore.instance == null) previous else reporter)?.uncaughtException(thread, error)
       } catch (_: Throwable) {
         previous?.uncaughtException(thread, error)
       }

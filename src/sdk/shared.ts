@@ -7,7 +7,7 @@ import {MARKER, type PatchMarker} from '../context/patch';
 import {probeAsyncContext} from '../context/probe';
 import {stampScope} from '../context/scope';
 import type {SdkConfig, SdkHandle} from './config';
-import {instrumentNetwork, type NetworkConfig} from './network';
+import {networkInstrumentations, type NetworkConfig} from './network';
 import {noopHandle, noopLoggerProvider, noopMeterProvider} from './noop';
 
 import {TAG} from '../internal/tag';
@@ -27,6 +27,7 @@ export function register(
   instrumentations: Instrumentation[] = [],
   loggerProvider?: LoggerProvider,
   meterProvider?: MeterProvider,
+  afterMetrics?: () => void | Promise<void>,
 ): SdkHandle {
   const getTracer = provider.getTracer.bind(provider);
   provider.getTracer = (name, version, options) => stampScope(getTracer(name, version, options));
@@ -39,9 +40,9 @@ export function register(
   if (loggerProvider && !logs.setGlobalLoggerProvider(loggerProvider)) {
     console.error(`${TAG} another logger provider is already registered; logs.getLogger() will not reach this SDK.`);
   }
-  instrumentNetwork(provider, network);
+  const all = [...networkInstrumentations(network), ...instrumentations];
   const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {
-    for (const instrumentation of instrumentations)
+    for (const instrumentation of all)
       try {
         call(instrumentation);
       } catch (e) {
@@ -54,10 +55,10 @@ export function register(
     tracerProvider: provider,
     meterProvider: meterProvider ?? noopMeterProvider,
     loggerProvider: loggerProvider ?? noopLoggerProvider,
-    forceFlush: async () => void (await Promise.all([provider.forceFlush(), meterProvider?.forceFlush(), loggerProvider?.forceFlush()])),
+    forceFlush: async () => void (await Promise.all([provider.forceFlush(), loggerProvider?.forceFlush(), meterProvider?.forceFlush()])),
     shutdown: async () => {
       forEachInstrumentation('disable', i => i.disable());
-      await Promise.all([provider.shutdown(), meterProvider?.shutdown(), loggerProvider?.shutdown()]);
+      await Promise.allSettled([provider.shutdown(), loggerProvider?.shutdown(), Promise.resolve(meterProvider?.shutdown()).finally(afterMetrics)]);
     },
   };
 }

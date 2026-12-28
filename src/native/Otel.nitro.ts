@@ -48,7 +48,8 @@ export interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> 
   flush(timeoutMs: number): Promise<void>;
   flushSync(timeoutMs: number): void;
   setGlobalAttributes(set: SeamAttribute[], remove: string[]): SeamAttribute[];
-  getSession(): SeamSession;
+  getSession(): SeamSession | undefined;
+  shutdown(): Promise<void>;
   getAppStart(): SeamAppStart | undefined;
   claimAppReady(): boolean;
 }

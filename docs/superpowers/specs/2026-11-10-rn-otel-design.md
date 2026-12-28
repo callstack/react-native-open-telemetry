@@ -37,7 +37,7 @@ nesting**, to a collector — on iOS, Android and web.
 **Non-goals (v0)** — see the v1 backlog (section 10).
 - Auto-instrumentations (press, network, navigation, lifecycle, render, long tasks).
 - React-specific APIs (hooks, providers, `trace()` helpers, `'use trace'`).
-- Sessions, sampling config, disk buffering, runtime header updates, enable/consent switch.
+- Sessions, sampling config, disk buffering, runtime header updates, consent switch.
 - Cross-platform data-shaping processors (`attributes`, `filter`, `redaction`).
 - Logs, except errors (§4.3). Metrics and logs came after v0 (§4.6, §4.8). Old architecture (New Architecture only).
 
@@ -167,7 +167,7 @@ class NativeHandOffProcessor implements SpanProcessor {
     native.handOff([toSeamStruct(span)]); // HrTime, typed attributes, scope, parent
   }
   forceFlush() { return native.flush(); }
-  shutdown() { return native.flush(); }
+  shutdown() { this.isShutdown = true; } // later spans are dropped
 }
 ```
 
@@ -222,6 +222,7 @@ interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   handOffMetrics(metrics: SeamScopeMetrics[]): void; // sync, one call per JS export (§4.6.3)
   flushSync(timeoutMs: number): void;            // blocks; only before a fatal error closes the app
   flush(timeoutMs: number): Promise<void>;
+  shutdown(): Promise<void>;                     // consent off (§4.3); getSession() returns undefined after it
 }
 ```
 
@@ -252,6 +253,20 @@ OTel data model.
     It reports success when a write fails (`FileWriter` has an empty `catch`), so the core checks that the file is there and
     complete. `OtlpClient` replaces `BaseHTTPClient`, whose error hides the status; with it, one batch answered 400 blocked every later one.
   - **Not on web:** no upstream exporter stores telemetry, and an uncaught error does not close the page.
+- **Consent** (#47) has no API of its own. The documented setup starts native on every launch, for app start, lifecycle, native requests and
+  crashes, and JS once the user agrees. An app that may collect nothing before that puts the native start behind its stored answer too. Withdrawn
+  means [`shutdown()`](https://opentelemetry.io/docs/specs/otel/trace/sdk/#shutdown), which ends the pipeline for the rest of the process. It
+  is called from JS; a native `RNOtel.shutdown()` can follow.
+  - **No `enabled` option:** an SDK started silent could only be turned on by a restart, while one that was not started can start when the user agrees.
+  - **Order:** JS instrumentations are disabled and the JS providers shut down. Native follows once the last JS metrics are handed over; it does
+    not wait for custom processors, which may hang. Native flushes, shuts the upstream providers down and deletes the buffers. The flush comes
+    first because otel-java's `BatchSpanProcessor.shutdown()` only queues the last batch in our disk buffer, and closing the exporter cancels it.
+  - **iOS exports once more after the shutdown:** opentelemetry-swift's `BatchSpanProcessor` thread wakes up to 5 s later and sends the spans that
+    ended meanwhile. `LazyExporter` therefore drops its exporter on `shutdown()`. Its loggers never check for a shutdown, so `StampLogs` does.
+  - **Off is `OtelCore.instance == nil`.** Sessions, native logs on iOS, native network tracing, lifecycle events and both crash handlers ask only that.
+    `initialize` keeps answering with an error afterwards, so a JS reload gets the no-op handle.
+  - **Crashes:** neither crash handler can be uninstalled. KSCrash's write callback refuses the report; on Android the previous handler gets the crash.
+  - **The answer is not stored.** Turning telemetry back on in the same process is #129.
 - **Native crashes are `app.crash` log records, sent on the next launch** (#68, #69). `app.crash` is the semantic convention and
   what opentelemetry-android sends. The points below are about iOS; Android follows them.
   - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. The core renames its
@@ -383,8 +398,8 @@ OTel data model.
 - When native init did happen, `startReactNativeSdk({...})` attaches; JS export config is
   ignored with one warning.
 - Returns `{ tracerProvider, meterProvider, loggerProvider, forceFlush(), shutdown() }`, the names OTel JS
-  uses on every provider and SDK. On mobile `shutdown` stops only the JS provider, never the
-  native singleton. The returned providers are the ones registered globally. `forceFlush`
+  uses on every provider and SDK. On mobile `shutdown` stops the JS providers and then the
+  native singleton, which is the consent off (§4.3). The returned providers are the ones registered globally. `forceFlush`
   flushes all three signals (on mobile the JS meter and logger providers, which hand their telemetry to native,
   then native `flush` for spans and all metrics).
 - Missing or invalid config logs one error and returns a no-op handle (as browser-sdk does
@@ -577,7 +592,7 @@ opentelemetry-swift's `any Meter`, which app code uses without casts.
 - **JS reload:** points since the last export are lost, and the JS totals restart with a new start time, which the data model treats
   as a reset. Native metrics are unaffected.
 - **Kill:** what was not yet exported is lost, up to 60 s.
-- **`shutdown()`** on mobile stops only the JS providers.
+- **`shutdown()`** sends the last totals, then stops JS and native metrics (§4.3).
 
 #### 4.6.7 Rejected
 - **JS exports metrics itself on mobile.** It needs native's resource and headers in JS, runs on `fetch`, which iOS can suspend, and
@@ -1070,7 +1085,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
   copy records nothing. Hooks and `'use trace'`, which needs a Babel plugin, moved to #114.
 - Sessions (`session.id` read per span or on change — native rotates it), sampling
   (done: 4.3), propagation targets and
-  ignored URLs (done for JS requests: 4.4), enable/consent switch, global attributes
+  ignored URLs (done for JS requests: 4.4), consent switch (done: 4.3), global attributes
   (incl. pushing `app.screen.name` to native), runtime export headers, diagnostics level,
   span limits, disk buffering (done: 4.3).
 - Cross-platform data-shaping specs modelled on Collector processors: `attributes`,

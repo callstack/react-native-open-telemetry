@@ -40,12 +40,12 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
 const FATAL_FLUSH_TIMEOUT_MS = 2000;
 
 function nativeSession(native: Otel): () => Session {
-  let s = native.getSession();
+  let s = native.getSession()!;
   AppState.addEventListener('change', state => {
-    if (state === 'active') s = native.getSession();
+    if (state === 'active') s = native.getSession() ?? s;
   });
   return () => {
-    if (Date.now() >= s.startTime + s.maxLifetime) s = native.getSession();
+    if (Date.now() >= s.startTime + s.maxLifetime) s = native.getSession() ?? s;
     return s;
   };
 }
@@ -108,7 +108,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     AppState.addEventListener('change', state => {
       if (state === 'background') void meterProvider.forceFlush();
     });
-  return register(provider, result, config?.instrumentations, loggerProvider, meterProvider);
+  return register(provider, result, config?.instrumentations, loggerProvider, meterProvider, () => native.shutdown());
 }
 
 export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);

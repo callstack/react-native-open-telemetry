@@ -172,8 +172,16 @@ namespace margelo::nitro::callstack::otel {
       auto __value = std::move(__result.value());
       return __value;
     }
-    inline SeamSession getSession() override {
+    inline std::optional<SeamSession> getSession() override {
       auto __result = _swiftPart.getSession();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::shared_ptr<Promise<void>> shutdown() override {
+      auto __result = _swiftPart.shutdown();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

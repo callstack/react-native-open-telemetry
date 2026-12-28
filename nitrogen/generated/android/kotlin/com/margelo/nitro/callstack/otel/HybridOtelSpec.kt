@@ -60,7 +60,11 @@ abstract class HybridOtelSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
-  abstract fun getSession(): SeamSession
+  abstract fun getSession(): SeamSession?
+  
+  @DoNotStrip
+  @Keep
+  abstract fun shutdown(): Promise<Unit>
   
   @DoNotStrip
   @Keep

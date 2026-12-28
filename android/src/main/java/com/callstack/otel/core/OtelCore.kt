@@ -77,6 +77,7 @@ private class LazyMetricExporter(private val build: () -> MetricExporter) :
   override fun shutdown(): CompletableResultCode = d.shutdown()
 }
 
+private const val SHUTDOWN_TIMEOUT_MS = 10_000L
 private const val TEST_SCHEDULE_DELAY_SECONDS = 120L
 
 private val platformAttributes = Attributes.builder()
@@ -88,7 +89,7 @@ private val platformAttributes = Attributes.builder()
   .put("device.model.identifier", Build.MODEL)
   .build()
 
-class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
+class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
   val resource: Resource = Resource.getDefault().merge(
     Resource.create(
       platformAttributes.toBuilder()
@@ -242,6 +243,13 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
       .join(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
   }
 
+  private fun shutdown() {
+    flush(SHUTDOWN_TIMEOUT_MS)
+    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.shutdown(), loggerProvider?.shutdown(), meterProvider?.shutdown()))
+      .join(SHUTDOWN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    deleteBuffers(cacheDir)
+  }
+
   companion object {
     private var state: InitResult? = null
     @Volatile var instance: OtelCore? = null
@@ -256,7 +264,7 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
       state?.let { return it.copy(alreadyInitialized = true) }
       if (config == null) return InitResult(false, testMode, "not initialized: no config")
       val err = validateExport(config) ?: validateTraceRatio(config.traceRatio)
-      if (!config.diskBuffering) deleteBuffers(cacheDir)
+      if (!config.diskBuffering) onCleanupThread { deleteBuffers(cacheDir) }
       else if (err == null) deleteSignalBuffers(cacheDir, config)
       val result = InitResult(
         false, testMode, err, config.traceRatio, config.ignoreUrls, config.propagateTraceHeaderCorsUrls,
@@ -269,6 +277,16 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
       }
       state = result
       return result
+    }
+
+    fun shutdown() {
+      val core = synchronized(this) {
+        instance.also {
+          instance = null
+          state = state?.copy(error = "telemetry was shut down")
+        }
+      }
+      core?.shutdown()
     }
 
     @Synchronized internal fun resetForTest() { state = null; instance = null }
