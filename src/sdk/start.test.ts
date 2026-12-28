@@ -672,6 +672,15 @@ describe('errors', () => {
     expect(records).toHaveLength(1);
   });
 
+  test('a filtered fatal error still tells native not to report the crash', () => {
+    Object.assign(globalThis, {__DEV__: false});
+    const {records, otel} = fakeOtel({initialized: true});
+    startReactNativeSdk({logRecordProcessors: sdkProcessor => [new FilteringLogRecordProcessor(sdkProcessor, () => false)]});
+    throwUncaught(new Error('noise'));
+    expect(records).toEqual([]);
+    expect(otel.flushSync).toHaveBeenCalledTimes(1);
+  });
+
   test('the app handler runs even when reporting fails', () => {
     Object.assign(globalThis, {__DEV__: false});
     const {otel} = fakeOtel({initialized: true});
