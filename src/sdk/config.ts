@@ -38,9 +38,6 @@ export interface SdkConfig {
   instrumentations?: Instrumentation[];
 }
 
-export const logPipeline = (processors: SdkConfig['logRecordProcessors'] = [], sdkProcessor: LogRecordProcessor): LogRecordProcessor[] =>
-  typeof processors === 'function' ? processors(sdkProcessor) : [...processors, sdkProcessor];
-
 export interface SdkHandle {
   tracerProvider: TracerProvider;
   meterProvider: MeterProvider;
