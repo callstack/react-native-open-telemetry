@@ -1,5 +1,7 @@
 import {context, logs, metrics, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
+import {InMemoryLogRecordExporter, SimpleLogRecordProcessor, type LogRecordProcessor} from '@opentelemetry/sdk-logs';
+import {AggregationType} from '@opentelemetry/sdk-metrics';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
 import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamScopeMetrics, SeamSession, SeamSpan} from '../native/Otel.nitro';
@@ -213,6 +215,53 @@ test('user span processors still see spans', () => {
   h.tracerProvider.getTracer('t').startSpan('s').end();
   expect(exporter.getFinishedSpans().map(s => s.name)).toEqual(['s']);
   expect(spans).toHaveLength(1);
+});
+
+test('user log record processors modify records before the handoff and can filter what they forward', () => {
+  const {records} = fakeOtel({initialized: true});
+  const exporter = new InMemoryLogRecordExporter();
+  const simple = new SimpleLogRecordProcessor({exporter});
+  class Notes extends InstrumentationBase {
+    protected override _onEnable() {
+      this.logger.emit({body: 'keep'});
+      this.logger.emit({body: 'secret'});
+    }
+  }
+  const tagger: LogRecordProcessor = {
+    onEmit: record => record.setAttributes({tagged: true}),
+    forceFlush: async () => {},
+    shutdown: async () => {},
+  };
+  const filter: LogRecordProcessor = {
+    onEmit: (record, ctx) => {
+      if (record.body !== 'secret') simple.onEmit(record, ctx);
+    },
+    forceFlush: () => simple.forceFlush(),
+    shutdown: () => simple.shutdown(),
+  };
+  startReactNativeSdk({logRecordProcessors: [tagger, filter], instrumentations: [new Notes('notes', '', {})]});
+  expect(exporter.getFinishedLogRecords().map(r => [r.body, r.attributes.tagged])).toEqual([['keep', true]]);
+  expect(records).toHaveLength(2);
+  for (const record of records) expect(record.attributes).toContainEqual({key: 'tagged', value: true});
+});
+
+test('views rename a JS metric stream and drop another', async () => {
+  const {handedMetrics} = fakeOtel({metrics: true});
+  const h = startReactNativeSdk({
+    ...CONFIG,
+    views: [
+      {instrumentName: 'adds', name: 'renamed'},
+      {instrumentName: 'quiet', aggregation: {type: AggregationType.DROP}},
+    ],
+  });
+  const cart = metrics.getMeter('cart', '1.0.0');
+  cart.createCounter('adds').add(1, {screen: 'home'});
+  cart.createCounter('quiet').add(5);
+  await h.forceFlush();
+  const streams = handedMetrics.flatMap(({scope, metrics: handed}) => handed.map(m => [scope.name, m.name, m.points[0]?.value]));
+  expect(streams).toContainEqual(['cart', 'renamed', 1]);
+  expect(streams.some(([, name]) => name === 'quiet')).toBe(false);
+  await h.shutdown();
 });
 
 class Pings extends InstrumentationBase {

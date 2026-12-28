@@ -211,6 +211,34 @@ Every span, log and metric says which app and platform it came from. The SDK add
 
 The SDK doesn't collect a device or installation ID.
 
+### Custom processors and views (optional)
+
+Three config options hand the specification's own extension points to your code, on every platform. They take the stock OpenTelemetry types, so a processor or view written for [opentelemetry-js](https://opentelemetry.io/docs/languages/js/) works unchanged.
+
+| Option | Upstream type | Covers |
+| --- | --- | --- |
+| `spanProcessors` | [`SpanProcessor`](https://opentelemetry.io/docs/specs/otel/trace/sdk/#spanprocessor), `@opentelemetry/sdk-trace` | spans your JS code creates |
+| `logRecordProcessors` | [`LogRecordProcessor`](https://opentelemetry.io/docs/specs/otel/logs/sdk/#logrecordprocessor), `@opentelemetry/sdk-logs` | log records your JS code emits |
+| `views` | [`View`](https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view), `@opentelemetry/sdk-metrics` | streams of the instruments you create in JS |
+
+```js
+import { AggregationType } from '@opentelemetry/sdk-metrics';
+import { BatchSpanProcessor, ConsoleSpanExporter } from '@opentelemetry/sdk-trace';
+import { SimpleLogRecordProcessor, ConsoleLogRecordExporter } from '@opentelemetry/sdk-logs';
+
+startReactNativeSdk({
+  serviceName: 'my-app',
+  exportConfig: { /* urls as above */ },
+  spanProcessors: [new BatchSpanProcessor(new ConsoleSpanExporter())],
+  logRecordProcessors: [new SimpleLogRecordProcessor(new ConsoleLogRecordExporter())],
+  views: [{ instrumentName: 'cart.adds', aggregation: { type: AggregationType.DROP } }],
+});
+```
+
+Your processors run after the global attributes and the session are added, and before the SDK's own export (the hand-off to the native core on Android and iOS, the batch OTLP exporter on web). What they cover is the JS pipeline: spans and logs the native core creates (network spans, native errors, crashes) and metrics from `RNOtel.meter(...)` never pass through them. `views` reshape the metric streams of JS instruments — their name, aggregation and attributes — and drop them with the drop aggregation, as in the example; native meters ignore them.
+
+Every processor sees the record its predecessors produced, so an attribute one adds also reaches the SDK's own export. Dropping works the way the [specification's supplementary guidelines](https://opentelemetry.io/docs/specs/otel/logs/supplementary-guidelines/#filtering) describe, by decorating: a processor that forwards only the records it chooses filters the pipeline it decorates, but it cannot take a record away from the SDK's exporter.
+
 ### Metrics
 
 With a `metrics` url set, every OpenTelemetry instrument works: counters, up-down counters, gauges, histograms and the observable ones. In Swift, build observable ones with `ofDoubles()`: with an `Int` they [export 0](#known-limitations).

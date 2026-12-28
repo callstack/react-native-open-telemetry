@@ -1,5 +1,7 @@
 import type {Attributes, LoggerProvider, MeterProvider, TracerProvider} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
+import type {LogRecordProcessor} from '@opentelemetry/sdk-logs';
+import type {ViewOptions} from '@opentelemetry/sdk-metrics';
 import type {SpanProcessor} from '@opentelemetry/sdk-trace';
 
 export interface SignalExport {
@@ -30,6 +32,8 @@ export interface SdkConfig {
   propagateTraceHeaderCorsUrls?: string[];
   diskBuffering?: {enabled?: boolean};
   spanProcessors?: SpanProcessor[];
+  logRecordProcessors?: LogRecordProcessor[];
+  views?: ViewOptions[];
   instrumentations?: Instrumentation[];
 }
 
