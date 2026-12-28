@@ -1,4 +1,4 @@
-import {useCallback, useEffect, memo, useRef, useState, type Dispatch, type SetStateAction} from 'react';
+import {Component, useCallback, useEffect, memo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from 'react';
 import {AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {NitroModules} from 'react-native-nitro-modules';
 import {getAppStart, markAppReady, setGlobalAttributes} from 'react-native-open-telemetry';
@@ -94,6 +94,14 @@ function RenderCrash(): null {
   throw new TypeError('render');
 }
 
+class ErrorBoundary extends Component<{children: ReactNode}> {
+  state = {failed: false};
+  static getDerivedStateFromError = () => ({failed: true});
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 const ProbeTarget = memo(function ProbeTarget({count, onPress}: {count: number; onPress: () => void}) {
   return (
     <Pressable testID="render-target" onPress={onPress} style={styles.button}>
@@ -106,7 +114,7 @@ async function runScenario(
   name: string,
   onWait: (waiting: boolean) => void,
   navigation: ScenarioNavigation,
-  renderCrash: () => void,
+  renderCrash: (kind: 'caught' | 'uncaught') => void,
   showPressTargets: Dispatch<SetStateAction<PressTargets>>,
   showRenderProbe: (name: string) => Promise<void>,
 ) {
@@ -146,7 +154,7 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
 
   const [running, setRunning] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
-  const [crashing, setCrashing] = useState(false);
+  const [crashing, setCrashing] = useState<'caught' | 'uncaught'>();
   const [pressTargets, setPressTargets] = useState<PressTargets>({});
   const [renderProbe, setRenderProbe] = useState<{name: string; count: number} | null>(null);
   const finishRenderProbe = useRef<(() => void) | null>(null);
@@ -164,7 +172,7 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
   );
   useEffect(() => {
     if (!running) return;
-    runScenario(running, setWaiting, navigation, () => setCrashing(true), setPressTargets, rendered).then(
+    runScenario(running, setWaiting, navigation, setCrashing, setPressTargets, rendered).then(
       () => setStatus('done'),
       e => setStatus(`error ${String(e)}`),
     ).finally(() => setRunning(null));
@@ -191,7 +199,8 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
     <ScrollView ref={scrollView} contentContainerStyle={styles.container}>
       <Text testID="native-test-mode">{testMode}</Text>
       {status === 'done' && <Text testID="scenario-done">done</Text>}
-      {crashing && <RenderCrash />}
+      {crashing === 'uncaught' && <RenderCrash />}
+      {crashing === 'caught' && <ErrorBoundary><RenderCrash /></ErrorBoundary>}
       {Object.entries(pressTargets).map(([id, target]) => <PressTarget key={id} id={id} {...target} />)}
       {renderProbe && (
         <RenderProfiler name={renderProbe.name}>

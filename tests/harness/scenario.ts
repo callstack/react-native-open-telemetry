@@ -18,7 +18,7 @@ export type ScenarioNavigation = {
 export type PressTargets = Record<string, {label?: string; long?: boolean; input?: boolean; onPress: () => Promise<void>; effect?: () => void}>;
 
 export type ScenarioCtx = {
-  renderCrash?: () => void;
+  renderCrash?: (kind: 'caught' | 'uncaught') => void;
   tracer: Tracer;
   getTracer(name: string, version?: string, options?: TracerOptions): Tracer;
   getMeter(name: string, version?: string): Meter;

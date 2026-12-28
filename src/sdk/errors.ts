@@ -22,16 +22,19 @@ export function reportErrors(loggerProvider: LoggerProvider, flushBeforeCrash: (
     }
   };
 
+  let reportedByGlobalHandler: unknown;
   const globalHandler = ErrorUtils.getGlobalHandler();
   ErrorUtils.setGlobalHandler((error, isFatal) => {
     report(error, !!isFatal);
+    reportedByGlobalHandler = error;
     globalHandler(error, isFatal);
+    reportedByGlobalHandler = undefined;
   });
 
   const handleException = ExceptionsManager.handleException;
   ExceptionsManager.handleException = (error, isFatal) => {
-    const isUncaughtRenderError = isFatal && (error as {isComponentError?: boolean} | undefined)?.isComponentError;
-    if (isUncaughtRenderError) report(error, true);
+    const isRenderError = (error as {isComponentError?: boolean} | undefined)?.isComponentError;
+    if (isRenderError && error !== reportedByGlobalHandler) report(error, isFatal);
     handleException(error, isFatal);
   };
 

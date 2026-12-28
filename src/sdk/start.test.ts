@@ -574,16 +574,29 @@ describe('errors', () => {
     expect(otel.flushSync).not.toHaveBeenCalled();
   });
 
-  test('an uncaught render error is reported once, a caught one is not', () => {
+  test.each([
+    ['caught by an error boundary', false, 17, 0],
+    ['uncaught', true, 21, 1],
+  ])('a render error %s is one record', (_, isFatal, severity, flushes) => {
+    Object.assign(globalThis, {__DEV__: false});
+    const {records, otel} = fakeOtel({initialized: true});
+    startReactNativeSdk();
+    const error = Object.assign(new TypeError('render'), {isComponentError: true});
+    ExceptionsManager.handleException(error, isFatal);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({eventName: 'exception', severity});
+    expect(logAttrs(records[0])).toMatchObject({'exception.type': 'TypeError', 'exception.message': 'render', 'exception.stacktrace': error.stack});
+    expect(otel.flushSync).toHaveBeenCalledTimes(flushes);
+    expect(jest.mocked(reactNativeHandler).mock.calls).toEqual([[error, isFatal]]);
+  });
+
+  test('a caught render error thrown again outside React adds one record, not two', () => {
     const {records} = fakeOtel({initialized: true});
     startReactNativeSdk();
     const error = Object.assign(new Error('render'), {isComponentError: true});
     ExceptionsManager.handleException(error, false);
-    expect(records).toHaveLength(0);
-    ExceptionsManager.handleException(error, true);
-    expect(records).toHaveLength(1);
-    expect(records[0]!.severity).toBe(21);
-    expect(reactNativeHandler).toHaveBeenCalledTimes(2);
+    throwUncaught(error);
+    expect(records.map(r => r.severity)).toEqual([17, 21]);
   });
 
   test.each([[true, 1], [false, 0]])('an unhandled rejection keeps the trace it failed in; React Native warns in dev only (%s)', (dev, warnings) => {
