@@ -1,6 +1,7 @@
 import {context, logs, metrics, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {BatchLogRecordProcessor, InMemoryLogRecordExporter} from '@opentelemetry/sdk-logs';
+import {AggregationType, type ViewOptions} from '@opentelemetry/sdk-metrics';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
 import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamScopeMetrics, SeamSession, SeamSpan} from '../native/Otel.nitro';
@@ -232,11 +233,24 @@ test('user log record processors change what native gets, and are flushed and sh
 
 test('views change the metrics native gets', async () => {
   const {handedMetrics} = fakeOtel({metrics: true});
-  const h = startReactNativeSdk({...CONFIG, views: [{instrumentName: 'adds', name: 'renamed'}]});
-  h.meterProvider.getMeter('cart').createCounter('adds').add(1);
+  const aggregation = {type: AggregationType.EXPLICIT_BUCKET_HISTOGRAM, options: {boundaries: [1, 5]}} satisfies ViewOptions['aggregation'];
+  const h = startReactNativeSdk({...CONFIG, views: [{instrumentName: 'load', aggregation}]});
+  h.meterProvider.getMeter('cart').createHistogram('load').record(3);
   await h.forceFlush();
-  expect(handedMetrics.flatMap(({metrics}) => metrics.map(m => m.name))).toEqual(['renamed']);
+  expect(handedMetrics[0]!.metrics[0]!.points[0]!.value).toMatchObject({boundaries: [1, 5], counts: [0, 1, 0]});
   await h.shutdown();
+});
+
+test('an invalid view turns off JS metrics only', async () => {
+  const {spans, handedMetrics, otel} = fakeOtel({metrics: true});
+  const h = startReactNativeSdk({...CONFIG, views: [{instrumentName: 'http.*', name: 'renamed'}]});
+  expect(err).toHaveBeenCalledTimes(1);
+  h.meterProvider.getMeter('cart').createCounter('adds').add(1);
+  h.tracerProvider.getTracer('t').startSpan('s').end();
+  await h.forceFlush();
+  expect([spans.length, handedMetrics.length]).toEqual([1, 0]);
+  await h.shutdown();
+  expect(otel.shutdown).toHaveBeenCalled();
 });
 
 class Pings extends InstrumentationBase {
