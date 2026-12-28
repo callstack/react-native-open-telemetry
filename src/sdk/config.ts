@@ -2,7 +2,7 @@ import type {Attributes, LoggerProvider, MeterProvider, TracerProvider} from '@o
 import type {Instrumentation} from '@opentelemetry/browser-api';
 import type {LogRecordProcessor} from '@opentelemetry/sdk-logs';
 import type {ViewOptions} from '@opentelemetry/sdk-metrics';
-import type {SpanProcessor} from '@opentelemetry/sdk-trace';
+import type {Sampler, SpanProcessor} from '@opentelemetry/sdk-trace';
 
 export interface SignalExport {
   url: string;
@@ -28,14 +28,18 @@ export interface SdkConfig {
   exportConfig?: ExportConfig;
   session?: {backgroundInactivityTimeout?: number; maxLifetime?: number; sampleRatio?: number};
   traceRatio?: number;
+  sampler?: Sampler;
   ignoreUrls?: string[];
   propagateTraceHeaderCorsUrls?: string[];
   diskBuffering?: {enabled?: boolean};
   spanProcessors?: SpanProcessor[];
-  logRecordProcessors?: LogRecordProcessor[];
+  logRecordProcessors?: LogRecordProcessor[] | ((sdkProcessor: LogRecordProcessor) => LogRecordProcessor[]);
   views?: ViewOptions[];
   instrumentations?: Instrumentation[];
 }
+
+export const logPipeline = (processors: SdkConfig['logRecordProcessors'] = [], sdkProcessor: LogRecordProcessor): LogRecordProcessor[] =>
+  typeof processors === 'function' ? processors(sdkProcessor) : [...processors, sdkProcessor];
 
 export interface SdkHandle {
   tracerProvider: TracerProvider;

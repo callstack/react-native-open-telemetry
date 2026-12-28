@@ -1,5 +1,6 @@
 import {Platform} from 'react-native';
-import {startReactNativeSdk, type SdkConfig} from 'react-native-open-telemetry';
+import {FilteringLogRecordProcessor, startReactNativeSdk, type SdkConfig} from 'react-native-open-telemetry';
+import {SamplingDecision} from '@opentelemetry/sdk-trace';
 import {NavigationInstrumentation} from 'react-native-open-telemetry/navigation';
 import {RenderInstrumentation} from 'react-native-open-telemetry/render';
 
@@ -21,4 +22,11 @@ export const exportConfig = {
 };
 
 export const startSdk = (config?: SdkConfig) =>
-  startReactNativeSdk({...config, instrumentations: [navigationInstrumentation, renderInstrumentation]});
+  startReactNativeSdk({
+    ...config,
+    instrumentations: [navigationInstrumentation, renderInstrumentation],
+    sampler: {shouldSample: (_context, _traceId, name) => ({decision: name === 'noise' ? SamplingDecision.NOT_RECORD : SamplingDecision.RECORD_AND_SAMPLED})},
+    logRecordProcessors: sdkProcessor => [
+      new FilteringLogRecordProcessor(sdkProcessor, ({attributes}) => attributes['exception.message'] !== 'noise'),
+    ],
+  });

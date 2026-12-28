@@ -2,7 +2,7 @@ import {context, logs, metrics, ROOT_CONTEXT, SeverityNumber, trace, type ProxyT
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {BatchLogRecordProcessor, InMemoryLogRecordExporter} from '@opentelemetry/sdk-logs';
 import {AggregationType, type ViewOptions} from '@opentelemetry/sdk-metrics';
-import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
+import {AlwaysOnSampler, InMemorySpanExporter, SamplingDecision, SimpleSpanProcessor, type Sampler} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
 import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamScopeMetrics, SeamSession, SeamSpan} from '../native/Otel.nitro';
 import ExceptionsManager from 'react-native/Libraries/Core/ExceptionsManager';
@@ -11,6 +11,7 @@ import {MARKER} from '../context/patch';
 import {DEGRADED_ATTR, markDegraded} from '../context/scope';
 import {getOtel} from '../native/otel';
 import {getAppStart, markAppReady} from './appStart';
+import {FilteringLogRecordProcessor} from './FilteringLogRecordProcessor';
 import {setGlobalAttributes} from './globalAttributes';
 import {stampProcessor} from './stampProcessor';
 import {startReactNativeSdk} from './start';
@@ -229,6 +230,23 @@ test('user log record processors change what native gets, and are flushed and sh
   expect(exporter.getFinishedLogRecords()).toHaveLength(1);
   await h.shutdown();
   expect(shutdown).toHaveBeenCalled();
+});
+
+test('a filtered log record never reaches native, and your own exporter still gets it', async () => {
+  const {records} = fakeOtel({initialized: true});
+  const exporter = new InMemoryLogRecordExporter();
+  const h = startReactNativeSdk({
+    logRecordProcessors: sdkProcessor => [
+      new BatchLogRecordProcessor({exporter}),
+      new FilteringLogRecordProcessor(sdkProcessor, ({body}) => body !== 'noise'),
+    ],
+  });
+  const logger = h.loggerProvider.getLogger('t');
+  logger.emit({body: 'noise'});
+  logger.emit({body: 'kept'});
+  await h.forceFlush();
+  expect(records.map(r => r.body)).toEqual([{value: 'kept'}]);
+  expect(exporter.getFinishedLogRecords()).toHaveLength(2);
 });
 
 test('views change the metrics native gets', async () => {
@@ -539,6 +557,30 @@ test.each([
 test('the trace ratio native returns decides JS roots', () => {
   const {spans} = fakeOtel({initialized: true, traceRatio: 0});
   startReactNativeSdk().tracerProvider.getTracer('t').startSpan('s').end();
+  expect(spans).toEqual([]);
+});
+
+test('a sampler drops a span with its children', () => {
+  const {spans} = fakeOtel({initialized: true});
+  const sampler: Sampler = {
+    shouldSample: (_context, _traceId, name) => ({decision: name === 'noise' ? SamplingDecision.NOT_RECORD : SamplingDecision.RECORD_AND_SAMPLED}),
+  };
+  const tracer = startReactNativeSdk({sampler}).tracerProvider.getTracer('t');
+  tracer.startActiveSpan('press', press => {
+    tracer.startActiveSpan('noise', noise => {
+      tracer.startSpan('child').end();
+      noise.end();
+    });
+    tracer.startSpan('save').end();
+    press.end();
+  });
+  expect(spans.map(s => s.name)).toEqual(['save', 'press']);
+});
+
+test.each([[false, 1], [true, 0]])('a sampler cannot keep what the ratios drop (session sampled: %s, traceRatio: %s)', (sampled, traceRatio) => {
+  const {spans, session} = fakeOtel({initialized: true, traceRatio});
+  session.sampled = sampled;
+  startReactNativeSdk({sampler: new AlwaysOnSampler()}).tracerProvider.getTracer('t').startSpan('s').end();
   expect(spans).toEqual([]);
 });
 

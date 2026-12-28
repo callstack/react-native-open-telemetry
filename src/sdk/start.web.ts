@@ -8,7 +8,7 @@ import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@openteleme
 import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
 import pkg from 'react-native-open-telemetry/package.json';
 import {attachAppStart} from './appStart.web';
-import {signals, type SdkConfig, type SdkHandle} from './config';
+import {logPipeline, signals, type SdkConfig, type SdkHandle} from './config';
 import {reportErrors} from './errors.web';
 import {globalAttributesProcessor} from './globalAttributes';
 import {createMeterProvider} from './metrics';
@@ -46,7 +46,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     return noopHandle();
   }
   const testMode = isTestModeBuild();
-  const {serviceName, serviceVersion, resourceAttributes, spanProcessors = [], logRecordProcessors = [], views, session} = config;
+  const {serviceName, serviceVersion, resourceAttributes, spanProcessors = [], logRecordProcessors, views, session} = config;
   const resource = defaultResource().merge(resourceFromAttributes({
     ...resourceAttributes,
     'service.name': serviceName,
@@ -59,7 +59,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const stampSession = sessionProcessor(current);
   const loggerProvider = logs && new LoggerProvider({
     resource,
-    processors: [stampSession, globalAttributesProcessor, ...logRecordProcessors, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
+    processors: [stampSession, globalAttributesProcessor, ...logPipeline(logRecordProcessors, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)}))],
   });
   const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode, views);
   if (meterProvider && typeof document !== 'undefined')
@@ -69,7 +69,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const handle = register(
     new TracerProvider({
       resource,
-      sampler: sessionSampler(current, traceRatio),
+      sampler: sessionSampler(current, traceRatio, config.sampler),
       ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
       spanProcessors: [
         globalAttributesProcessor,

@@ -10,7 +10,7 @@ import type {Otel, SeamConfig, SeamSignal} from '../native/Otel.nitro';
 import {getOtel} from '../native/otel';
 import {attachAppStart} from './appStart';
 import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
-import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
+import {logPipeline, signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
 import {reportErrors} from './errors';
 import {createMeterProvider} from './metrics';
 import {noopHandle} from './noop';
@@ -86,7 +86,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const handOff = new NativeHandOffProcessor(native);
   const provider = new TracerProvider({
     resource: emptyResource(),
-    sampler: sessionSampler(session, result.traceRatio),
+    sampler: sessionSampler(session, result.traceRatio, config?.sampler),
     ...(result.testMode ? {idGenerator: sequentialIds('0a')} : {}),
     spanProcessors: [
       globalAttributesProcessor,
@@ -99,7 +99,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   if (result.logs) {
     loggerProvider = new LoggerProvider({
       resource: emptyResource(),
-      processors: [stampSession, globalAttributesProcessor, ...(config?.logRecordProcessors ?? []), handOff],
+      processors: [stampSession, globalAttributesProcessor, ...logPipeline(config?.logRecordProcessors, handOff)],
     });
     reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
   }
