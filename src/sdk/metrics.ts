@@ -4,6 +4,6 @@ import {MeterProvider, PeriodicExportingMetricReader, type PushMetricExporter, t
 export const createMeterProvider = (exporter: PushMetricExporter, resource: Resource, testMode: boolean, views?: ViewOptions[]) =>
   new MeterProvider({
     resource,
-    ...(views ? {views} : {}),
+    views,
     readers: [new PeriodicExportingMetricReader({exporter, exportIntervalMillis: testMode ? 120_000 : 60_000})],
   });

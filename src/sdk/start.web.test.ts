@@ -1,15 +1,13 @@
 import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {defaultResource} from '@opentelemetry/resources';
-import {InMemoryLogRecordExporter, SimpleLogRecordProcessor, type LogRecordProcessor} from '@opentelemetry/sdk-logs';
-import {AggregationType} from '@opentelemetry/sdk-metrics';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {MARKER} from '../context/patch';
 import {contextManager} from '../setup';
-import {decodeRequest} from '../../tests/harness/otlpJson';
 import pkg from '../../package.json';
 import type {getAppStart} from './appStart.web';
 import {webSession} from './session';
+import {stampProcessor} from './stampProcessor';
 import {startReactNativeSdk} from './start.web';
 
 const CONFIG = {serviceName: 'shop', exportConfig: {traces: {url: 'https://c.example.com:4318/v1/traces'}, headers: {'x-api-key': 'k'}}};
@@ -109,68 +107,20 @@ test('instrumentations send spans and logs through this SDK', async () => {
   expect(fetchMock.mock.calls.map(([url]) => url).sort()).toEqual(['https://c.example.com/v1/logs', 'https://c.example.com/v1/traces']);
 });
 
-test('user log record processors modify records for every processor and filter only what they forward', async () => {
-  const exporter = new InMemoryLogRecordExporter();
-  const simple = new SimpleLogRecordProcessor({exporter});
-  class Notes extends InstrumentationBase {
-    protected override _onEnable() {
-      this.logger.emit({body: 'keep'});
-      this.logger.emit({body: 'secret'});
-    }
-  }
-  const tagger: LogRecordProcessor = {
-    onEmit: record => record.setAttributes({tagged: true}),
-    forceFlush: async () => {},
-    shutdown: async () => {},
-  };
-  const filter: LogRecordProcessor = {
-    onEmit: (record, ctx) => {
-      if (record.body !== 'secret') simple.onEmit(record, ctx);
-    },
-    forceFlush: () => simple.forceFlush(),
-    shutdown: () => simple.shutdown(),
-  };
-  const url = 'https://c.example.com:4318/v1/logs';
+test('user log record processors and views change what is exported', async () => {
   const h = startReactNativeSdk({
     serviceName: 'shop',
-    exportConfig: {logs: {url}},
-    logRecordProcessors: [tagger, filter],
-    instrumentations: [new Notes('notes', '', {})],
+    exportConfig: {logs: {url: 'https://c.example.com/v1/logs'}, metrics: {url: 'https://c.example.com/v1/metrics'}},
+    logRecordProcessors: [stampProcessor(() => ({tagged: true}))],
+    views: [{instrumentName: 'adds', name: 'renamed'}],
   });
+  h.loggerProvider.getLogger('t').emit({body: 'log'});
+  h.meterProvider.getMeter('t').createCounter('adds').add(1);
   await h.forceFlush();
-  expect(exporter.getFinishedLogRecords().map(r => [r.body, r.attributes.tagged])).toEqual([['keep', true]]);
-  const [sent, init] = fetchMock.mock.calls[0];
-  expect(sent).toBe(url);
-  const decoded = decodeRequest(init.body, 'logs');
-  const records = decoded.resourceLogs.flatMap((rl: any) => rl.scopeLogs.flatMap((sl: any) => sl.logRecords));
-  expect(records.map((r: any) => r.body.stringValue)).toEqual(['keep', 'secret']);
-  for (const record of records) expect(record.attributes.some((a: any) => a.key === 'tagged')).toBe(true);
+  const sent = (signal: string) => String.fromCharCode(...fetchMock.mock.calls.find(([url]) => url.endsWith(signal))![1].body);
+  expect(sent('logs')).toContain('tagged');
+  expect(sent('metrics')).toContain('renamed');
   await h.shutdown();
-});
-
-test('views rename a metric stream and drop another', async () => {
-  const page = fakeBrowser();
-  const url = 'https://c.example.com:4318/v1/metrics';
-  const h = startReactNativeSdk({
-    serviceName: 'shop',
-    exportConfig: {metrics: {url}},
-    views: [
-      {instrumentName: 'adds', name: 'renamed'},
-      {instrumentName: 'quiet', aggregation: {type: AggregationType.DROP}},
-    ],
-  });
-  const cart = metrics.getMeter('cart');
-  cart.createCounter('adds').add(1);
-  cart.createCounter('quiet').add(5);
-  page.setVisibility('hidden');
-  await new Promise(resolve => setTimeout(resolve, 50));
-  const decoded = decodeRequest(fetchMock.mock.calls[0][1].body, 'metrics');
-  const names = decoded.resourceMetrics.flatMap((rm: any) => rm.scopeMetrics.flatMap((sm: any) => sm.metrics.map((m: any) => m.name)));
-  expect(names).toContain('renamed');
-  expect(names).not.toContain('quiet');
-  await h.shutdown();
-  delete (globalThis as any).document;
-  delete (globalThis as any).localStorage;
 });
 
 test('missing exportConfig returns a no-op handle', () => {

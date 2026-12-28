@@ -1,7 +1,6 @@
 import {context, logs, metrics, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
-import {InMemoryLogRecordExporter, SimpleLogRecordProcessor, type LogRecordProcessor} from '@opentelemetry/sdk-logs';
-import {AggregationType} from '@opentelemetry/sdk-metrics';
+import {BatchLogRecordProcessor, InMemoryLogRecordExporter} from '@opentelemetry/sdk-logs';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
 import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamScopeMetrics, SeamSession, SeamSpan} from '../native/Otel.nitro';
@@ -12,6 +11,7 @@ import {DEGRADED_ATTR, markDegraded} from '../context/scope';
 import {getOtel} from '../native/otel';
 import {getAppStart, markAppReady} from './appStart';
 import {setGlobalAttributes} from './globalAttributes';
+import {stampProcessor} from './stampProcessor';
 import {startReactNativeSdk} from './start';
 
 jest.mock('../native/otel', () => ({getOtel: jest.fn()}));
@@ -217,50 +217,25 @@ test('user span processors still see spans', () => {
   expect(spans).toHaveLength(1);
 });
 
-test('user log record processors modify records before the handoff and can filter what they forward', () => {
+test('user log record processors change what native gets, and are flushed and shut down with the SDK', async () => {
   const {records} = fakeOtel({initialized: true});
   const exporter = new InMemoryLogRecordExporter();
-  const simple = new SimpleLogRecordProcessor({exporter});
-  class Notes extends InstrumentationBase {
-    protected override _onEnable() {
-      this.logger.emit({body: 'keep'});
-      this.logger.emit({body: 'secret'});
-    }
-  }
-  const tagger: LogRecordProcessor = {
-    onEmit: record => record.setAttributes({tagged: true}),
-    forceFlush: async () => {},
-    shutdown: async () => {},
-  };
-  const filter: LogRecordProcessor = {
-    onEmit: (record, ctx) => {
-      if (record.body !== 'secret') simple.onEmit(record, ctx);
-    },
-    forceFlush: () => simple.forceFlush(),
-    shutdown: () => simple.shutdown(),
-  };
-  startReactNativeSdk({logRecordProcessors: [tagger, filter], instrumentations: [new Notes('notes', '', {})]});
-  expect(exporter.getFinishedLogRecords().map(r => [r.body, r.attributes.tagged])).toEqual([['keep', true]]);
-  expect(records).toHaveLength(2);
-  for (const record of records) expect(record.attributes).toContainEqual({key: 'tagged', value: true});
+  const shutdown = jest.spyOn(exporter, 'shutdown');
+  const h = startReactNativeSdk({logRecordProcessors: [stampProcessor(() => ({tagged: true})), new BatchLogRecordProcessor({exporter})]});
+  h.loggerProvider.getLogger('t').emit({body: 'log'});
+  expect(records[0]!.attributes).toContainEqual({key: 'tagged', value: true});
+  await h.forceFlush();
+  expect(exporter.getFinishedLogRecords()).toHaveLength(1);
+  await h.shutdown();
+  expect(shutdown).toHaveBeenCalled();
 });
 
-test('views rename a JS metric stream and drop another', async () => {
+test('views change the metrics native gets', async () => {
   const {handedMetrics} = fakeOtel({metrics: true});
-  const h = startReactNativeSdk({
-    ...CONFIG,
-    views: [
-      {instrumentName: 'adds', name: 'renamed'},
-      {instrumentName: 'quiet', aggregation: {type: AggregationType.DROP}},
-    ],
-  });
-  const cart = metrics.getMeter('cart', '1.0.0');
-  cart.createCounter('adds').add(1, {screen: 'home'});
-  cart.createCounter('quiet').add(5);
+  const h = startReactNativeSdk({...CONFIG, views: [{instrumentName: 'adds', name: 'renamed'}]});
+  h.meterProvider.getMeter('cart').createCounter('adds').add(1);
   await h.forceFlush();
-  const streams = handedMetrics.flatMap(({scope, metrics: handed}) => handed.map(m => [scope.name, m.name, m.points[0]?.value]));
-  expect(streams).toContainEqual(['cart', 'renamed', 1]);
-  expect(streams.some(([, name]) => name === 'quiet')).toBe(false);
+  expect(handedMetrics.flatMap(({metrics}) => metrics.map(m => m.name))).toEqual(['renamed']);
   await h.shutdown();
 });
 

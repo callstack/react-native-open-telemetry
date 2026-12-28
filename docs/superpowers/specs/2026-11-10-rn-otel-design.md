@@ -481,6 +481,8 @@ startReactNativeSdk({
     metrics: { url: 'https://collector.example.com:4318/v1/metrics' },
   },
   spanProcessors: [/* stock sdk-trace SpanProcessors, unchanged */],
+  logRecordProcessors: [/* stock sdk-logs LogRecordProcessors, unchanged */],
+  views: [/* stock sdk-metrics ViewOptions, unchanged */],
 });
 ```
 
@@ -553,8 +555,8 @@ A stream is a resource, scope, metric name and attributes.
 #### 4.6.3 What crosses the seam
 One synchronous `handOffMetrics` call per JS export (every 60 s, on `forceFlush`, on background), with the contract of
 `handOff`: it returns at once and never throws. Nothing crosses per measurement. `isLong` comes from the instrument's `valueType`,
-so a JS integer counter exports as `asInt`. Sums, gauges and explicit-bucket histograms cross; exponential histograms need a view,
-and views are not exposed.
+so a JS integer counter exports as `asInt`. Sums, gauges and explicit-bucket histograms cross;
+`toSeamMetrics` leaves exponential histograms out (#62).
 
 #### 4.6.4 Settings
 | Setting | Choice | Why |
@@ -565,7 +567,8 @@ and views are not exposed.
 | Background, web | flushed on `visibilitychange` to hidden | The stock browser span and log processors do the same; the metric reader does not. |
 | Disk | stored first, in `metrics` next to `spans` and `logs`, with the same limits | A cumulative total sent late is still correct. With buffering off, a failed export is not retried: the next one has the same totals. |
 | Exemplars | off on every platform | opentelemetry-swift defaults to one on every point; JS has none. |
-| Views, cardinality limit | SDK defaults, not exposed | §10. |
+| Views | JS `views`, passed to the `MeterProvider` unchanged; none for `RNOtel.meter` | A view belongs to one `MeterProvider`, and native has its own. |
+| Cardinality limit | SDK default; in JS, a view can set its own | §10. |
 
 Native public API, next to `RNOtel.tracer` and with the same no-op rule: `RNOtel.meter(name, version?)` returns otel-java's `Meter` and
 opentelemetry-swift's `any Meter`, which app code uses without casts.
@@ -1095,8 +1098,8 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
 - Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3; C and C++ crashes on Android are open), logs beyond errors (done: 4.8).
-- Metrics (built, §4.6), follow-ups in #62: a temporality option, views, native exemplars, a configurable export interval and
-  cardinality limit.
+- Metrics (built, §4.6), follow-ups in #62: a temporality option, exponential histograms on mobile, native views and
+  exemplars, a configurable export interval and cardinality limit.
 - Native → JS callbacks (avoided in v0 because of Nitro reload hazards).
 
 ## 11. Research and evidence

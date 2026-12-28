@@ -211,33 +211,34 @@ Every span, log and metric says which app and platform it came from. The SDK add
 
 The SDK doesn't collect a device or installation ID.
 
-### Custom processors and views (optional)
+### Processors and views (optional)
 
-Three config options hand the specification's own extension points to your code, on every platform. They take the stock OpenTelemetry types, so a processor or view written for [opentelemetry-js](https://opentelemetry.io/docs/languages/js/) works unchanged.
-
-| Option | Upstream type | Covers |
-| --- | --- | --- |
-| `spanProcessors` | [`SpanProcessor`](https://opentelemetry.io/docs/specs/otel/trace/sdk/#spanprocessor), `@opentelemetry/sdk-trace` | spans your JS code creates |
-| `logRecordProcessors` | [`LogRecordProcessor`](https://opentelemetry.io/docs/specs/otel/logs/sdk/#logrecordprocessor), `@opentelemetry/sdk-logs` | log records your JS code emits |
-| `views` | [`View`](https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view), `@opentelemetry/sdk-metrics` | streams of the instruments you create in JS |
+Change what JS records before it is exported, or send it somewhere else too, with OpenTelemetry's own [span processors](https://opentelemetry.io/docs/specs/otel/trace/sdk/#span-processor), [log record processors](https://opentelemetry.io/docs/specs/otel/logs/sdk/#logrecordprocessor) and [metric views](https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view):
 
 ```js
-import { AggregationType } from '@opentelemetry/sdk-metrics';
+import { createDenyListAttributesProcessor } from '@opentelemetry/sdk-metrics';
 import { BatchSpanProcessor, ConsoleSpanExporter } from '@opentelemetry/sdk-trace';
-import { SimpleLogRecordProcessor, ConsoleLogRecordExporter } from '@opentelemetry/sdk-logs';
+
+const redactEmail = {
+  onEmit(record) {
+    if (record.attributes['user.email']) record.setAttribute('user.email', '[redacted]');
+  },
+  forceFlush: async () => {},
+  shutdown: async () => {},
+};
 
 startReactNativeSdk({
-  serviceName: 'my-app',
-  exportConfig: { /* urls as above */ },
-  spanProcessors: [new BatchSpanProcessor(new ConsoleSpanExporter())],
-  logRecordProcessors: [new SimpleLogRecordProcessor(new ConsoleLogRecordExporter())],
-  views: [{ instrumentName: 'cart.adds', aggregation: { type: AggregationType.DROP } }],
+  spanProcessors: [new BatchSpanProcessor({ exporter: new ConsoleSpanExporter() })],
+  logRecordProcessors: [redactEmail],
+  views: [{ instrumentName: 'cart.adds', attributesProcessors: [createDenyListAttributesProcessor(['user.id'])] }],
 });
 ```
 
-Your processors run after the global attributes and the session are added, and before the SDK's own export (the hand-off to the native core on Android and iOS, the batch OTLP exporter on web). What they cover is the JS pipeline: spans and logs the native core creates (network spans, native errors, crashes) and metrics from `RNOtel.meter(...)` never pass through them. `views` reshape the metric streams of JS instruments — their name, aggregation and attributes — and drop them with the drop aggregation, as in the example; native meters ignore them.
-
-Every processor sees the record its predecessors produced, so an attribute one adds also reaches the SDK's own export. Dropping works the way the [specification's supplementary guidelines](https://opentelemetry.io/docs/specs/otel/logs/supplementary-guidelines/#filtering) describe, by decorating: a processor that forwards only the records it chooses filters the pipeline it decorates, but it cannot take a record away from the SDK's exporter.
+* **They cover what JS records**, including its requests, presses, navigations and errors. What native code records, crashes included, doesn't pass through them.
+* **Processors run just before the SDK's own export and don't replace it.** The session and global attributes are already set. A processor can change a span in `onStart` and a log record in `onEmit`, but can't drop them.
+* **A view can also drop a metric**, with `AggregationType.DROP`.
+* **`logRecordProcessors` need a `logs` url, and `views` a `metrics` url.** Without one they do nothing.
+* **Exponential histograms are exported on web only.** On Android and iOS, a metric whose view asks for one is lost.
 
 ### Metrics
 
