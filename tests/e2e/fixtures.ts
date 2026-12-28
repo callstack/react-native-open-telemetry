@@ -1,4 +1,6 @@
 import {execFileSync, spawn} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import type {Device} from '@e2e-dev/mobile';
 import type {Browser} from '@e2e-dev/web';
 import {expect, test as base, type App, type Screen, type ServiceValue} from 'e2e';
@@ -116,6 +118,13 @@ export async function expectScenario(
     actual = await collector.end();
   }
   assertExpected(name, platformOf(target), actual, {draft: process.env.VERIFY_E2E_DRAFT === '1'});
+}
+
+export function requestHeaders(name: string, target: string, signal: string): Record<string, string>[] {
+  const raw = path.join(import.meta.dirname, '..', 'artifacts', 'raw', `${name}.${platformOf(target)}`);
+  return fs.readdirSync(raw)
+    .filter(f => f.endsWith(`.${signal}.headers.json`))
+    .map(f => JSON.parse(fs.readFileSync(path.join(raw, f), 'utf8')));
 }
 
 export async function tapFlush(screen: Screen, n: number, timeout = 10_000) {

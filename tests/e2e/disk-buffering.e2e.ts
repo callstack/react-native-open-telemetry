@@ -3,7 +3,7 @@ import {chmodSync, existsSync, mkdirSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import type {Device} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
-import {appData, appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, tapFlush, test, wait, withLaunchOptions} from './fixtures';
+import {appData, appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, requestHeaders, tapFlush, test, wait, withLaunchOptions} from './fixtures';
 
 const FATAL_CRASH_MS = 4_000;
 
@@ -29,6 +29,8 @@ test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collecto
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
   });
+  for (const signal of ['traces', 'logs', 'metrics'])
+    expect([...new Set(requestHeaders('disk-offline-relaunch', target, signal).map(h => h['content-encoding']))], signal).toEqual(['gzip']);
 });
 
 test('disk-fatal-error-offline', {platforms: MOBILE}, async ({app, screen, collector, target}) => {

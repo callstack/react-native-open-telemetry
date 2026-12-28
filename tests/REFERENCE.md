@@ -409,7 +409,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `js-error-uncaught`, `js-error-uncaught-web` | an uncaught error is one `exception` log record, also when nothing is sampled |
 | `js-error-render` | an uncaught render error is reported exactly once |
 | `js-rejection-unhandled`, `js-rejection-unhandled-web` | an unhandled rejection is one record, on mobile in the trace it failed in |
-| `disk-offline-relaunch` | a span, a log, and a JS and a native counter recorded offline arrive once after a kill and relaunch, with their own session and resource |
+| `disk-offline-relaunch` | a span, a log, and a JS and a native counter recorded offline arrive once after a kill and relaunch, gzip-compressed, with their own session and resource |
 | `disk-fatal-error-offline` | a fatal JS error that could not be sent arrives on the next launch |
 | `disk-rejected-batch` | a 400 drops only its own batch |
 | `disk-buffering-off` | nothing is stored when `diskBuffering` is off |
