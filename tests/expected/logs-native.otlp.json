@@ -59,12 +59,17 @@
           },
           "logRecords": [
             {
-              "timeUnixNano": "now",
               "severityNumber": 9,
               "body": {
                 "stringValue": "saved from native code"
               },
               "attributes": [
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "own"
+                  }
+                },
                 {
                   "key": "session.id",
                   "value": {

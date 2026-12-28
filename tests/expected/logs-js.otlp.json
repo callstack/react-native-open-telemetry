@@ -82,7 +82,8 @@
               "flags": 1,
               "traceId": "0a000000000000000000000000000001",
               "spanId": "0a00000000000001",
-              "observedTimeUnixNano": "now"
+              "observedTimeUnixNano": "now",
+              "severityText": "notice"
             },
             {
               "timeUnixNano": "now",
@@ -107,6 +108,39 @@
             {
               "timeUnixNano": "now",
               "severityNumber": 17,
+              "body": {
+                "kvlistValue": {
+                  "values": [
+                    {
+                      "key": "order",
+                      "value": {
+                        "kvlistValue": {
+                          "values": [
+                            {
+                              "key": "tags",
+                              "value": {
+                                "arrayValue": {
+                                  "values": [
+                                    {
+                                      "stringValue": "a"
+                                    },
+                                    {
+                                      "intValue": "7"
+                                    },
+                                    {
+                                      "doubleValue": 1.5
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
               "attributes": [
                 {
                   "key": "retry",

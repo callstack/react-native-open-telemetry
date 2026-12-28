@@ -3,7 +3,7 @@ import {OTLPLogExporter} from '@opentelemetry/exporter-logs-otlp-proto';
 import {OTLPMetricExporter} from '@opentelemetry/exporter-metrics-otlp-proto';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
 import {defaultResource, resourceFromAttributes} from '@opentelemetry/resources';
-import {BatchLogRecordProcessor, LoggerProvider, type LogRecordProcessor} from '@opentelemetry/sdk-logs';
+import {BatchLogRecordProcessor, LoggerProvider} from '@opentelemetry/sdk-logs';
 import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@opentelemetry/sdk-trace';
 import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
 import pkg from 'react-native-open-telemetry/package.json';
@@ -17,12 +17,6 @@ import {sessionProcessor, sessionSampler, webSession} from './session';
 import {register, startOnce, TAG} from './shared';
 
 const traceIds = new RandomIdGenerator();
-
-const dropSeverityText: LogRecordProcessor = {
-  onEmit: record => (record as {setSeverityText(text?: string): void}).setSeverityText(undefined),
-  shutdown: () => Promise.resolve(),
-  forceFlush: () => Promise.resolve(),
-};
 const newSessionId = () =>
   traceIds.generateTraceId().replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, '$1-$2-4$3-a$4-$5').toUpperCase();
 
@@ -65,7 +59,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const stampSession = sessionProcessor(current);
   const loggerProvider = logs && new LoggerProvider({
     resource,
-    processors: [globalAttributesProcessor, stampSession, dropSeverityText, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
+    processors: [globalAttributesProcessor, stampSession, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
   });
   const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode);
   if (meterProvider && typeof document !== 'undefined')

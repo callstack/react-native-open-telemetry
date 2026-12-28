@@ -10,7 +10,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.callstack.otel.core.CoreConfig
-import com.callstack.otel.core.DeviceClock
 import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.InitResult
 import com.callstack.otel.core.OtelCore
@@ -19,7 +18,6 @@ import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.logs.Logger
-import io.opentelemetry.api.logs.LogRecordBuilder
 import io.opentelemetry.api.metrics.Meter
 import io.opentelemetry.api.trace.Span
 import io.opentelemetry.api.trace.Tracer
@@ -27,7 +25,6 @@ import io.opentelemetry.context.Context as OtelContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import java.io.File
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 object RNOtel {
@@ -86,9 +83,8 @@ object RNOtel {
   @JvmStatic
   @JvmOverloads
   fun logger(name: String, version: String? = null): Logger {
-    val provider = OtelCore.instance?.loggerProvider
-    val logger = provider?.loggerBuilder(name)?.apply { version?.let(::setInstrumentationVersion) }?.build()
-    return if (logger == null) OpenTelemetry.noop().logsBridge.get(name) else Dated(logger)
+    val provider = OtelCore.instance?.loggerProvider ?: OpenTelemetry.noop().logsBridge
+    return provider.loggerBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
   }
 
   @JvmField
@@ -118,12 +114,4 @@ object RNOtel {
   private fun processName(): String =
     if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
     else File("/proc/self/cmdline").readText().substringBefore('\u0000').trim()
-
-  private class Dated(private val logger: Logger) : Logger {
-    override fun logRecordBuilder(): LogRecordBuilder = logger.logRecordBuilder().apply {
-      val now = DeviceClock.now()
-      setTimestamp(now, TimeUnit.NANOSECONDS)
-      setObservedTimestamp(now, TimeUnit.NANOSECONDS)
-    }
-  }
 }

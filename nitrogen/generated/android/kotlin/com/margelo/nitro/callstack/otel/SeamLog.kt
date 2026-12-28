@@ -10,7 +10,7 @@ package com.margelo.nitro.callstack.otel
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
 import java.util.Objects
-
+import com.margelo.nitro.core.AnyMap
 
 /**
  * Represents the JavaScript object/struct "SeamLog".
@@ -29,7 +29,10 @@ data class SeamLog(
   val severity: Double,
   @DoNotStrip
   @Keep
-  val body: Variant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double?,
+  val severityText: String?,
+  @DoNotStrip
+  @Keep
+  val body: AnyMap?,
   @DoNotStrip
   @Keep
   val time: DoubleArray,
@@ -51,6 +54,7 @@ data class SeamLog(
     return Objects.deepEquals(this.context, other.context)
       && Objects.deepEquals(this.eventName, other.eventName)
       && Objects.deepEquals(this.severity, other.severity)
+      && Objects.deepEquals(this.severityText, other.severityText)
       && Objects.deepEquals(this.body, other.body)
       && Objects.deepEquals(this.time, other.time)
       && Objects.deepEquals(this.observedTime, other.observedTime)
@@ -63,6 +67,7 @@ data class SeamLog(
       context,
       eventName,
       severity,
+      severityText,
       body,
       time,
       observedTime,
@@ -79,8 +84,8 @@ data class SeamLog(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(context: SeamSpanContext?, eventName: String?, severity: Double, body: Variant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double?, time: DoubleArray, observedTime: DoubleArray, attributes: Array<SeamAttribute>, scope: SeamScope): SeamLog {
-      return SeamLog(context, eventName, severity, body, time, observedTime, attributes, scope)
+    private fun fromCpp(context: SeamSpanContext?, eventName: String?, severity: Double, severityText: String?, body: AnyMap?, time: DoubleArray, observedTime: DoubleArray, attributes: Array<SeamAttribute>, scope: SeamScope): SeamLog {
+      return SeamLog(context, eventName, severity, severityText, body, time, observedTime, attributes, scope)
     }
   }
 }

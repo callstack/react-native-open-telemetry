@@ -116,7 +116,6 @@ async function runScenario(
     tracer: sdk.tracerProvider.getTracer('verify'),
     getTracer: (n, v, o) => sdk.tracerProvider.getTracer(n, v, o),
     getMeter: (n, v) => sdk.meterProvider.getMeter(n, v),
-    getLogger: (n, v) => sdk.loggerProvider.getLogger(n, v),
     at,
     native: NitroModules.createHybridObject<TestNative>('TestNative'),
     echoUrl: ECHO_URL,

@@ -18,7 +18,6 @@ namespace TestNative { class HybridTestNativeSpec_cxx; }
 #include <vector>
 #include <NitroModules/Promise.hpp>
 #include <unordered_map>
-#include <optional>
 
 #include "TestNative-Swift-Cxx-Umbrella.hpp"
 
@@ -92,7 +91,7 @@ namespace margelo::nitro::callstack::testnative {
         std::rethrow_exception(__result.error());
       }
     }
-    inline void log(const std::string& scope, const std::string& body, const std::optional<std::string>& traceparent) override {
+    inline void log(const std::string& scope, const std::string& body, const std::string& traceparent) override {
       auto __result = _swiftPart.log(scope, body, traceparent);
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());

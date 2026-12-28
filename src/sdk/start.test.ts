@@ -273,12 +273,15 @@ test('logs from the global API are handed to native through the registered provi
   const h = startReactNativeSdk(CONFIG);
   expect(h.loggerProvider).toBeDefined();
   logs.getLogger('shop.logs', '1.0.0').emit({body: 'saved', severityNumber: SeverityNumber.INFO, attributes: {'order.id': 'o-1'}});
-  logs.getLogger('shop.x').emit({body: {nested: 'dropped'}, severityNumber: SeverityNumber.ERROR});
+  setGlobalAttributes({'order.id': 'global', plan: 'free'});
+  logs.getLogger('shop.logs').emit({body: {nested: {left: undefined, kept: 1}}, severityText: 'notice', attributes: {'order.id': 'own'}});
   await h.forceFlush();
-  expect(records.map(r => [r.scope.name, r.scope.version, r.body, r.severity])).toEqual([
-    ['shop.logs', '1.0.0', 'saved', SeverityNumber.INFO],
-    ['shop.x', undefined, undefined, SeverityNumber.ERROR],
+  expect(records.map(r => [r.scope.version, r.body, r.severity, r.severityText])).toEqual([
+    ['1.0.0', {value: 'saved'}, SeverityNumber.INFO, undefined],
+    [undefined, {value: {nested: {kept: 1}}}, SeverityNumber.UNSPECIFIED, 'notice'],
   ]);
+  expect(records[1]!.attributes).toEqual(expect.arrayContaining([{key: 'order.id', value: 'own'}, {key: 'plan', value: 'free'}]));
+  setGlobalAttributes({'order.id': null, plan: null});
   await h.shutdown();
 });
 

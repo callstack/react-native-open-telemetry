@@ -633,59 +633,20 @@ needs to measure the second.
 
 ### 4.8 Logs (built, #60)
 
-The logs signal closes the trio: JS records are aggregated by the stock `sdk-logs` `LoggerProvider`, native ones by the
-native SDK, and the public API is OpenTelemetry's own. `startReactNativeSdk` registers its provider with
-`logs.setGlobalLoggerProvider` (what `startBrowserSdk` does in `startLogsSdk`), so `logs.getLogger()` reaches the SDK on
-every platform, and the handle returns it as `loggerProvider`, flushed and shut down with the rest. Native app code logs
-through `RNOtel.logger(name, version?)`, next to `RNOtel.tracer` and `RNOtel.meter` with the same no-op rule: before
-`RNOtel.start` it is a no-op, as is a JS logger before `startReactNativeSdk`.
+The public API is OpenTelemetry's own: `logs.getLogger()` in JS, registered with `logs.setGlobalLoggerProvider`, and
+`RNOtel.logger(name, version?)` in native code, with the no-op rule of `RNOtel.tracer` and `RNOtel.meter`. Records take the
+pipeline errors already use (§4.3): one `handOffLogs` call per record on mobile, `OTLPLogExporter` on web. Sampling doesn't apply.
 
-```mermaid
-flowchart LR
-  subgraph mobile["Mobile"]
-    jsapp["JS: logs.getLogger(...)"] --> jsp["sdk-logs LoggerProvider<br/>+ global attributes + session processors"]
-    jsp -- "handOffLogs(SeamLog) one per record" --> conv["native core: record → LogRecordData"]
-    nat["app native code: RNOtel.logger(...)"] --> nlp["native logger provider"]
-    conv --> nexp["disk, then OtlpHttpLogRecordExporter<br/>native resource, URL, headers"]
-    nlp --> nexp
-  end
-  subgraph web["Web"]
-    jsw["JS: logs.getLogger(...)"] --> wsp["sdk-logs LoggerProvider"] --> wexp["OTLPLogExporter (proto)"]
-  end
-  nexp --> col[("collector /v1/logs")]
-  wexp --> col
-```
-
-- **The record crosses one field at a time.** `handOffLogs` takes one record per call, like `handOff` takes one span: it
-  returns at once and never throws. The seam gained `body` (an `AttrValue`; a value outside it is dropped, like an
-  unsupported attribute). `severityText` does not cross: the logs data model deprecates it, opentelemetry-swift derives
-  the text from the number, otel-java writes none, and web strips what the app set so all three agree (`logs-js` emits a
-  `severityText` that must not appear).
-- **Times default where the app omits them.** otel-java's `SdkLogRecordBuilder` defaults only the observed timestamp: a
-  record without one exports with time 0 (`logs-native` caught it). `RNOtel.logger` therefore defaults both times on
-  Android, at builder creation. On iOS the upstream `LoggerProviderSdk` already defaults both times and the ambient
-  span (`LogRecordBuilderSdk.emit()`), so `RNOtel.logger` there is the upstream logger wired to the core's pipeline.
-  JS records always carry their times from `sdk-logs`.
-- **Every record carries `session.id` and the global attributes**, as on the spans: JS stamps them with its processors;
-  Android's logger provider stamps them with the same `GlobalAttributes` and session objects the spans use, which now
-  stamp log records too, like the JS `stampProcessor` does, so native records match JS ones (JS records pass through
-  with the same values); iOS stamps them in a small processor (`StampLogs`) in front of the batch processor, because
-  its log pipeline takes ready-made records and crashes share that pipeline untouched.
-- **A record inside a span carries the span's context**, so a backend can jump from the log to the work that caused it.
-  Trace and session sampling don't apply, as §4.3 says: every session exports its logs.
-- **Crashes and lifecycle keep their own paths** (§4.3, §4.7); the crash record is stored by a provider of its own and
-  is untouched by the stamping processor.
-
-Verification (§9.6's table for logs):
-
-| Scenario | Guarantee | Targets |
-|---|---|---|
-| `logs-js` | body, severity, attributes, event name, scope version and the active span's trace ID cross intact; `severityText` does not | android, ios, web |
-| `logs-native` | a native record is exported under one resource with `session.id` and its time, and inside a span it carries that span's trace ID | android, ios |
-| `logs-off` | without a logs url nothing is exported and nothing fails | android-bare, ios-bare, web |
-
-Jest covers the wiring: the global provider hands records to `handOffLogs`, an unsupported body is dropped at the seam,
-and without a logs url the global logger stays a no-op.
+- **`body` crosses as an `AnyMap`** with one key, `value`. The data model says a body MUST support AnyValue, so objects and nested
+  arrays cross too; the JSON round trip in `toSeamLog` drops `undefined`, which Nitro rejects. As an `AttrValue` it would also make
+  Nitro generate a second, identical variant type.
+- **`severityText` crosses as the app set it.** opentelemetry-swift has no field for it and writes the name of the number instead.
+- **Stamping.** Every record gets `session.id` and the global attributes, and the record's own attributes win. JS records are
+  stamped in JS only, like JS spans: Android's processor skips a record that already has a session, and iOS hands JS records to
+  the batch processor behind `StampLogs`. opentelemetry-swift gives each processor its own copy of a record, so `StampLogs`
+  has to wrap the next processor instead of standing before it in the list.
+- **Times are upstream's.** otel-java leaves `timeUnixNano` empty unless the app sets it, which the data model allows, and backends
+  then read `observedTimeUnixNano`. JS and Swift fill in both.
 
 ## 5. Trace model
 

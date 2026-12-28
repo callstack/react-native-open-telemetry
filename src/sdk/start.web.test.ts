@@ -1,4 +1,4 @@
-import {context, logs, metrics, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {defaultResource} from '@opentelemetry/resources';
 import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
@@ -34,7 +34,6 @@ beforeEach(() => {
   delete marker.warned;
   trace.disable();
   metrics.disable();
-  logs.disable();
   delete process.env.OTEL_TEST_MODE;
   fetchMock = jest.fn(async () => ({ok: true, status: 200, headers: {get: () => null}, text: async () => ''}));
   (globalThis as any).fetch = fetchMock;
@@ -75,15 +74,6 @@ test('with only a logs url, errors are exported and spans are not', async () => 
   delete (globalThis as any).window;
   expect(fetchMock.mock.calls.map(([sent]) => sent)).toEqual([url]);
   expect(fetchMock.mock.calls[0][1].headers).toMatchObject({'x-api-key': 'k'});
-});
-
-test('logs from the global API are exported to the logs url and registered as the global provider', async () => {
-  const url = 'https://c.example.com:4318/v1/logs';
-  const h = startReactNativeSdk({serviceName: 'shop', exportConfig: {logs: {url}}});
-  logs.getLogger('shop.logs', '1.0.0').emit({body: 'saved', severityNumber: SeverityNumber.INFO, attributes: {'order.id': 'o-1'}});
-  await h.forceFlush();
-  expect(fetchMock.mock.calls.map(([sent]) => sent)).toEqual([url]);
-  await h.shutdown();
 });
 
 test('metrics are exported to their url with their headers when the page is hidden', async () => {

@@ -18,14 +18,14 @@ func attributeValue(_ v: AttrValue) -> AttributeValue {
   }
 }
 
-func attributeValue(_ v: Variant_Bool__Bool___String___Double__String_Double) -> AttributeValue {
+func bodyValue(_ v: Any?) -> AttributeValue? {
   switch v {
-  case let .first(x): return .bool(x)
-  case let .second(x): return .boolArray(x)
-  case let .third(x): return .stringArray(x)
-  case let .fourth(x): return x.allSatisfy(isLong) ? .intArray(x.map { Int($0) }) : .doubleArray(x)
-  case let .fifth(x): return .string(x)
-  case let .sixth(x): return isLong(x) ? .int(Int(x)) : .double(x)
+  case let x as String: return .string(x)
+  case let x as Bool: return .bool(x)
+  case let x as Double: return isLong(x) ? .int(Int(x)) : .double(x)
+  case let x as [Any?]: return .array(AttributeArray(values: x.compactMap(bodyValue)))
+  case let x as [String: Any?]: return .set(AttributeSet(labels: x.compactMapValues(bodyValue)))
+  default: return nil
   }
 }
 
@@ -93,7 +93,7 @@ func scopeInfo(_ scope: SeamScope) -> InstrumentationScopeInfo {
 func readableLogRecord(_ log: SeamLog, resource: Resource) -> ReadableLogRecord {
   ReadableLogRecord(resource: resource, instrumentationScopeInfo: scopeInfo(log.scope), timestamp: date(log.time),
                     observedTimestamp: date(log.observedTime), spanContext: log.context.map(spanContext),
-                    severity: Severity(rawValue: int(log.severity)), body: log.body.flatMap { attributeValue($0) },
+                    severity: Severity(rawValue: int(log.severity)), body: log.body.flatMap { bodyValue($0.getAny(key: "value")) },
                     attributes: attributes(of: log.attributes), eventName: log.eventName)
 }
 

@@ -71,6 +71,7 @@ namespace ReactNativeOpenTelemetry { class HybridOtelSpec_cxx; }
 #include "SeamSpan.hpp"
 #include "SeamSpanContext.hpp"
 #include "SeamStatus.hpp"
+#include <NitroModules/AnyMap.hpp>
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/PromiseHolder.hpp>
 #include <NitroModules/Result.hpp>
@@ -323,18 +324,18 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
     return optional.value();
   }
   
-  // pragma MARK: std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>
+  // pragma MARK: std::optional<std::shared_ptr<AnyMap>>
   /**
-   * Specialized version of `std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>`.
+   * Specialized version of `std::optional<std::shared_ptr<AnyMap>>`.
    */
-  using std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__ = std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>;
-  inline std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>> create_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(const std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>& value) noexcept {
-    return std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>(value);
+  using std__optional_std__shared_ptr_AnyMap__ = std::optional<std::shared_ptr<AnyMap>>;
+  inline std::optional<std::shared_ptr<AnyMap>> create_std__optional_std__shared_ptr_AnyMap__(const std::shared_ptr<AnyMap>& value) noexcept {
+    return std::optional<std::shared_ptr<AnyMap>>(value);
   }
-  inline bool has_value_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(const std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>& optional) noexcept {
+  inline bool has_value_std__optional_std__shared_ptr_AnyMap__(const std::optional<std::shared_ptr<AnyMap>>& optional) noexcept {
     return optional.has_value();
   }
-  inline std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double> get_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(const std::optional<std::variant<bool, std::vector<bool>, std::vector<std::string>, std::vector<double>, std::string, double>>& optional) noexcept {
+  inline std::shared_ptr<AnyMap> get_std__optional_std__shared_ptr_AnyMap__(const std::optional<std::shared_ptr<AnyMap>>& optional) noexcept {
     return optional.value();
   }
   

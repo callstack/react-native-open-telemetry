@@ -17,7 +17,6 @@ namespace margelo::nitro::callstack::testnative { class HybridTestNativeSpec; }
 #include <NitroModules/Result.hpp>
 #include <exception>
 #include <memory>
-#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>

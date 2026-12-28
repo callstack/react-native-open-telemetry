@@ -2,7 +2,6 @@ package com.callstack.otel.core
 
 import com.margelo.nitro.callstack.otel.AttrValue
 import com.margelo.nitro.callstack.otel.SeamAttribute
-import com.margelo.nitro.callstack.otel.Variant_Boolean_BooleanArray_Array_String__DoubleArray_String_Double as SeamBody
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.AttributeType
 import io.opentelemetry.api.common.Attributes
@@ -28,14 +27,13 @@ fun attributesOf(list: Array<SeamAttribute>): Attributes {
   return b.build()
 }
 
-fun bodyOf(v: SeamBody): Value<*> = when (v) {
-  is SeamBody.Fifth -> Value.of(v.value)
-  is SeamBody.First -> Value.of(v.value)
-  is SeamBody.Sixth -> if (isLong(v.value)) Value.of(v.value.toLong()) else Value.of(v.value)
-  is SeamBody.Third -> Value.of(v.value.map { Value.of(it) as Value<*> })
-  is SeamBody.Second -> Value.of(v.value.map { Value.of(it) as Value<*> })
-  is SeamBody.Fourth ->
-    Value.of(if (v.value.all(::isLong)) v.value.map { Value.of(it.toLong()) as Value<*> } else v.value.map { Value.of(it) as Value<*> })
+fun bodyOf(v: Any?): Value<*> = when (v) {
+  is String -> Value.of(v)
+  is Boolean -> Value.of(v)
+  is Double -> if (isLong(v)) Value.of(v.toLong()) else Value.of(v)
+  is Array<*> -> Value.of(v.map(::bodyOf))
+  is Map<*, *> -> Value.of(v.entries.associate { it.key as String to bodyOf(it.value) })
+  else -> Value.empty()
 }
 
 @Suppress("UNCHECKED_CAST")

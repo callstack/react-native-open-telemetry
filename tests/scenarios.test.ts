@@ -1,4 +1,4 @@
-import {createNoopLogger, createNoopMeter} from '@opentelemetry/api';
+import {createNoopMeter} from '@opentelemetry/api';
 import {defaultResource, resourceFromAttributes} from '@opentelemetry/resources';
 import {SimpleSpanProcessor, TracerProvider} from '@opentelemetry/sdk-trace';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
@@ -33,7 +33,7 @@ for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
     collector.begin(s.name);
     let actual;
     try {
-      await s.run({tracer: provider.getTracer('verify'), getTracer: (n, v, o) => provider.getTracer(n, v, o), getMeter: createNoopMeter, getLogger: createNoopLogger, at});
+      await s.run({tracer: provider.getTracer('verify'), getTracer: (n, v, o) => provider.getTracer(n, v, o), getMeter: createNoopMeter, at});
       await provider.forceFlush();
     } finally {
       actual = collector.end();

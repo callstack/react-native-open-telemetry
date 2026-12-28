@@ -272,11 +272,10 @@ RNOtel.logger("shop.native").logRecordBuilder()
   .emit()
 ```
 
-Every record carries `session.id` and your [global attributes](#foreground-and-background), and one created inside a span carries that span's trace ID, so a backend can jump from the log to the work that caused it.
+Every record carries `session.id` and your [global attributes](#foreground-and-background), and one created inside a span carries that span's trace ID, so a backend can jump from the log to the work that caused it. An attribute set on the record wins over a global one with the same name.
 
-* **Start the SDK first.** A logger requested before `startReactNativeSdk()` or `RNOtel.start` never records, like a meter does.
-* **`severityNumber` is the severity.** `severityText` is not exported (the logs data model deprecates it); iOS derives the text from the number where a backend needs it.
-* **The body is strings, numbers, booleans and arrays of them.** Android and iOS drop a body of another shape, like they drop unsupported [attribute](#resource) values; web sends the object as it is.
+* **In native code, start the SDK first.** A logger requested before `RNOtel.start` never records. A JS logger can be requested earlier and records once `startReactNativeSdk()` has run.
+* **iOS replaces `severityText`** with the name of the `severityNumber`, because opentelemetry-swift has no field for it.
 
 ### Errors
 

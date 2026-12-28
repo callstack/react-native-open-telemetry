@@ -6,6 +6,7 @@ import android.os.SystemClock
 import com.margelo.nitro.callstack.otel.SeamLog
 import com.margelo.nitro.callstack.otel.SeamScopeMetrics
 import com.margelo.nitro.callstack.otel.SeamSpan
+import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.logs.Severity
 import io.opentelemetry.api.trace.Span
@@ -76,6 +77,8 @@ private class LazyMetricExporter(private val build: () -> MetricExporter) :
   override fun flush(): CompletableResultCode = d.flush()
   override fun shutdown(): CompletableResultCode = d.shutdown()
 }
+
+private val SESSION_ID = AttributeKey.stringKey("session.id")
 
 private const val TEST_SCHEDULE_DELAY_SECONDS = 120L
 
@@ -150,8 +153,12 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
 
   val loggerProvider: SdkLoggerProvider? = logExporter?.let {
     SdkLoggerProvider.builder().setResource(resource)
-      .addLogRecordProcessor(GlobalAttributes)
-      .addLogRecordProcessor(sessions)
+      .addLogRecordProcessor { _, record ->
+        if (record.getAttribute(SESSION_ID) == null) {
+          val stamps = GlobalAttributes.current.toBuilder().putAll(sessions.current().attributes)
+          record.setAllAttributes(stamps.putAll(record.attributes).build())
+        }
+      }
       .addLogRecordProcessor(
         BatchLogRecordProcessor.builder(it)
           .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
@@ -192,7 +199,8 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
         .setObservedTimestamp(epochNanos(log.observedTime), TimeUnit.NANOSECONDS)
         .setSeverity(severityOf(log.severity.toInt()))
         .apply { log.eventName?.let(::setEventName) }
-        .apply { log.body?.let { setBody(bodyOf(it)) } }
+        .apply { log.severityText?.let(::setSeverityText) }
+        .apply { log.body?.let { setBody(bodyOf(it.getAny("value"))) } }
         .setAllAttributes(attributesOf(log.attributes))
         .emit()
     }

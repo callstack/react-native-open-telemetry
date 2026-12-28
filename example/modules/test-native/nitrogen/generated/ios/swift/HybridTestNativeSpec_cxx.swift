@@ -175,16 +175,9 @@ open class HybridTestNativeSpec_cxx {
   }
   
   @inline(__always)
-  public final func log(scope: std.string, body: std.string, traceparent: bridge.std__optional_std__string_) -> bridge.Result_void_ {
+  public final func log(scope: std.string, body: std.string, traceparent: std.string) -> bridge.Result_void_ {
     do {
-      try self.__implementation.log(scope: String(scope), body: String(body), traceparent: { () -> String? in
-        if bridge.has_value_std__optional_std__string_(traceparent) {
-          let __unwrapped = bridge.get_std__optional_std__string_(traceparent)
-          return String(__unwrapped)
-        } else {
-          return nil
-        }
-      }())
+      try self.__implementation.log(scope: String(scope), body: String(body), traceparent: String(traceparent))
       return bridge.create_Result_void_()
     } catch (let __error) {
       let __exceptionPtr = __error.toCpp()

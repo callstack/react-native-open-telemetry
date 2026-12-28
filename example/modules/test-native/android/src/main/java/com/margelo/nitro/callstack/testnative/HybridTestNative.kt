@@ -9,7 +9,6 @@ import com.facebook.react.ReactApplication
 import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Promise
 import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.context.Context as OtelContext
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.Call
@@ -53,12 +52,12 @@ class HybridTestNative : HybridTestNativeSpec() {
     RNOtel.meter(meter).counterBuilder(name).build().add(value.toLong(), tags)
   }
 
-  override fun log(scope: String, body: String, traceparent: String?) {
-    val context = traceparent?.let(RNOtel::contextFrom) ?: OtelContext.root()
-    context.makeCurrent().use {
+  override fun log(scope: String, body: String, traceparent: String) {
+    RNOtel.contextFrom(traceparent).makeCurrent().use {
       RNOtel.logger(scope).logRecordBuilder()
         .setSeverity(io.opentelemetry.api.logs.Severity.INFO)
         .setBody(body)
+        .setAttribute("order.id", "own")
         .emit()
     }
   }

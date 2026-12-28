@@ -2,14 +2,11 @@ package com.callstack.otel.core
 
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.context.Context
-import io.opentelemetry.sdk.common.CompletableResultCode
-import io.opentelemetry.sdk.logs.LogRecordProcessor
-import io.opentelemetry.sdk.logs.ReadWriteLogRecord
 import io.opentelemetry.sdk.trace.ReadWriteSpan
 import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SpanProcessor
 
-object GlobalAttributes : SpanProcessor, LogRecordProcessor {
+object GlobalAttributes : SpanProcessor {
   @Volatile var current: Attributes = Attributes.empty()
     private set
 
@@ -23,19 +20,9 @@ object GlobalAttributes : SpanProcessor, LogRecordProcessor {
     span.setAllAttributes(current)
   }
 
-  override fun onEmit(context: Context, record: ReadWriteLogRecord) {
-    record.setAllAttributes(current)
-  }
-
   override fun isStartRequired() = true
 
   override fun onEnd(span: ReadableSpan) {}
 
   override fun isEndRequired() = false
-
-  override fun forceFlush() = CompletableResultCode.ofSuccess()
-
-  override fun shutdown() = CompletableResultCode.ofSuccess()
-
-  override fun close() {}
 }

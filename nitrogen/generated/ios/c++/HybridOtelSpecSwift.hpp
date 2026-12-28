@@ -64,6 +64,7 @@ namespace margelo::nitro::callstack::otel { struct SeamAppStart; }
 #include "SeamStatus.hpp"
 #include "SeamScope.hpp"
 #include "SeamLog.hpp"
+#include <NitroModules/AnyMap.hpp>
 #include "SeamScopeMetrics.hpp"
 #include "SeamMetric.hpp"
 #include "SeamMetricKind.hpp"

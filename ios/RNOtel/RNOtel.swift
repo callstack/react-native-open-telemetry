@@ -35,7 +35,7 @@ public enum RNOtel {
   }
 
   public static func logger(_ name: String, version: String? = nil) -> any Logger {
-    guard let provider = OtelCore.instance?.nativeLogs else {
+    guard let provider = OtelCore.instance?.loggerProvider else {
       return DefaultLoggerProvider.instance.get(instrumentationScopeName: name)
     }
     let builder = provider.loggerBuilder(instrumentationScopeName: name)

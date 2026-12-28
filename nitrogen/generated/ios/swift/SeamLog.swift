@@ -18,7 +18,7 @@ public extension SeamLog {
   /**
    * Create a new instance of `SeamLog`.
    */
-  init(context: SeamSpanContext?, eventName: String?, severity: Double, body: Variant_Bool__Bool___String___Double__String_Double?, time: [Double], observedTime: [Double], attributes: [SeamAttribute], scope: SeamScope) {
+  init(context: SeamSpanContext?, eventName: String?, severity: Double, severityText: String?, body: AnyMap?, time: [Double], observedTime: [Double], attributes: [SeamAttribute], scope: SeamScope) {
     self.init({ () -> bridge.std__optional_SeamSpanContext_ in
       if let __unwrappedValue = context {
         return bridge.create_std__optional_SeamSpanContext_(__unwrappedValue)
@@ -31,42 +31,15 @@ public extension SeamLog {
       } else {
         return .init()
       }
-    }(), severity, { () -> bridge.std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__ in
+    }(), severity, { () -> bridge.std__optional_std__string_ in
+      if let __unwrappedValue = severityText {
+        return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_std__shared_ptr_AnyMap__ in
       if let __unwrappedValue = body {
-        return bridge.create_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__({ () -> bridge.std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_ in
-          switch __unwrappedValue {
-            case .first(let __value):
-              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_(__value)
-            case .second(let __value):
-              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_({ () -> bridge.std__vector_bool_ in
-                var __vector = bridge.create_std__vector_bool_(__value.count)
-                for __item in __value {
-                  __vector.push_back(__item)
-                }
-                return __vector
-              }())
-            case .third(let __value):
-              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_({ () -> bridge.std__vector_std__string_ in
-                var __vector = bridge.create_std__vector_std__string_(__value.count)
-                for __item in __value {
-                  __vector.push_back(std.string(__item))
-                }
-                return __vector
-              }())
-            case .fourth(let __value):
-              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_({ () -> bridge.std__vector_double_ in
-                var __vector = bridge.create_std__vector_double_(__value.count)
-                for __item in __value {
-                  __vector.push_back(__item)
-                }
-                return __vector
-              }())
-            case .fifth(let __value):
-              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_(std.string(__value))
-            case .sixth(let __value):
-              return bridge.create_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_(__value)
-          }
-        }().variant)
+        return bridge.create_std__optional_std__shared_ptr_AnyMap__(__unwrappedValue.cppPart)
       } else {
         return .init()
       }
@@ -114,35 +87,23 @@ public extension SeamLog {
   }
   
   @inline(__always)
-  var body: Variant_Bool__Bool___String___Double__String_Double? {
-    return { () -> Variant_Bool__Bool___String___Double__String_Double? in
-      if bridge.has_value_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(self.__body) {
-        let __unwrapped = bridge.get_std__optional_std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double__(self.__body)
-        return { () -> Variant_Bool__Bool___String___Double__String_Double in
-          let __variant = bridge.std__variant_bool__std__vector_bool___std__vector_std__string___std__vector_double___std__string__double_(__unwrapped)
-          switch __variant.index() {
-            case 0:
-              let __actual = __variant.get_0()
-              return .first(__actual)
-            case 1:
-              let __actual = __variant.get_1()
-              return .second(__actual.map({ __item in Bool(fromCxx: __item) }))
-            case 2:
-              let __actual = __variant.get_2()
-              return .third(__actual.map({ __item in String(__item) }))
-            case 3:
-              let __actual = __variant.get_3()
-              return .fourth(__actual.map({ __item in __item }))
-            case 4:
-              let __actual = __variant.get_4()
-              return .fifth(String(__actual))
-            case 5:
-              let __actual = __variant.get_5()
-              return .sixth(__actual)
-            default:
-              fatalError("Variant can never have index \(__variant.index())!")
-          }
-        }()
+  var severityText: String? {
+    return { () -> String? in
+      if bridge.has_value_std__optional_std__string_(self.__severityText) {
+        let __unwrapped = bridge.get_std__optional_std__string_(self.__severityText)
+        return String(__unwrapped)
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var body: AnyMap? {
+    return { () -> AnyMap? in
+      if bridge.has_value_std__optional_std__shared_ptr_AnyMap__(self.__body) {
+        let __unwrapped = bridge.get_std__optional_std__shared_ptr_AnyMap__(self.__body)
+        return AnyMap(withCppPart: __unwrapped)
       } else {
         return nil
       }
