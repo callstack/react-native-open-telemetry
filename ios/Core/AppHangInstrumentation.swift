@@ -4,17 +4,19 @@ import Foundation
 import OpenTelemetryApi
 import OpenTelemetrySdk
 
-enum FreezeReporting {
-  private static let checksIn5Seconds = 19
-  private static let maxFrames = 200
-  nonisolated(unsafe) private static var observer: Any?
+private let checksIn5Seconds = 19
+private let maxFrames = 200
 
-  static func start() {
+final class AppHangInstrumentation {
+  private var observer: Any?
+
+  init(loggerProvider: LoggerProvider) {
+    let logger = loggerProvider.get(instrumentationScopeName: "\(distroName)/anr")
     var checks = 0
     observer = KSCrash.shared.addHangObserver { change, start, now in
       checks = change == .updated ? checks + 1 : 0
-      if checks == checksIn5Seconds, isAppVisible {
-        report(startedAt: Date(timeIntervalSinceNow: -Double(now - start) / 1e9))
+      if checks == checksIn5Seconds, Self.isAppVisible {
+        Self.report(to: logger, startedAt: Date(timeIntervalSinceNow: -Double(now - start) / 1e9))
       }
     }
   }
@@ -25,11 +27,10 @@ enum FreezeReporting {
     return state.isUserPerceptible() && !neverOpened
   }
 
-  private static func report(startedAt: Date) {
-    guard let core = OtelCore.instance else { return }
+  private static func report(to logger: Logger, startedAt: Date) {
     let frames = mainThreadFrames()
     let blocking = frames.first(where: \.isInApp) ?? frames.first
-    core.loggerProvider?.get(instrumentationScopeName: "\(distroName)/anr").logRecordBuilder()
+    logger.logRecordBuilder()
       .setEventName("device.anr")
       .setTimestamp(startedAt)
       .setSeverity(.error)
@@ -39,7 +40,7 @@ enum FreezeReporting {
         "exception.stacktrace": .string(stackTrace(frames)),
       ])
       .emit()
-    DispatchQueue.global(qos: .userInitiated).async { core.flush(timeoutMs: 10_000) }
+    DispatchQueue.global(qos: .userInitiated).async { OtelCore.instance?.flush(timeoutMs: 10_000) }
   }
 
   private struct Frame {

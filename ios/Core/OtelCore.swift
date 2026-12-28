@@ -52,6 +52,7 @@ package final class OtelCore {
   let tracerProvider: TracerProviderSdk
   package let appStart: AppStart
   private let network: URLSessionInstrumentation
+  private var appHang: AppHangInstrumentation?
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
   private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter, provider: LoggerProviderSdk)?
@@ -111,7 +112,7 @@ package final class OtelCore {
     appStart = AppStart(provider: b, ids: testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator(), sampler: sampler)
     if config.diskBuffering, let logs, let folder = try? createBufferFolder("crashes") {
       CrashReporting.start(in: folder, processor: logs.processor, resource: resource, sessions: sessions)
-      FreezeReporting.start()
+      appHang = AppHangInstrumentation(loggerProvider: logs.provider)
     }
     network = traceNetwork(tracerProvider.get(instrumentationName: "NSURLSession", instrumentationVersion: "1.0.0"), config: config)
   }

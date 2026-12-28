@@ -292,8 +292,9 @@ OTel data model.
     for Swift traps and C++ exceptions, and had no commit in 2026. It is smaller: 80 KB of download against 333 KB.
 - **iOS app freezes are `device.anr` log records** (#136), reported once the main thread has been stuck for 5 s, while it still is.
   - **Upstream has none yet:** opentelemetry-swift plans it in
-    [open-telemetry/opentelemetry-swift#1348](https://github.com/open-telemetry/opentelemetry-swift/issues/1348). `FreezeReporting` is a separate
-    file with the same event name, attributes and threshold, so that version can replace it.
+    [open-telemetry/opentelemetry-swift#1348](https://github.com/open-telemetry/opentelemetry-swift/issues/1348). `AppHangInstrumentation` has
+    the same name, event name, attributes and threshold, so that version can replace it. Theirs logs through the global logger provider, which
+    drops everything but crashes here, so that has to let `device.anr` through first.
   - **KSCrash does the detection:** its watchdog monitor checks the main thread every 250 ms and tells an observer. It says a hang started at
     250 ms, then updates it, so the 19th update is 5 s. Updates are counted because the clock also runs while iOS suspends the app: an 8 s
     suspension inside a 2 s block looked like 8.9 s, but gave 3 updates.
