@@ -178,6 +178,13 @@ On Android:
   the previous handler is not called, it freezes. A full heap does the same, but not every time.
 - `crash-android-after-js-error` handles a fatal JS error in the app's own `ErrorUtils` handler, then crashes natively. Both are reported.
 - TestNative crashes one second after the tap, because the e2e tool fails a tap that closes the app at once.
+
+## Consent
+
+- `consent-agreed-later` launches with `start=later`, so nothing starts the SDK before the scenario does.
+- `consent-shutdown-traces-only` exists because, with metrics on, their final export flushes native and hides a lost span.
+- `consent-crash-while-off`: the span recorded after the restart proves that the app reports again.
+
 ## Expo app
 
 `example-expo/`: **Expo SDK 58** (`expo` 58.0.26), **React Native 0.88.1**, React 19.3.0, `react-native-nitro-modules`
@@ -418,6 +425,12 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `crash-ios-next-launch`, `crash-ios-mach`, `crash-ios-signal` | a native crash is one `app.crash` log record on the next launch, with the session and resource of the launch that crashed |
 | `metrics-js` | every kind of JS instrument is exported with its values, unit, attributes, buckets and scope |
 | `metrics-native` | a native and a JS counter with one name are exported under one resource, each in its own scope |
+| `consent-agreed-later` | an SDK started from JS after the user agrees records from then on, and nothing from before |
+| `consent-shutdown-flushes` | `shutdown()` sends what was queued and nothing recorded later |
+| `consent-shutdown-traces-only` | the same with only traces on |
+| `consent-shutdown-native` | the same for spans and counts from native code |
+| `consent-crash-while-off` | a crash after `shutdown()` is not stored or reported |
+| `consent-shutdown-offline-restart` | what `shutdown()` could not send is deleted and never sent |
 | `metrics-off` | without a metrics url nothing is exported and nothing fails |
 | `logs-js` | records from the global logging API are exported with their body, severity, attributes, event name, scope and the trace ID of the active span |
 | `logs-native` | a record from native code (`RNOtel.logger`) is exported under one resource with `session.id` and the global attributes it doesn't set itself, and inside a span it carries that span's trace ID |

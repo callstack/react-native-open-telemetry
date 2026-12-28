@@ -408,6 +408,28 @@ startReactNativeSdk({ session: { sampleRatio: 0.25 }, traceRatio: 0.1 });
 
 Child spans always follow their parent, across JS and native, so a trace that is open when the session changes is kept or dropped as a whole. On iOS, `traceRatio` always keeps a new native trace that links to a sampled span (opentelemetry-swift's own rule).
 
+### Consent
+
+Start the SDK only once the user has agreed: until then nothing is recorded or stored. When they withdraw, call `shutdown()`.
+
+```js
+let sdk = hasAgreed ? startReactNativeSdk(config) : undefined;
+
+const onAgree = () => { sdk = startReactNativeSdk(config); };
+const onWithdraw = () => sdk?.shutdown();
+```
+
+If you [start the SDK in native code](#1-start-the-native-sdk-recommended), do it only when the answer you stored on an earlier launch is yes. When the user agrees for the first time, JS starts the SDK, so give it the full config.
+
+`shutdown()` stops everything, in JS and native code: spans, logs, metrics, crash reports and the `traceparent` header on requests.
+
+* **What was queued is sent first.** What can't be sent then is deleted from the device. This can take a few seconds; if the app is closed before the promise resolves, the rest stays [stored](#offline) and is sent if the user agrees again.
+* **Call it from JS.** Native code has no `shutdown()` of its own.
+* **It lasts until the app restarts.** Starting the SDK again before that has no effect.
+* **The SDK does not store the answer.** Keep it in your app, and check it on every launch.
+
+A launch in which the user agrees has no native app start spans, because the SDK was not running yet.
+
 ### Offline
 
 On Android and iOS, spans, logs and metrics are written to disk before they are sent, and deleted once the server has answered. What could not be sent is sent later or on the next launch, with the session and resource it was recorded with. It is on by default; turn it off where you init the SDK:
