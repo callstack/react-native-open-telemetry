@@ -19,11 +19,11 @@ package enum CrashReporting {
 
     config.installPath = folder.path
     config.userInfoJSON = ["session.id": sessions.current().id]
-    config.monitors = [.machException, .signal, .cppException, .nsException]
+    config.monitors = [.machException, .signal, .cppException, .nsException, .watchdog]
     config.enableCompactBinaryImages = true
     config.maxStackTraceBytes = 100 * 1024
     config.willWriteReportCallback = { plan, _ in
-      if CrashReporting.jsReportedFatalError || OtelCore.instance == nil { plan.pointee.shouldWriteReport = false }
+      if !plan.pointee.isFatal || CrashReporting.jsReportedFatalError || OtelCore.instance == nil { plan.pointee.shouldWriteReport = false }
     }
     KSCrashInstrumentation.install(config: config)
   }

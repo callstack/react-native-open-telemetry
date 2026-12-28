@@ -274,7 +274,7 @@ OTel data model.
     `device.crash`, sets the severity and passes the record to the log pipeline, which has it on disk before KSCrash deletes the report.
   - **The global logger provider:** the module logs only through opentelemetry-swift's global one, so the core registers one that takes
     crashes and drops the rest. It replaces a provider the app registered before. Native logs (#60) can build on it.
-  - **Its defaults don't fit.** They report a killed app as a crash, hence four monitors instead of all. They cut the report at 25 KB,
+  - **Its defaults don't fit.** They report a killed app as a crash, hence five monitors instead of all. They cut the report at 25 KB,
     which drops the image UUIDs a backend needs to symbolicate, hence compact images (282 KB became 9 KB) and 100 KB.
   - **Resource:** upstream uses the resource of the launch that reports. The convention wants the one that crashed, so each launch
     adds its start time and resource to `opentelemetry/crashes/launches.json`, and a crash takes the last one that started before it.
@@ -290,6 +290,18 @@ OTel data model.
   - **`@_implementationOnly import`:** with a plain import, the adapter pod and the app would need KSCrash's module maps to compile.
   - **PLCrashReporter rejected:** with it 1 or 2 of 8 crashes were lost next to Sentry or Crashlytics (KSCrash: none), it has no message
     for Swift traps and C++ exceptions, and had no commit in 2026. It is smaller: 80 KB of download against 333 KB.
+- **iOS app freezes are `device.anr` log records** (#136), reported once the main thread has been stuck for 5 s, while it still is.
+  - **Upstream has none yet:** opentelemetry-swift plans it in
+    [open-telemetry/opentelemetry-swift#1348](https://github.com/open-telemetry/opentelemetry-swift/issues/1348). `FreezeReporting` is a separate
+    file with the same event name, attributes and threshold, so that version can replace it.
+  - **KSCrash does the detection:** its watchdog monitor checks the main thread every 250 ms and tells an observer. It says a hang started at
+    250 ms, then updates it, so the 19th update is 5 s. Updates are counted because the clock also runs while iOS suspends the app: an 8 s
+    suspension inside a 2 s block looked like 8.9 s, but gave 3 updates.
+  - **KSCrash's own hang reports are refused** in the write callback. It writes one for every hang over 250 ms, and an app killed during it
+    would be reported as a crash.
+  - **Flushed at once,** because a frozen app is often killed next. The log batch alone waits up to 5 s.
+  - **Not reported:** freezes in the background, which the user doesn't see, also when iOS started the app there: KSCrash's app state then stays
+    `launching`, which counts as visible, so `AppStart.startedInBackground` is asked too. And with a debugger attached, where KSCrash turns the monitor off.
 - **Android crashes** (#68) are uncaught JVM exceptions, caught by opentelemetry-android's `crash` instrumentation.
   - **What it leaves out:** the severity, the time and the session, so the core hands it a logger that sets them. It writes from the dying
     process, so session and resource are those of the launch that crashed. Global attributes are left out, as on iOS.
@@ -1099,7 +1111,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
 - Opt-in "swap" Babel plugin for apps that can't downlevel async.
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
-- Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3; C and C++ crashes on Android are open), logs beyond errors (done: 4.8).
+- Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3; C and C++ crashes on Android are open), app freezes (iOS done: 4.3; Android is open), logs beyond errors (done: 4.8).
 - Metrics (built, §4.6), follow-ups in #62: a temporality option, exponential histograms on mobile, native views and
   exemplars, a configurable export interval and cardinality limit.
 - Native → JS callbacks (avoided in v0 because of Nitro reload hazards).

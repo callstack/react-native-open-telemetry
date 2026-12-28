@@ -3,6 +3,7 @@ import NitroModules
 import OpenTelemetryApi
 import React
 import ReactNativeOpenTelemetryCore
+import UIKit
 
 class HybridTestNative: HybridTestNativeSpec {
   func doWork(traceparent: String, start: [Double], end: [Double]) throws -> String {
@@ -45,6 +46,16 @@ class HybridTestNative: HybridTestNativeSpec {
       case "exception":
         NSException(name: .rangeException, reason: "crash").perform(#selector(NSException.raise as (NSException) -> () -> Void), with: nil, afterDelay: 0)
       case "signal": abort()
+      case "freeze": sleep(.max)
+      case "freeze 4": sleep(4)
+      case "freeze in background":
+        _ = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { _ in
+          let task = UIApplication.shared.beginBackgroundTask()
+          DispatchQueue.main.async {
+            sleep(7)
+            UIApplication.shared.endBackgroundTask(task)
+          }
+        }
       default: fatalError(kind, file: "TestNative", line: 1)
       }
     }

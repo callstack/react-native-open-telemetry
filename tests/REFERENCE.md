@@ -180,6 +180,12 @@ On Android:
 - `crash-android-after-js-error` handles a fatal JS error in the app's own `ErrorUtils` handler, then crashes natively. Both are reported.
 - TestNative crashes one second after the tap, because the e2e tool fails a tap that closes the app at once.
 
+## App freezes
+
+- `freeze-ios` refuses every export until the frozen app is closed, so the record must come from the disk. In test mode a log batch waits 120 s,
+  so it is there only when the freeze flushes it. KSCrash's own hang report would arrive after the relaunch too, as an `app.crash`.
+- `freeze-ios-ignored` holds a background task, because iOS would otherwise suspend the app. Its expected file is empty.
+
 ## Consent
 
 - `consent-agreed-later` launches with `start=later`, so nothing starts the SDK before the scenario does.
@@ -425,6 +431,8 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `crash-android-unreportable` | the app still closes when the crash cannot be reported |
 | `crash-ios-at-launch` | two crashes in a row, the second at launch, keep their own sessions and versions |
 | `crash-ios-next-launch`, `crash-ios-mach`, `crash-ios-signal` | a native crash is one `app.crash` log record on the next launch, with the session and resource of the launch that crashed |
+| `freeze-ios` | a frozen main thread is one `device.anr` log record, stored while the app is still frozen, and closing the app then is not a crash |
+| `freeze-ios-ignored` | a 4 s freeze and a 7 s freeze in the background are not reported |
 | `metrics-js` | every kind of JS instrument is exported with its values, unit, attributes, buckets and scope |
 | `metrics-native` | a native and a JS counter with one name are exported under one resource, each in its own scope |
 | `consent-agreed-later` | an SDK started from JS after the user agrees records from then on, and nothing from before |

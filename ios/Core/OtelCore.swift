@@ -111,6 +111,7 @@ package final class OtelCore {
     appStart = AppStart(provider: b, ids: testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator(), sampler: sampler)
     if config.diskBuffering, let logs, let folder = try? createBufferFolder("crashes") {
       CrashReporting.start(in: folder, processor: logs.processor, resource: resource, sessions: sessions)
+      FreezeReporting.start()
     }
     network = traceNetwork(tracerProvider.get(instrumentationName: "NSURLSession", instrumentationVersion: "1.0.0"), config: config)
   }
