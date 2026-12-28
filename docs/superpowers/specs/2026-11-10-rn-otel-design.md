@@ -638,7 +638,8 @@ The public API is OpenTelemetry's own: `logs.getLogger()` in JS, registered with
 pipeline errors already use (§4.3): one `handOffLogs` call per record on mobile, `OTLPLogExporter` on web. Sampling doesn't apply.
 
 - **`body` crosses as an `AnyMap`** with one key, `value`. The data model says a body MUST support AnyValue, so objects and nested
-  arrays cross too; the JSON round trip in `toSeamLog` drops `undefined`, which Nitro rejects. As an `AttrValue` it would also make
+  arrays cross too, as far as JSON holds them: the round trip in `toSeamLog` drops `undefined`, which Nitro rejects. opentelemetry-swift
+  has no null, so iOS drops it. Attributes stay `AttrValue`, as on spans. As an `AttrValue` it would also make
   Nitro generate a second, identical variant type.
 - **`severityText` crosses as the app set it.** opentelemetry-swift has no field for it and writes the name of the number instead.
 - **Stamping.** Every record gets `session.id` and the global attributes, and the record's own attributes win. JS records are

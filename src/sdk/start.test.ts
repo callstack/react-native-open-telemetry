@@ -511,6 +511,15 @@ describe('errors', () => {
     expect(jest.mocked(otel.flushSync).mock.invocationCallOrder[0]).toBeLessThan(appHandler.mock.invocationCallOrder[0]!);
   });
 
+  test('after shutdown an uncaught error is left to the native crash reporter', async () => {
+    Object.assign(globalThis, {__DEV__: false});
+    const {records, otel} = fakeOtel({initialized: true});
+    await startReactNativeSdk().shutdown();
+    throwUncaught(new Error('late'));
+    expect(records).toEqual([]);
+    expect(otel.flushSync).not.toHaveBeenCalled();
+  });
+
   test('an uncaught render error is reported once, a caught one is not', () => {
     const {records} = fakeOtel({initialized: true});
     startReactNativeSdk();

@@ -75,6 +75,12 @@
                   "value": {
                     "stringValue": "0c000000000000000000000000000001"
                   }
+                },
+                {
+                  "key": "user.tier",
+                  "value": {
+                    "stringValue": "pro"
+                  }
                 }
               ],
               "flags": 1,
