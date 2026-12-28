@@ -428,7 +428,7 @@ If you [start the SDK in native code](#1-start-the-native-sdk-recommended), do i
 * **It lasts until the app restarts.** Starting the SDK again before that has no effect.
 * **The SDK does not store the answer.** Keep it in your app, and check it on every launch.
 
-A launch in which the user agrees has no native app start spans, because the SDK was not running yet.
+The launch in which the user first agrees has no native [app start](#app-start) spans, because the app started before the SDK did. Later launches have them, if you start the SDK in native code.
 
 ### Offline
 
