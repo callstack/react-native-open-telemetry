@@ -271,17 +271,18 @@ test('without a metrics url in native, JS metrics are off', async () => {
 test('logs from the global API are handed to native through the registered provider', async () => {
   const {records} = fakeOtel({initialized: true});
   const h = startReactNativeSdk(CONFIG);
-  expect(h.loggerProvider).toBeDefined();
   logs.getLogger('shop.logs', '1.0.0').emit({body: 'saved', severityNumber: SeverityNumber.INFO, attributes: {'order.id': 'o-1'}});
-  setGlobalAttributes({'order.id': 'global', plan: 'free'});
+  setGlobalAttributes({'order.id': 'global', plan: 'free', 'session.id': 'global'});
   logs.getLogger('shop.logs').emit({body: {nested: {left: undefined, kept: 1}}, severityText: 'notice', attributes: {'order.id': 'own'}});
   await h.forceFlush();
   expect(records.map(r => [r.scope.version, r.body, r.severity, r.severityText])).toEqual([
     ['1.0.0', {value: 'saved'}, SeverityNumber.INFO, undefined],
     [undefined, {value: {nested: {kept: 1}}}, SeverityNumber.UNSPECIFIED, 'notice'],
   ]);
-  expect(records[1]!.attributes).toEqual(expect.arrayContaining([{key: 'order.id', value: 'own'}, {key: 'plan', value: 'free'}]));
-  setGlobalAttributes({'order.id': null, plan: null});
+  expect(records[1]!.attributes).toEqual(expect.arrayContaining([
+    {key: 'order.id', value: 'own'}, {key: 'plan', value: 'free'}, {key: 'session.id', value: 's1'},
+  ]));
+  setGlobalAttributes({'order.id': null, plan: null, 'session.id': null});
   await h.shutdown();
 });
 

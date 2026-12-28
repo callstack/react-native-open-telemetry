@@ -642,7 +642,7 @@ pipeline errors already use (§4.3): one `handOffLogs` call per record on mobile
   Nitro generate a second, identical variant type.
 - **`severityText` crosses as the app set it.** opentelemetry-swift has no field for it and writes the name of the number instead.
 - **Stamping.** Every record gets `session.id` and the global attributes, and the record's own attributes win. JS records are
-  stamped in JS only, like JS spans: Android's processor skips a record that already has a session, and iOS hands JS records to
+  stamped in JS only, like JS spans: Android sends them through a logger provider without the stamp, and iOS hands JS records to
   the batch processor behind `StampLogs`. opentelemetry-swift gives each processor its own copy of a record, so `StampLogs`
   has to wrap the next processor instead of standing before it in the list.
 - **Times are upstream's.** otel-java leaves `timeUnixNano` empty unless the app sets it, which the data model allows, and backends

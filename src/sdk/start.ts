@@ -99,7 +99,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   if (result.logs) {
     loggerProvider = new LoggerProvider({
       resource: emptyResource(),
-      processors: [globalAttributesProcessor, stampSession, handOff],
+      processors: [stampSession, globalAttributesProcessor, handOff],
     });
     reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
   }

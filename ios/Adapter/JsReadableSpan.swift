@@ -7,15 +7,19 @@ func int(_ d: Double) -> Int { Int(exactly: d.rounded(.towardZero)) ?? 0 }
 
 private func isLong(_ v: Double) -> Bool { v == v.rounded() && v >= -9.223372036854775807E18 && v < 9.223372036854775807E18 }
 
-func attributeValue(_ v: AttrValue) -> AttributeValue {
-  switch v {
-  case let .first(x): return .bool(x)
-  case let .second(x): return .boolArray(x)
-  case let .third(x): return .stringArray(x)
-  case let .fourth(x): return x.allSatisfy(isLong) ? .intArray(x.map { Int($0) }) : .doubleArray(x)
-  case let .fifth(x): return .string(x)
-  case let .sixth(x): return isLong(x) ? .int(Int(x)) : .double(x)
+func attributes(of list: [SeamAttribute]) -> [String: AttributeValue] {
+  var out = [String: AttributeValue](minimumCapacity: list.count)
+  for a in list {
+    switch a.value {
+    case let .first(v): out[a.key] = .bool(v)
+    case let .second(v): out[a.key] = .boolArray(v)
+    case let .third(v): out[a.key] = .stringArray(v)
+    case let .fourth(v): out[a.key] = v.allSatisfy(isLong) ? .intArray(v.map { Int($0) }) : .doubleArray(v)
+    case let .fifth(v): out[a.key] = .string(v)
+    case let .sixth(v): out[a.key] = isLong(v) ? .int(Int(v)) : .double(v)
+    }
   }
+  return out
 }
 
 func bodyValue(_ v: Any?) -> AttributeValue? {
@@ -27,12 +31,6 @@ func bodyValue(_ v: Any?) -> AttributeValue? {
   case let x as [String: Any?]: return .set(AttributeSet(labels: x.compactMapValues(bodyValue)))
   default: return nil
   }
-}
-
-func attributes(of list: [SeamAttribute]) -> [String: AttributeValue] {
-  var out = [String: AttributeValue](minimumCapacity: list.count)
-  for a in list { out[a.key] = attributeValue(a.value) }
-  return out
 }
 
 func seamValue(_ v: AttributeValue) -> AttrValue? {

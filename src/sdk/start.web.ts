@@ -59,7 +59,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const stampSession = sessionProcessor(current);
   const loggerProvider = logs && new LoggerProvider({
     resource,
-    processors: [globalAttributesProcessor, stampSession, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
+    processors: [stampSession, globalAttributesProcessor, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
   });
   const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode);
   if (meterProvider && typeof document !== 'undefined')

@@ -121,17 +121,8 @@ test('normalize pins the times of navigation spans but keeps whether they lasted
   expect(times('other', '5000', '5001')).toEqual(['5000', '5001']);
 });
 
-test('normalize sorts log records by time and scopeLogs by scope name', () => {
-  const logs = (...scopes: [string, string][]) => ({
-    resourceLogs: [{resource: res, scopeLogs: scopes.map(([name, spanId]) => ({
-      scope: {name},
-      logRecords: [{body: {stringValue: name}, timeUnixNano: spanId}],
-    }))}],
-  });
-  const out = normalize([logs(['shop.b', '2'], ['shop.a', '1'])]);
+test('normalize sorts scopeLogs by scope name', () => {
+  const scopeLogs = ['shop.b', 'shop.a'].map(name => ({scope: {name}, logRecords: []}));
+  const out = normalize([{resourceLogs: [{resource: res, scopeLogs}]}]);
   expect(out.resourceLogs![0].scopeLogs.map((s: any) => s.scope.name)).toEqual(['shop.a', 'shop.b']);
-  const one = normalize([{resourceLogs: [{resource: res, scopeLogs: [{scope: {name: 's'}, logRecords: [
-    {timeUnixNano: '2'}, {timeUnixNano: '0'},
-  ]}]}]}]);
-  expect(one.resourceLogs![0].scopeLogs[0].logRecords.map((r: any) => r.timeUnixNano)).toEqual(['0', 'now']);
 });

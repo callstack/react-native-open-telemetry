@@ -6,7 +6,6 @@ import android.os.SystemClock
 import com.margelo.nitro.callstack.otel.SeamLog
 import com.margelo.nitro.callstack.otel.SeamScopeMetrics
 import com.margelo.nitro.callstack.otel.SeamSpan
-import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.logs.Severity
 import io.opentelemetry.api.trace.Span
@@ -78,8 +77,6 @@ private class LazyMetricExporter(private val build: () -> MetricExporter) :
   override fun shutdown(): CompletableResultCode = d.shutdown()
 }
 
-private val SESSION_ID = AttributeKey.stringKey("session.id")
-
 private const val TEST_SCHEDULE_DELAY_SECONDS = 120L
 
 private val platformAttributes = Attributes.builder()
@@ -132,6 +129,15 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
   }
 
+  private val logProcessor = logExporter?.let {
+    BatchLogRecordProcessor.builder(it)
+      .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
+  }
+
+  private val jsLoggerProvider = logProcessor?.let {
+    SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(it).build()
+  }
+
   private val jsMetrics = JsMetrics()
 
   val meterProvider: SdkMeterProvider? = metricExporter?.let {
@@ -151,18 +157,13 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
 
-  val loggerProvider: SdkLoggerProvider? = logExporter?.let {
+  val loggerProvider: SdkLoggerProvider? = logProcessor?.let {
     SdkLoggerProvider.builder().setResource(resource)
       .addLogRecordProcessor { _, record ->
-        if (record.getAttribute(SESSION_ID) == null) {
-          val stamps = GlobalAttributes.current.toBuilder().putAll(sessions.current().attributes)
-          record.setAllAttributes(stamps.putAll(record.attributes).build())
-        }
+        val stamps = GlobalAttributes.current.toBuilder().putAll(sessions.current().attributes)
+        record.setAllAttributes(stamps.putAll(record.attributes).build())
       }
-      .addLogRecordProcessor(
-        BatchLogRecordProcessor.builder(it)
-          .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build(),
-      ).build()
+      .addLogRecordProcessor(it).build()
   }
 
   private val sampler = Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio)))
@@ -187,7 +188,7 @@ class OtelCore(config: CoreConfig, cacheDir: File, testMode: Boolean = false, di
   }
 
   fun handOffLogs(logs: Array<SeamLog>) {
-    val provider = loggerProvider ?: return
+    val provider = jsLoggerProvider ?: return
     for (log in logs) {
       val scope = log.scope
       provider.loggerBuilder(scope.name)
