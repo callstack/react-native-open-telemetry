@@ -86,7 +86,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const handOff = new NativeHandOffProcessor(native);
   const provider = new TracerProvider({
     resource: emptyResource(),
-    sampler: sessionSampler(session, result.traceRatio),
+    sampler: sessionSampler(session, result.traceRatio, config?.sampler),
     ...(result.testMode ? {idGenerator: sequentialIds('0a')} : {}),
     spanProcessors: [
       globalAttributesProcessor,
@@ -97,9 +97,10 @@ function start(config: SdkConfig | undefined): SdkHandle {
   });
   let loggerProvider: LoggerProvider | undefined;
   if (result.logs) {
+    const processors = config?.logRecordProcessors ?? [];
     loggerProvider = new LoggerProvider({
       resource: emptyResource(),
-      processors: [stampSession, globalAttributesProcessor, ...(config?.logRecordProcessors ?? []), handOff],
+      processors: [stampSession, globalAttributesProcessor, ...(typeof processors === 'function' ? processors(handOff) : [...processors, handOff])],
     });
     reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
   }

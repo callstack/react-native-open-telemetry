@@ -236,8 +236,22 @@ startReactNativeSdk({
 });
 ```
 
+To drop logs or errors, pass a function instead of a list. It gets the SDK's own exporting processor, which you wrap in a `FilteringLogRecordProcessor`. Return `true` to keep a record:
+
+```js
+import { FilteringLogRecordProcessor, startReactNativeSdk } from 'react-native-open-telemetry';
+
+startReactNativeSdk({
+  logRecordProcessors: sdkProcessor => [
+    new FilteringLogRecordProcessor(sdkProcessor, record => record.attributes['exception.message'] !== 'Network request failed'),
+  ],
+});
+```
+
+A filtered record is never stored or sent. The function returns the whole list: without `sdkProcessor` in it, the SDK exports no JS logs or errors, and with it twice, it exports them twice. Put all your conditions in one filter. To drop spans, use a [`sampler`](#sampling).
+
 * **They cover what JS records**, including its requests, presses, navigations and errors. What native code records, crashes included, doesn't pass through them.
-* **Processors run just before the SDK's own export and don't replace it.** The session and global attributes are already set. A processor can change a log record in `onEmit`, and a span in `onStart` or, to see attributes added later, `onEnding` (experimental). It can't drop them, but a processor that throws loses the log record or span it was given, error reports included.
+* **Processors run just before the SDK's own export and don't replace it.** The session and global attributes are already set. A processor can change a log record in `onEmit`, and a span in `onStart` or, to see attributes added later, `onEnding` (experimental). A processor that throws loses the log record or span it was given, error reports included.
 * **Your own exporter may miss a fatal error on Android and iOS**, because the app closes before it has sent it. The SDK's own export [stores it first](#errors).
 * **A view can also drop a metric**, with `AggregationType.DROP`.
 * **`logRecordProcessors` need a `logs` url, and `views` a `metrics` url.** Without one they do nothing.
@@ -523,7 +537,26 @@ RNOtel.start { c in c.session = .init(sampleRatio: 0.25); c.traceRatio = 0.1 }
 startReactNativeSdk({ session: { sampleRatio: 0.25 }, traceRatio: 0.1 });
 ```
 
-Child spans always follow their parent, across JS and native, so a trace that is open when the session changes is kept or dropped as a whole. On iOS, `traceRatio` always keeps a new native trace that links to a sampled span (opentelemetry-swift's own rule).
+With the ratios, child spans always follow their parent, across JS and native, so a trace that is open when the session changes is kept or dropped as a whole. On iOS, `traceRatio` always keeps a new native trace that links to a sampled span (opentelemetry-swift's own rule).
+
+To drop spans that JS starts by name or by the attributes they start with, pass an OpenTelemetry [sampler](https://opentelemetry.io/docs/specs/otel/trace/sdk/#sampler):
+
+```js
+import { SamplingDecision } from '@opentelemetry/sdk-trace';
+
+const dropPolling = {
+  shouldSample: (context, traceId, name) => ({
+    decision: name === 'poll' ? SamplingDecision.NOT_RECORD : SamplingDecision.RECORD_AND_SAMPLED,
+  }),
+};
+
+startReactNativeSdk({ sampler: dropPolling });
+```
+
+* **It works together with the ratios.** It is asked only about spans they keep, so it can drop more but never bring one back.
+* **The spans inside a dropped span are dropped too**, native ones included. Errors inside it are still reported. A dropped request still sends `traceparent`, marked as not sampled, so your server may drop its part too.
+* **It decides when a span starts**, so it can't see the duration or the status. To skip requests by URL, use `ignoreUrls`, which sends no `traceparent`.
+* **It must not throw**: the error reaches the code that starts the span.
 
 ### Consent
 

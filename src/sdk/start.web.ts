@@ -57,9 +57,10 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
   const {current, end} = webSession(backgroundInactivityTimeout, maxLifetime, session?.sampleRatio ?? 1, testMode ? sequentialSessionId : newSessionId);
   const stampSession = sessionProcessor(current);
-  const loggerProvider = logs && new LoggerProvider({
+  const logBatch = logs && new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)});
+  const loggerProvider = logBatch && new LoggerProvider({
     resource,
-    processors: [stampSession, globalAttributesProcessor, ...logRecordProcessors, new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)})],
+    processors: [stampSession, globalAttributesProcessor, ...(typeof logRecordProcessors === 'function' ? logRecordProcessors(logBatch) : [...logRecordProcessors, logBatch])],
   });
   const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode, views);
   if (meterProvider && typeof document !== 'undefined')
@@ -69,7 +70,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const handle = register(
     new TracerProvider({
       resource,
-      sampler: sessionSampler(current, traceRatio),
+      sampler: sessionSampler(current, traceRatio, config.sampler),
       ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
       spanProcessors: [
         globalAttributesProcessor,

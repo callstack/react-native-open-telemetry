@@ -1,11 +1,12 @@
 import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {defaultResource} from '@opentelemetry/resources';
-import {InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
+import {AlwaysOffSampler, InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {MARKER} from '../context/patch';
 import {contextManager} from '../setup';
 import pkg from '../../package.json';
 import type {getAppStart} from './appStart.web';
+import {FilteringLogRecordProcessor} from './FilteringLogRecordProcessor';
 import {webSession} from './session';
 import {stampProcessor} from './stampProcessor';
 import {startReactNativeSdk} from './start.web';
@@ -121,6 +122,20 @@ test('user log record processors and views change what is exported', async () =>
   expect(sent('logs')).toContain('tagged');
   expect(sent('metrics')).toContain('renamed');
   await h.shutdown();
+});
+
+test('a filtered log record is not exported, and the others are flushed', async () => {
+  const h = startReactNativeSdk({
+    serviceName: 'shop',
+    exportConfig: {logs: {url: 'https://c.example.com/v1/logs'}},
+    logRecordProcessors: sdkProcessor => [new FilteringLogRecordProcessor(sdkProcessor, ({body}) => body !== 'noise')],
+  });
+  for (const body of ['noise', 'kept']) h.loggerProvider.getLogger('t').emit({body});
+  await h.forceFlush();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  const sent = String.fromCharCode(...fetchMock.mock.calls[0][1].body);
+  expect(sent).toContain('kept');
+  expect(sent).not.toContain('noise');
 });
 
 test('missing exportConfig returns a no-op handle', () => {
@@ -311,7 +326,7 @@ test('ignored URLs get no span; only propagation targets get a traceparent', asy
   await h.shutdown();
 });
 
-test.each([{session: {sampleRatio: 0}}, {traceRatio: 0}])('%j exports nothing', sampling => {
+test.each([{session: {sampleRatio: 0}}, {traceRatio: 0}, {sampler: new AlwaysOffSampler()}])('%j exports nothing', sampling => {
   const exporter = new InMemorySpanExporter();
   const h = startReactNativeSdk({...CONFIG, ...sampling, spanProcessors: [new SimpleSpanProcessor({exporter})]});
   h.tracerProvider.getTracer('t').startSpan('s').end();

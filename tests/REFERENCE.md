@@ -397,6 +397,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `sampling-off` | a ratio of 0, by session or by trace, exports no JS or native span |
 | `sampling-ratio` | a trace ratio keeps exactly the expected traces |
 | `sampling-parent-cross` | a not-sampled parent gives no exported child, JS to native and native to JS |
+| `drop-noise` | the app's sampler drops a span with its JS and native children, and its log filter drops an error; the other span and log arrive |
 | `navigation-stack` | React Navigation: each screen change is one span, under the active span or a root without one; spans on the new screen, from its first effect on, carry its `app.screen.name` |
 | `navigation-expo-router` | the same with Expo Router, except that the active span is lost in its queue, so every span is a root |
 | `navigation-native-span` | a native span after navigating carries `app.screen.name` |

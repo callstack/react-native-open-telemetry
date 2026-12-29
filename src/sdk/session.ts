@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import {ParentBasedSampler, SamplingDecision, TraceIdRatioBasedSampler, type Sampler} from '@opentelemetry/sdk-trace';
+import {AlwaysOnSampler, ParentBasedSampler, SamplingDecision, TraceIdRatioBasedSampler, type Sampler} from '@opentelemetry/sdk-trace';
 import {stampProcessor} from './stampProcessor';
 
 export type Session = {id: string; previousId?: string; sampled: boolean};
@@ -11,13 +11,17 @@ export const sessionProcessor = (current: () => Session) =>
     return {'session.id': id, ...(previousId ? {'session.previous_id': previousId} : {})};
   });
 
-export function sessionSampler(current: () => Session, traceRatio: number): Sampler {
+export function sessionSampler(current: () => Session, traceRatio: number, sampler: Sampler = new AlwaysOnSampler()): Sampler {
   const traces = new TraceIdRatioBasedSampler(traceRatio);
   return new ParentBasedSampler({
     root: {
-      shouldSample: (context, traceId) =>
-        current().sampled ? traces.shouldSample(context, traceId) : {decision: SamplingDecision.NOT_RECORD},
+      shouldSample: (context, traceId, ...span) => {
+        const kept = current().sampled && traces.shouldSample(context, traceId).decision === SamplingDecision.RECORD_AND_SAMPLED;
+        return kept ? sampler.shouldSample(context, traceId, ...span) : {decision: SamplingDecision.NOT_RECORD};
+      },
     },
+    localParentSampled: sampler,
+    remoteParentSampled: sampler,
   });
 }
 

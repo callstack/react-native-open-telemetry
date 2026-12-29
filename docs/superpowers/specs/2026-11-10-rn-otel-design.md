@@ -481,11 +481,17 @@ startReactNativeSdk({
     traces: { url: 'https://collector.example.com:4318/v1/traces' },
     metrics: { url: 'https://collector.example.com:4318/v1/metrics' },
   },
+  sampler: /* stock sdk-trace Sampler, unchanged */,
   spanProcessors: [/* stock sdk-trace SpanProcessors, unchanged */],
-  logRecordProcessors: [/* stock sdk-logs LogRecordProcessors, unchanged */],
+  logRecordProcessors: [/* stock sdk-logs LogRecordProcessors, unchanged */], // or sdkProcessor => [...]
   views: [/* stock sdk-metrics ViewOptions, unchanged */],
 });
 ```
+
+`sampler` runs after `session.sampleRatio` and `traceRatio`, and only for spans they keep, because native reads the same ratios.
+`logRecordProcessors` as a function gets our exporting processor, because one processor can't stop the next: to filter, an app
+wraps it. `FilteringLogRecordProcessor` is opentelemetry-java-contrib's, which JS lacks, and also forwards `forceFlush` and
+`shutdown`. Both cover JS only.
 
 The seam config follows the same shape: `SeamConfig` loses `exportUrl`/`exportHeaders` and
 gains `traces?: SeamSignal`, `metrics?: SeamSignal` with
