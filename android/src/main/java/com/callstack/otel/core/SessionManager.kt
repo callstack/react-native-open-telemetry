@@ -35,12 +35,21 @@ class SessionManager(
     private set
   private var backgroundStartNanos = 0L
   private var expiredOnForeground = false
+  private var onNewSession: (LinkedSession) -> Unit = {}
+
+  @Synchronized fun observe(observer: (LinkedSession) -> Unit) {
+    observer(current())
+    onNewSession = observer
+  }
 
   @Synchronized fun current(): LinkedSession {
     session?.takeUnless(::hasExpired)?.let { return it }
     expiredOnForeground = false
     backgroundStartNanos = clock.nanoTime()
-    return LinkedSession(newId(), clock.now(), session?.id, Random.nextDouble() < sampleRatio).also { session = it }
+    return LinkedSession(newId(), clock.now(), session?.id, Random.nextDouble() < sampleRatio).also {
+      session = it
+      onNewSession(it)
+    }
   }
 
   override fun getSessionId() = current().id

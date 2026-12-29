@@ -218,6 +218,9 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
     val logs = logExporter as? BufferedLogExporter ?: return
     val crashes = SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(crashesForNextLaunch(bufferDir, logs)).build()
     CrashReporting.install(context, crashes, sessions)
+    val launches = Launches(bufferDir, resource)
+    sessions.observe { if (instance === this) launches.remember(it) }
+    NativeCrashInstrumentation().install(context, Rum(logsOnly(launches.crashLogs(logs)), sessions))
   }
 
   fun emitAppState(state: String) {

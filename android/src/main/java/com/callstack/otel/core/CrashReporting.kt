@@ -24,11 +24,8 @@ object CrashReporting {
         }
       }
     }
-    val openTelemetry = object : OpenTelemetry by OpenTelemetry.noop() {
-      override fun getLogsBridge() = crashLogs
-    }
     val previous = Thread.getDefaultUncaughtExceptionHandler()
-    CrashReporterInstrumentation().install(context, Rum(openTelemetry, sessions))
+    CrashReporterInstrumentation().install(context, Rum(logsOnly(crashLogs), sessions))
     val reporter = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, error ->
       try {
@@ -39,4 +36,8 @@ object CrashReporting {
       }
     }
   }
+}
+
+internal fun logsOnly(logs: LoggerProvider) = object : OpenTelemetry by OpenTelemetry.noop() {
+  override fun getLogsBridge() = logs
 }

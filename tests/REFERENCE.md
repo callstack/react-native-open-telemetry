@@ -177,6 +177,8 @@ On Android:
   This needs an emulator with `su` (a `google_apis` image). Battery, heap and storage values are pinned to `measured`.
 - `crash-android-unreportable` throws an exception whose message cannot be read, so upstream's handler fails. The app must still close: if
   the previous handler is not called, it freezes. A full heap does the same, but not every time.
+- `crash-android-cpp` throws a C++ exception on its own thread. `normalize.ts` pins its stack to `stack with build IDs` only when a frame of
+  `libTestNative.so` has one. The first relaunch can neither store nor send the crash, so the second one must report it. The poll skips `launches`, because the running app has its own launch stored there.
 - `crash-android-after-js-error` handles a fatal JS error in the app's own `ErrorUtils` handler, then crashes natively. Both are reported.
 - TestNative crashes one second after the tap, because the e2e tool fails a tap that closes the app at once.
 
@@ -428,6 +430,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `disk-size-limit` | each signal keeps 10 MB before the oldest batch is dropped |
 | `disk-size-limit-mixed` | large batches after small ones never push the buffer folders past the limit, and the newest batches survive |
 | `crash-android-next-launch` | an uncaught JVM exception is one `app.crash` log record on the next launch, however late, with the session and resource of the launch that crashed |
+| `crash-android-cpp` | a crash in C++ code is one `app.crash` log record on the next launch, with a native stack and the session and resource of the launch that crashed |
 | `crash-android-after-js-error` | a crash after a fatal JS error that the app handled itself is still reported |
 | `crash-android-unreportable` | the app still closes when the crash cannot be reported |
 | `crash-ios-at-launch` | two crashes in a row, the second at launch, keep their own sessions and versions |

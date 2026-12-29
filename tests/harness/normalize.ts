@@ -117,13 +117,19 @@ const pinClock = (time: string | undefined) => (Number(time) > 0 ? 'now' : time)
 
 const MAIN_THREAD_IMAGE = /\nBinary Images:\n[^]*\bUIKitCore \S+ +<[0-9a-f]{32}>/;
 
+const NATIVE_FRAME = /fault addr -{8}\n[^]*\n +#\d+ pc [0-9a-f]{16} {2}\S+libTestNative\.so .*\(BuildId: [0-9a-f]+\)/;
+
+const pinStack = (stack: string) =>
+  MAIN_THREAD_IMAGE.test(stack) ? 'stack with binary images' : NATIVE_FRAME.test(stack) ? 'stack with build IDs' : 'stack';
+
 const measured = () => ({stringValue: 'measured'});
 
 const LOG_PINS: Record<string, (v: any) => any> = {
   'battery.percent': measured,
   'heap.free': measured,
+  'process.pid': measured,
   'storage.free': measured,
-  'exception.stacktrace': v => (v.stringValue ? {stringValue: MAIN_THREAD_IMAGE.test(v.stringValue) ? 'stack with binary images' : 'stack'} : v),
+  'exception.stacktrace': v => (v.stringValue ? {stringValue: pinStack(v.stringValue)} : v),
   'exception.message': v => (v.stringValue ? {stringValue: v.stringValue.replace(/ at \S+ \+ \d+$/, ' at app + offset')} : v),
 };
 
