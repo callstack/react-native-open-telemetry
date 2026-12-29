@@ -6,6 +6,7 @@ import android.os.Looper
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.callstack.otel.RNOtel
 import com.callstack.otel.core.DISTRO_NAME
 import com.callstack.otel.core.DeviceClock
 import io.opentelemetry.android.OpenTelemetryRum
@@ -17,8 +18,7 @@ class LifecycleInstrumentation : AndroidInstrumentation {
   override val name = "lifecycle"
 
   override fun install(context: Context, openTelemetryRum: OpenTelemetryRum) {
-    val logger = openTelemetryRum.openTelemetry.logsBridge.get("$DISTRO_NAME/$name")
-    fun emit(state: String) = logger.logRecordBuilder()
+    fun emit(state: String) = RNOtel.logger("$DISTRO_NAME/$name").logRecordBuilder()
       .setContext(OtelContext.root())
       .setTimestamp(DeviceClock.now(), TimeUnit.NANOSECONDS)
       .setEventName("device.app.lifecycle")

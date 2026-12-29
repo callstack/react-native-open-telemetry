@@ -8,10 +8,14 @@ import com.margelo.nitro.callstack.otel.SeamLog
 import com.margelo.nitro.callstack.otel.SeamScopeMetrics
 import com.margelo.nitro.callstack.otel.SeamSpan
 import io.opentelemetry.api.OpenTelemetry
+import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.logs.LoggerProvider
 import io.opentelemetry.api.metrics.MeterProvider
+import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator
 import io.opentelemetry.context.Context
+import io.opentelemetry.context.propagation.ContextPropagators
+import io.opentelemetry.context.propagation.TextMapPropagator
 import io.opentelemetry.exporter.otlp.http.logs.OtlpHttpLogRecordExporter
 import io.opentelemetry.exporter.otlp.http.metrics.OtlpHttpMetricExporter
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter
@@ -205,10 +209,14 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
 
   internal val bufferedLogs = logExporter as? BufferedLogExporter
 
+  private val propagators =
+    ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance()))
+
   val openTelemetry: OpenTelemetry = object : OpenTelemetry by OpenTelemetry.noop() {
     override fun getTracerProvider() = this@OtelCore.tracerProvider
     override fun getLogsBridge() = loggerProvider ?: LoggerProvider.noop()
     override fun getMeterProvider() = this@OtelCore.meterProvider ?: MeterProvider.noop()
+    override fun getPropagators() = this@OtelCore.propagators
   }
 
   fun forceFlush(): CompletableResultCode =
