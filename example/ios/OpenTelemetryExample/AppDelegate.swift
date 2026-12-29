@@ -23,6 +23,9 @@ func startOtel() {
     if let url = testOption("propagate-urls") { c.propagateTraceHeaderCorsUrls = [url] }
     c.session = .init(sampleRatio: testOption("session-sample-ratio").flatMap(Double.init) ?? 1)
     c.diskBuffering = .init(enabled: testOption("disk-buffering") != "off")
+    let listed = testOption("instrumentations")?.split(separator: ",").map(String.init)
+    c.instrumentations = [NetworkInstrumentation(), LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), AppStartInstrumentation()]
+    c.instrumentations.removeAll { listed?.contains($0.name) == false }
     c.export = .init(headers: ["x-api-key": "test"],
                      timeout: testOption("timeout").flatMap { Double($0.dropLast()) },
                      traces: .init(url: testOption("export-url") ?? "http://localhost:4318/v1/traces"),

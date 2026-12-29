@@ -106,9 +106,9 @@ IDs of the wrong length, but accepts an ID of zeros and a span that ends before 
 
 ## Network
 
-`src/sdk/network.ts` (and `errors.web.ts`) uses `@opentelemetry/browser-instrumentation`, which reads `document` and `location` without a
+`src/network/NetworkInstrumentation.ts` (and `src/errors/ErrorsInstrumentation.web.ts`) uses `@opentelemetry/browser-instrumentation`, which reads `document` and `location` without a
 guard and so throws on Hermes. `patches/` adds the guards, and `bun run bundle:browser-instrumentation` (part of `prepare`) inlines the
-patched package into `lib/module/sdk/network.js` and `errors.web.js`. It is a dev dependency for that reason: a consumer's package manager
+patched package into the same two files in `lib/module`. It is a dev dependency for that reason: a consumer's package manager
 would install the unpatched one. Drop the patch and the bundling, and make it a dependency, once upstream has the guards.
 
 - **HTTP client spans** have real times and a host that depends on the platform, so `harness/normalize.ts` pins their
@@ -120,7 +120,7 @@ would install the unpatched one. Drop the patch and the bundling, and make it a 
   `network-native*` scenarios repeat them for requests made by TestNative.
 - **Native requests on iOS** come from opentelemetry-swift's `URLSessionInstrumentation`, whose scope and optional attributes differ
   from OkHttp's. `iosView` maps one to the other. React Native's and Expo's own requests are skipped by the `URLProtocol`
-  properties they carry: `trackingName` (set from `src/sdk/network.ts` for `XMLHttpRequest`, by React Native for images) and
+  properties they carry: `trackingName` (set by `NetworkInstrumentation` for `XMLHttpRequest`, by React Native for images) and
   Expo's `shouldFollowRedirects`. Those are internals; `network-no-double-span` fails when they change.
 
 ## Errors
@@ -137,7 +137,7 @@ Log records are compared like spans. `harness/normalize.ts` pins their times and
   no timed export: only the blocking `flushSync` before the crash can deliver it. Checked in release builds: with no
   flush 0 of 5 arrive on both platforms, and with a flush nobody waits for, 0 of 5 on iOS.
 - **Render errors skip `ErrorUtils`** in React Native 0.88 (`onUncaughtError` and `onCaughtError` call `ExceptionsManager` directly), so
-  `src/sdk/errors.ts` wraps both. On web, react-dom passes a caught one only to `console.error`, not to a `window` event. Upstream's
+  `src/errors/ErrorsInstrumentation.ts` wraps both. On web, react-dom passes a caught one only to `console.error`, not to a `window` event. Upstream's
   `ConsoleInstrumentation` would record every `console.error`, as text without `exception.*` attributes, so web doesn't report them.
 - **Web has its own files** (`*-web`): upstream's instrumentation has another scope, reports everything as ERROR, and the
   browser's rejection event carries no trace context.
@@ -470,7 +470,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `crash-ios-next-launch`, `crash-ios-mach`, `crash-ios-signal` | a native crash is one `app.crash` log record on the next launch, with the session and resource of the launch that crashed |
 | `freeze-android` | a freeze the app recovered from is one `device.anr` log record on the next launch, with the main thread's stack and the session and resource of the freeze, not of the exit |
 | `freeze-android-ignored` | a freeze in the background, for which Android closes the app, is not reported |
-| `freeze-ios` | a frozen main thread is one `device.anr` log record, stored while the app is still frozen, and closing the app then is not a crash |
+| `freeze-ios` | a frozen main thread is one `device.anr` log record, stored while the app is still frozen, and closing the app then is not a crash; also with `CrashInstrumentation` left out |
 | `freeze-ios-ignored` | a 4 s freeze and a 7 s freeze in the background are not reported |
 | `metrics-js` | every kind of JS instrument is exported with its values, unit, attributes, buckets and scope |
 | `metrics-native` | a native and a JS counter with one name are exported under one resource, each in its own scope |
@@ -486,3 +486,4 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `logs-js` | records from the global logging API are exported with their body, severity, attributes, event name, scope and the trace ID of the active span |
 | `logs-native` | a record from native code (`RNOtel.logger`) is exported under one resource with `session.id` and the global attributes it doesn't set itself, and inside a span it carries that span's trace ID |
 | `logs-off` | without a logs url nothing is exported and nothing fails |
+| `no-instrumentations` | with no native instrumentation listed, a crash, the app start and a change to the background are not reported, and the app's own span, log and counter still are |

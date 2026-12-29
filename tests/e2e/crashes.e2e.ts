@@ -106,6 +106,13 @@ test('freeze-ios', {platforms: ['ios']}, async ({app, screen, collector, target}
   });
 });
 
+test('freeze-ios without crash reporting', {platforms: ['ios']}, async ({app, screen, collector, device, target}) => {
+  test.skip(target !== 'ios-bare', 'launch options exist in the bare app');
+  await withLaunchOptions({device}, target, {instrumentations: 'anr'}, launch =>
+    expectScenario('freeze-ios', target, {app, screen, collector}, {launch, crashes: true, afterDone: () => wait(DUPLICATE_OR_LEFTOVER_MS)}),
+  );
+});
+
 test('freeze-ios-ignored', {platforms: ['ios']}, async ({app, screen, collector, device, target}) => {
   await expectScenario('freeze-ios-ignored', target, {app, screen, collector}, {
     afterTap: () => goAwayAndBack(device, screen, target, () => wait(9_000)),
