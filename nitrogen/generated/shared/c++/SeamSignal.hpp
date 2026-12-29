@@ -34,6 +34,7 @@ namespace margelo::nitro::callstack::otel { struct SeamAttribute; }
 #include <string>
 #include "SeamAttribute.hpp"
 #include <vector>
+#include <optional>
 
 namespace margelo::nitro::callstack::otel {
 
@@ -44,10 +45,12 @@ namespace margelo::nitro::callstack::otel {
   public:
     std::string url     SWIFT_PRIVATE;
     std::vector<SeamAttribute> headers     SWIFT_PRIVATE;
+    std::optional<double> timeoutMillis     SWIFT_PRIVATE;
+    std::optional<std::string> compression     SWIFT_PRIVATE;
 
   public:
     SeamSignal() = default;
-    explicit SeamSignal(std::string url, std::vector<SeamAttribute> headers): url(url), headers(headers) {}
+    explicit SeamSignal(std::string url, std::vector<SeamAttribute> headers, std::optional<double> timeoutMillis, std::optional<std::string> compression): url(url), headers(headers), timeoutMillis(timeoutMillis), compression(compression) {}
 
   public:
     friend bool operator==(const SeamSignal& lhs, const SeamSignal& rhs) = default;
@@ -64,13 +67,17 @@ namespace margelo::nitro {
       jsi::Object obj = arg.asObject(runtime);
       return margelo::nitro::callstack::otel::SeamSignal(
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "url"))),
-        JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "headers")))
+        JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "headers"))),
+        JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "timeoutMillis"))),
+        JSIConverter<std::optional<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "compression")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::callstack::otel::SeamSignal& arg) {
       jsi::Object obj(runtime);
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "url"), JSIConverter<std::string>::toJSI(runtime, arg.url));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "headers"), JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::toJSI(runtime, arg.headers));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "timeoutMillis"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.timeoutMillis));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "compression"), JSIConverter<std::optional<std::string>>::toJSI(runtime, arg.compression));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -83,6 +90,8 @@ namespace margelo::nitro {
       }
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "url")))) return false;
       if (!JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "headers")))) return false;
+      if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "timeoutMillis")))) return false;
+      if (!JSIConverter<std::optional<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "compression")))) return false;
       return true;
     }
   };

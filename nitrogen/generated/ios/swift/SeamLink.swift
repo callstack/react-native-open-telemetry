@@ -18,14 +18,14 @@ public extension SeamLink {
   /**
    * Create a new instance of `SeamLink`.
    */
-  init(context: SeamSpanContext, attributes: [SeamAttribute]) {
+  init(context: SeamSpanContext, attributes: [SeamAttribute], droppedAttributesCount: Double) {
     self.init(context, { () -> bridge.std__vector_SeamAttribute_ in
       var __vector = bridge.create_std__vector_SeamAttribute_(attributes.count)
       for __item in attributes {
         __vector.push_back(__item)
       }
       return __vector
-    }())
+    }(), droppedAttributesCount)
   }
 
   @inline(__always)
@@ -36,5 +36,10 @@ public extension SeamLink {
   @inline(__always)
   var attributes: [SeamAttribute] {
     return self.__attributes.map({ __item in __item })
+  }
+  
+  @inline(__always)
+  var droppedAttributesCount: Double {
+    return self.__droppedAttributesCount
   }
 }

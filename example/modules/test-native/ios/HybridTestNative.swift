@@ -18,7 +18,12 @@ class HybridTestNative: HybridTestNativeSpec {
     guard let url = URL(string: url) else { throw URLError(.badURL) }
     var request = URLRequest(url: url)
     request.httpMethod = "POST"
-    let send = { [request] in String(decoding: try await URLSession.shared.data(for: request).0, as: UTF8.self) }
+    let baggage = OpenTelemetry.instance.baggageManager.baggageBuilder().put(key: EntryKey(name: "tenant")!, value: EntryValue(string: "acme")!, metadata: nil).build()
+    let send = { [request] () async throws -> String in
+      try await OpenTelemetry.instance.contextProvider.withActiveBaggage(baggage) {
+        String(decoding: try await URLSession.shared.data(for: request).0, as: UTF8.self)
+      }
+    }
     guard let parent = RNOtel.contextFrom(traceparent: traceparent) else { return .async { try await send() } }
     let parentSpan = DefaultTracer.instance.spanBuilder(spanName: "").setParent(parent).startSpan()
     return .async { try await OpenTelemetry.instance.contextProvider.withActiveSpan(parentSpan, send) }

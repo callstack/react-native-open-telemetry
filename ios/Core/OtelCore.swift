@@ -27,6 +27,10 @@ private let platformAttributes: [String: AttributeValue] = {
   return attributes
 }()
 
+private let deltaExceptObservableCounters = AggregationTemporalitySelector {
+  $0 == .observableCounter ? .cumulative : AggregationTemporality.deltaPreferred().getAggregationTemporality(for: $0)
+}
+
 private final class LazyExporter: SpanExporter, @unchecked Sendable {
   private let lock = NSLock()
   private var built: OtlpHttpTraceExporter?
@@ -74,29 +78,32 @@ package final class OtelCore {
       let folder = config.diskBuffering ? try? createBufferFolder("spans") : nil
       let http = LazyExporter {
         URL(string: traces.url).map {
-          OtlpHttpTraceExporter(endpoint: $0, httpClient: OtlpClient(signal: "traces"), envVarHeaders: traces.headers.map { ($0.key, $0.value) },
+          OtlpHttpTraceExporter(endpoint: $0, config: traces.configuration, httpClient: OtlpClient(signal: "traces"), envVarHeaders: traces.headers.map { ($0.key, $0.value) },
                                 requeueOnFailure: folder == nil)
         }
       }
       let exporter: SpanExporter = folder.map { BufferedSpanExporter(folder: $0, http: http) } ?? http
-      spans = (BatchSpanProcessor(spanExporter: exporter, scheduleDelay: scheduleDelay), exporter)
+      spans = (BatchSpanProcessor(spanExporter: exporter, scheduleDelay: scheduleDelay, exportTimeout: traces.timeout), exporter)
     }
     sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
                               maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60,
                               sampleRatio: config.sampleRatio, testMode: testMode)
     if let export = config.logs, let url = URL(string: export.url) {
       let folder = config.diskBuffering ? try? createBufferFolder("logs") : nil
-      let http = OtlpHttpLogExporter(endpoint: url, httpClient: OtlpClient(signal: "logs"), envVarHeaders: export.headers.map { ($0.key, $0.value) },
+      let http = OtlpHttpLogExporter(endpoint: url, config: export.configuration, httpClient: OtlpClient(signal: "logs"), envVarHeaders: export.headers.map { ($0.key, $0.value) },
                                      requeueOnFailure: folder == nil)
       let exporter: LogRecordExporter = folder.map { BufferedLogExporter(folder: $0, http: http) } ?? http
-      let processor = BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay)
+      let processor = BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay, exportTimeout: export.timeout)
       logs = (processor, exporter, LoggerProviderBuilder().with(resource: resource)
         .with(processors: [StampLogs(sessions: sessions, next: processor)])
         .build())
     }
     if let export = config.metrics, let url = URL(string: export.url) {
       let folder = config.diskBuffering ? try? createBufferFolder("metrics") : nil
-      let http = OtlpHttpMetricExporter(endpoint: url, httpClient: OtlpClient(signal: "metrics"), envVarHeaders: export.headers.map { ($0.key, $0.value) },
+      let http = OtlpHttpMetricExporter(endpoint: url, config: export.configuration,
+                                        aggregationTemporalitySelector: config.deltaMetrics
+                                          ? deltaExceptObservableCounters : AggregationTemporality.alwaysCumulative(),
+                                        httpClient: OtlpClient(signal: "metrics"), envVarHeaders: export.headers.map { ($0.key, $0.value) },
                                         requeueOnFailure: false)
       let exporter: MetricExporter = folder.map { BufferedMetricExporter(folder: $0, http: http) } ?? http
       let reader = PeriodicMetricReaderBuilder(exporter: exporter).setInterval(timeInterval: testMode ? 120 : 60).build()
@@ -174,7 +181,7 @@ package final class OtelCore {
       if err == nil && config.diskBuffering { deleteSignalBufferFolders(config) }
       let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
                               ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls,
-                              logs: config.logs != nil, metrics: config.metrics != nil)
+                              logs: config.logs != nil, metrics: config.metrics != nil, deltaMetrics: config.deltaMetrics)
       if err == nil { instance = OtelCore(config: config, testMode: testMode, distroVersion: distroVersion) }
       state = result
       return result

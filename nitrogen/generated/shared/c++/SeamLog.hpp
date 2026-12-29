@@ -58,11 +58,12 @@ namespace margelo::nitro::callstack::otel {
     std::vector<double> time     SWIFT_PRIVATE;
     std::vector<double> observedTime     SWIFT_PRIVATE;
     std::vector<SeamAttribute> attributes     SWIFT_PRIVATE;
+    double droppedAttributesCount     SWIFT_PRIVATE;
     SeamScope scope     SWIFT_PRIVATE;
 
   public:
     SeamLog() = default;
-    explicit SeamLog(std::optional<SeamSpanContext> context, std::optional<std::string> eventName, double severity, std::optional<std::string> severityText, std::optional<std::shared_ptr<AnyMap>> body, std::vector<double> time, std::vector<double> observedTime, std::vector<SeamAttribute> attributes, SeamScope scope): context(context), eventName(eventName), severity(severity), severityText(severityText), body(body), time(time), observedTime(observedTime), attributes(attributes), scope(scope) {}
+    explicit SeamLog(std::optional<SeamSpanContext> context, std::optional<std::string> eventName, double severity, std::optional<std::string> severityText, std::optional<std::shared_ptr<AnyMap>> body, std::vector<double> time, std::vector<double> observedTime, std::vector<SeamAttribute> attributes, double droppedAttributesCount, SeamScope scope): context(context), eventName(eventName), severity(severity), severityText(severityText), body(body), time(time), observedTime(observedTime), attributes(attributes), droppedAttributesCount(droppedAttributesCount), scope(scope) {}
 
   public:
     friend bool operator==(const SeamLog& lhs, const SeamLog& rhs) = default;
@@ -86,6 +87,7 @@ namespace margelo::nitro {
         JSIConverter<std::vector<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "time"))),
         JSIConverter<std::vector<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "observedTime"))),
         JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "attributes"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedAttributesCount"))),
         JSIConverter<margelo::nitro::callstack::otel::SeamScope>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "scope")))
       );
     }
@@ -99,6 +101,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "time"), JSIConverter<std::vector<double>>::toJSI(runtime, arg.time));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "observedTime"), JSIConverter<std::vector<double>>::toJSI(runtime, arg.observedTime));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "attributes"), JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::toJSI(runtime, arg.attributes));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "droppedAttributesCount"), JSIConverter<double>::toJSI(runtime, arg.droppedAttributesCount));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "scope"), JSIConverter<margelo::nitro::callstack::otel::SeamScope>::toJSI(runtime, arg.scope));
       return obj;
     }
@@ -118,6 +121,7 @@ namespace margelo::nitro {
       if (!JSIConverter<std::vector<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "time")))) return false;
       if (!JSIConverter<std::vector<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "observedTime")))) return false;
       if (!JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "attributes")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedAttributesCount")))) return false;
       if (!JSIConverter<margelo::nitro::callstack::otel::SeamScope>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "scope")))) return false;
       return true;
     }

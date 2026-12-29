@@ -1,0 +1,40 @@
+{
+  "resourceSpans": [],
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "shop.native"
+          },
+          "metrics": [
+            {
+              "name": "native.total",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asDouble": 10
+                  }
+                ],
+                "aggregationTemporality": 2,
+                "isMonotonic": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

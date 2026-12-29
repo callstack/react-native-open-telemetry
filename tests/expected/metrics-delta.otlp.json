@@ -1,0 +1,122 @@
+{
+  "resourceSpans": [],
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "shop.cart"
+          },
+          "metrics": [
+            {
+              "name": "cart.adds",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "2"
+                  },
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "3"
+                  }
+                ],
+                "aggregationTemporality": 1,
+                "isMonotonic": true
+              }
+            },
+            {
+              "name": "cart.load",
+              "histogram": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "count": "1",
+                    "sum": 2,
+                    "bucketCounts": [
+                      "0",
+                      "1"
+                    ],
+                    "explicitBounds": [
+                      1
+                    ],
+                    "min": 2,
+                    "max": 2
+                  },
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "count": "1",
+                    "sum": 3,
+                    "bucketCounts": [
+                      "0",
+                      "1"
+                    ],
+                    "explicitBounds": [
+                      1
+                    ],
+                    "min": 3,
+                    "max": 3
+                  }
+                ],
+                "aggregationTemporality": 1
+              }
+            },
+            {
+              "name": "cart.size",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "5"
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "shop.native"
+          },
+          "metrics": [
+            {
+              "name": "native.adds",
+              "sum": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "2"
+                  },
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "asInt": "3"
+                  }
+                ],
+                "aggregationTemporality": 1,
+                "isMonotonic": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

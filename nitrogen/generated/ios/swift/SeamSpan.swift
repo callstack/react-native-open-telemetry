@@ -18,7 +18,7 @@ public extension SeamSpan {
   /**
    * Create a new instance of `SeamSpan`.
    */
-  init(context: SeamSpanContext, parentSpanId: String?, name: String, kind: Double, start: [Double], end: [Double], attributes: [SeamAttribute], events: [SeamEvent], links: [SeamLink], status: SeamStatus, scope: SeamScope) {
+  init(context: SeamSpanContext, parentSpanId: String?, name: String, kind: Double, start: [Double], end: [Double], attributes: [SeamAttribute], events: [SeamEvent], links: [SeamLink], status: SeamStatus, scope: SeamScope, droppedAttributesCount: Double, droppedEventsCount: Double, droppedLinksCount: Double) {
     self.init(context, { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = parentSpanId {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -55,7 +55,7 @@ public extension SeamSpan {
         __vector.push_back(__item)
       }
       return __vector
-    }(), status, scope)
+    }(), status, scope, droppedAttributesCount, droppedEventsCount, droppedLinksCount)
   }
 
   @inline(__always)
@@ -118,5 +118,20 @@ public extension SeamSpan {
   @inline(__always)
   var scope: SeamScope {
     return self.__scope
+  }
+  
+  @inline(__always)
+  var droppedAttributesCount: Double {
+    return self.__droppedAttributesCount
+  }
+  
+  @inline(__always)
+  var droppedEventsCount: Double {
+    return self.__droppedEventsCount
+  }
+  
+  @inline(__always)
+  var droppedLinksCount: Double {
+    return self.__droppedLinksCount
   }
 }

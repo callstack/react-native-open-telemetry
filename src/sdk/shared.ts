@@ -1,5 +1,6 @@
-import {logs, metrics, trace, type Context} from '@opentelemetry/api';
+import {logs, metrics, propagation, trace, type Context} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
+import {CompositePropagator, W3CBaggagePropagator, W3CTraceContextPropagator} from '@opentelemetry/core';
 import type {LoggerProvider} from '@opentelemetry/sdk-logs';
 import type {MeterProvider} from '@opentelemetry/sdk-metrics';
 import type {TracerProvider} from '@opentelemetry/sdk-trace';
@@ -39,6 +40,10 @@ export function register(
   }
   if (loggerProvider && !logs.setGlobalLoggerProvider(loggerProvider)) {
     console.error(`${TAG} another logger provider is already registered; logs.getLogger() will not reach this SDK.`);
+  }
+  const propagators = network.propagators ?? [new W3CTraceContextPropagator(), new W3CBaggagePropagator()];
+  if (!propagation.setGlobalPropagator(new CompositePropagator({propagators}))) {
+    console.error(`${TAG} another propagator is already registered; requests send its headers.`);
   }
   const all = [...networkInstrumentations(network), ...instrumentations];
   const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {

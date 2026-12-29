@@ -18,8 +18,8 @@ public extension SeamMetric {
   /**
    * Create a new instance of `SeamMetric`.
    */
-  init(name: String, description: String, unit: String, kind: SeamMetricKind, isLong: Bool, isMonotonic: Bool, points: [SeamPoint]) {
-    self.init(std.string(name), std.string(description), std.string(unit), kind, isLong, isMonotonic, { () -> bridge.std__vector_SeamPoint_ in
+  init(name: String, description: String, unit: String, kind: SeamMetricKind, isLong: Bool, isMonotonic: Bool, isDelta: Bool, points: [SeamPoint]) {
+    self.init(std.string(name), std.string(description), std.string(unit), kind, isLong, isMonotonic, isDelta, { () -> bridge.std__vector_SeamPoint_ in
       var __vector = bridge.create_std__vector_SeamPoint_(points.count)
       for __item in points {
         __vector.push_back(__item)
@@ -56,6 +56,11 @@ public extension SeamMetric {
   @inline(__always)
   var isMonotonic: Bool {
     return self.__isMonotonic
+  }
+  
+  @inline(__always)
+  var isDelta: Bool {
+    return self.__isDelta
   }
   
   @inline(__always)

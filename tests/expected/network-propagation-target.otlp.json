@@ -130,6 +130,12 @@
               "endTimeUnixNano": "1767225600000010000",
               "attributes": [
                 {
+                  "key": "baggage",
+                  "value": {
+                    "stringValue": "tenant=acme"
+                  }
+                },
+                {
                   "key": "session.id",
                   "value": {
                     "stringValue": "0c000000000000000000000000000001"
@@ -153,6 +159,12 @@
               "startTimeUnixNano": "1767225600000000000",
               "endTimeUnixNano": "1767225600000010000",
               "attributes": [
+                {
+                  "key": "baggage",
+                  "value": {
+                    "stringValue": "none"
+                  }
+                },
                 {
                   "key": "session.id",
                   "value": {

@@ -126,26 +126,24 @@ final class JsReadableSpan: ReadableSpan, @unchecked Sendable {
     let attrs = getAttributes()
     var dict = AttributesDictionary(capacity: max(attrs.count, 1))
     dict.updateValues(attributes: attrs)
-    let links = span.links.map { SpanData.Link(context: spanContext($0.context), attributes: attributes(of: $0.attributes)) }
-    let events = span.events
     let parent = span.parentSpanId.map {
       SpanContext.create(traceId: context.traceId, spanId: SpanId(fromHexString: $0), traceFlags: context.traceFlags, traceState: context.traceState)
     }
     let end = date(span.end)
-    let limits = SpanLimits()
-      .settingEventCountLimit(UInt(max(events.count, 1)))
-      .settingLinkCountLimit(UInt(max(links.count, 1)))
     let sdk = SpanSdk.startSpan(context: context, name: span.name, instrumentationScopeInfo: instrumentationScopeInfo,
-                                kind: kind, parentContext: parent, hasRemoteParent: false, spanLimits: limits,
+                                kind: kind, parentContext: parent, hasRemoteParent: false, spanLimits: SpanLimits(),
                                 spanProcessor: MultiSpanProcessor(spanProcessors: []), clock: FixedClock(now: end),
-                                resource: resource, attributes: dict, links: links, totalRecordedLinks: links.count,
+                                resource: resource, attributes: dict, links: [], totalRecordedLinks: 0,
                                 startTime: date(span.start))
-    for e in events {
-      sdk.addEvent(name: e.name, attributes: attributes(of: e.attributes), timestamp: date(e.time))
-    }
     sdk.status = status
     sdk.end(time: end)
-    return sdk.toSpanData()
+    var data = sdk.toSpanData()
+    data.settingLinks(span.links.map { SpanData.Link(context: spanContext($0.context), attributes: attributes(of: $0.attributes)) })
+    data.settingEvents(span.events.map { SpanData.Event(name: $0.name, timestamp: date($0.time), attributes: attributes(of: $0.attributes)) })
+    data.settingTotalAttributeCount(data.attributes.count + int(span.droppedAttributesCount))
+    data.settingTotalRecordedEvents(data.events.count + int(span.droppedEventsCount))
+    data.settingTotalRecordedLinks(data.links.count + int(span.droppedLinksCount))
+    return data
   }
 
   func setAttribute(key: String, value: AttributeValue?) {}

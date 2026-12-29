@@ -55,6 +55,16 @@ test('normalize keeps the latest export of a cumulative series, a new series aft
   ]);
 });
 
+test('normalize keeps every delta, also when the first one covers no time', () => {
+  const taps = (time: string, asInt: string) => ({
+    resourceMetrics: [{resource: {}, scopeMetrics: [{scope: {name: 't'}, metrics: [
+      {name: 'taps', sum: {aggregationTemporality: 1, dataPoints: [{startTimeUnixNano: '5', timeUnixNano: time, asInt}]}},
+    ]}]}],
+  });
+  const [metric] = normalize([taps('5', '2'), taps('9', '3')]).resourceMetrics![0].scopeMetrics[0].metrics;
+  expect(metric.sum.dataPoints.map((p: any) => p.asInt)).toEqual(['2', '3']);
+});
+
 test('normalize never changes a value', () => {
   const input = [req(span('02', ['b', 'a']), span('01', ['z']))];
   const before = JSON.parse(JSON.stringify(input));

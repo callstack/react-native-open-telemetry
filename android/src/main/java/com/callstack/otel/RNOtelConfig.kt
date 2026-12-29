@@ -4,6 +4,7 @@ import com.callstack.otel.core.CoreConfig
 import com.callstack.otel.core.EVERY_URL
 import com.callstack.otel.core.SignalExport
 import io.opentelemetry.api.common.Attributes
+import io.opentelemetry.sdk.metrics.data.AggregationTemporality
 import kotlin.time.Duration
 
 class RNOtelConfig {
@@ -17,13 +18,18 @@ class RNOtelConfig {
   private var session = Session()
   private var diskBuffering = DiskBuffering()
 
-  class Export {
+  open class ExportOptions {
     var headers: Map<String, String> = emptyMap()
+    var timeout: Duration? = null
+    var compression: String? = null
+  }
+
+  class Export : ExportOptions() {
     internal var traces = Signal()
       private set
     internal var logs = Signal()
       private set
-    internal var metrics = Signal()
+    internal var metrics = Metrics()
       private set
 
     fun traces(block: Signal.() -> Unit) {
@@ -34,16 +40,21 @@ class RNOtelConfig {
       logs = Signal().apply(block)
     }
 
-    fun metrics(block: Signal.() -> Unit) {
-      metrics = Signal().apply(block)
+    fun metrics(block: Metrics.() -> Unit) {
+      metrics = Metrics().apply(block)
     }
   }
 
-  class Signal {
+  open class Signal : ExportOptions() {
     var url: String = ""
-    var headers: Map<String, String> = emptyMap()
 
-    internal fun toCore(shared: Map<String, String>) = if (url.isEmpty()) null else SignalExport(url, shared + headers)
+    internal fun toCore(shared: ExportOptions) =
+      if (url.isEmpty()) null
+      else SignalExport(url, shared.headers + headers, timeout ?: shared.timeout, compression ?: shared.compression)
+  }
+
+  class Metrics : Signal() {
+    var temporalityPreference: AggregationTemporality = AggregationTemporality.CUMULATIVE
   }
 
   class Session {
@@ -72,9 +83,10 @@ class RNOtelConfig {
     serviceName = serviceName,
     serviceVersion = serviceVersion,
     resourceAttributes = Attributes.builder().apply { resourceAttributes.forEach { (k, v) -> put(k, v) } }.build(),
-    traces = export.traces.toCore(export.headers),
-    logs = export.logs.toCore(export.headers),
-    metrics = export.metrics.toCore(export.headers),
+    traces = export.traces.toCore(export),
+    logs = export.logs.toCore(export),
+    metrics = export.metrics.toCore(export),
+    deltaMetrics = export.metrics.temporalityPreference == AggregationTemporality.DELTA,
     backgroundInactivityTimeout = session.backgroundInactivityTimeout,
     maxLifetime = session.maxLifetime,
     sampleRatio = session.sampleRatio,

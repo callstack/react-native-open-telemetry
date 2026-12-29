@@ -18,7 +18,7 @@ public extension SeamConfig {
   /**
    * Create a new instance of `SeamConfig`.
    */
-  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?, diskBuffering: Bool?) {
+  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, deltaMetrics: Bool?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?, diskBuffering: Bool?) {
     self.init(std.string(serviceName), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = serviceVersion {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -46,6 +46,12 @@ public extension SeamConfig {
     }(), { () -> bridge.std__optional_SeamSignal_ in
       if let __unwrappedValue = metrics {
         return bridge.create_std__optional_SeamSignal_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_bool_ in
+      if let __unwrappedValue = deltaMetrics {
+        return bridge.create_std__optional_bool_(__unwrappedValue)
       } else {
         return .init()
       }
@@ -141,6 +147,18 @@ public extension SeamConfig {
   @inline(__always)
   var metrics: SeamSignal? {
     return self.__metrics.value
+  }
+  
+  @inline(__always)
+  var deltaMetrics: Bool? {
+    return { () -> Bool? in
+      if bridge.has_value_std__optional_bool_(self.__deltaMetrics) {
+        let __unwrapped = bridge.get_std__optional_bool_(self.__deltaMetrics)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
   }
   
   @inline(__always)

@@ -50,7 +50,16 @@ data class SeamSpan(
   val status: SeamStatus,
   @DoNotStrip
   @Keep
-  val scope: SeamScope
+  val scope: SeamScope,
+  @DoNotStrip
+  @Keep
+  val droppedAttributesCount: Double,
+  @DoNotStrip
+  @Keep
+  val droppedEventsCount: Double,
+  @DoNotStrip
+  @Keep
+  val droppedLinksCount: Double
 ) {
   /* primary constructor */
 
@@ -68,6 +77,9 @@ data class SeamSpan(
       && Objects.deepEquals(this.links, other.links)
       && Objects.deepEquals(this.status, other.status)
       && Objects.deepEquals(this.scope, other.scope)
+      && Objects.deepEquals(this.droppedAttributesCount, other.droppedAttributesCount)
+      && Objects.deepEquals(this.droppedEventsCount, other.droppedEventsCount)
+      && Objects.deepEquals(this.droppedLinksCount, other.droppedLinksCount)
   }
 
   override fun hashCode(): Int {
@@ -82,7 +94,10 @@ data class SeamSpan(
       events,
       links,
       status,
-      scope
+      scope,
+      droppedAttributesCount,
+      droppedEventsCount,
+      droppedLinksCount
     ).contentDeepHashCode()
   }
 
@@ -94,8 +109,8 @@ data class SeamSpan(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(context: SeamSpanContext, parentSpanId: String?, name: String, kind: Double, start: DoubleArray, end: DoubleArray, attributes: Array<SeamAttribute>, events: Array<SeamEvent>, links: Array<SeamLink>, status: SeamStatus, scope: SeamScope): SeamSpan {
-      return SeamSpan(context, parentSpanId, name, kind, start, end, attributes, events, links, status, scope)
+    private fun fromCpp(context: SeamSpanContext, parentSpanId: String?, name: String, kind: Double, start: DoubleArray, end: DoubleArray, attributes: Array<SeamAttribute>, events: Array<SeamEvent>, links: Array<SeamLink>, status: SeamStatus, scope: SeamScope, droppedAttributesCount: Double, droppedEventsCount: Double, droppedLinksCount: Double): SeamSpan {
+      return SeamSpan(context, parentSpanId, name, kind, start, end, attributes, events, links, status, scope, droppedAttributesCount, droppedEventsCount, droppedLinksCount)
     }
   }
 }

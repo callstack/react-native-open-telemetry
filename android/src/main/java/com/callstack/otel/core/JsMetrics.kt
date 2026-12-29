@@ -7,7 +7,7 @@ import com.margelo.nitro.callstack.otel.SeamMetricKind
 import com.margelo.nitro.callstack.otel.SeamPoint
 import com.margelo.nitro.callstack.otel.SeamScopeMetrics
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo
-import io.opentelemetry.sdk.metrics.data.AggregationTemporality.CUMULATIVE
+import io.opentelemetry.sdk.metrics.data.AggregationTemporality
 import io.opentelemetry.sdk.metrics.data.DoublePointData
 import io.opentelemetry.sdk.metrics.data.GaugeData
 import io.opentelemetry.sdk.metrics.data.HistogramData
@@ -37,14 +37,15 @@ internal class JsMetrics : MetricProducer {
 }
 
 private fun metricData(m: SeamMetric, scope: InstrumentationScopeInfo, resource: Resource): MetricData = with(m) {
+  val temporality = if (isDelta) AggregationTemporality.DELTA else AggregationTemporality.CUMULATIVE
   when (kind) {
     SeamMetricKind.HISTOGRAM -> ImmutableMetricData.createDoubleHistogram(
-      resource, scope, name, description, unit, HistogramData.create(CUMULATIVE, points.mapNotNull(::histogramPoint)))
+      resource, scope, name, description, unit, HistogramData.create(temporality, points.mapNotNull(::histogramPoint)))
     SeamMetricKind.SUM ->
       if (isLong) ImmutableMetricData.createLongSum(
-        resource, scope, name, description, unit, SumData.createLongSumData(isMonotonic, CUMULATIVE, points.mapNotNull(::longPoint)))
+        resource, scope, name, description, unit, SumData.createLongSumData(isMonotonic, temporality, points.mapNotNull(::longPoint)))
       else ImmutableMetricData.createDoubleSum(
-        resource, scope, name, description, unit, SumData.createDoubleSumData(isMonotonic, CUMULATIVE, points.mapNotNull(::doublePoint)))
+        resource, scope, name, description, unit, SumData.createDoubleSumData(isMonotonic, temporality, points.mapNotNull(::doublePoint)))
     SeamMetricKind.GAUGE ->
       if (isLong) ImmutableMetricData.createLongGauge(
         resource, scope, name, description, unit, GaugeData.createLongGaugeData(points.mapNotNull(::longPoint)))

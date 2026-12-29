@@ -26,7 +26,7 @@ import kotlin.concurrent.thread
 private val BATCH_FILE_NAME = Regex("\\d+")
 private const val FIRST_SEND_SECONDS = 1L
 private const val SEND_EVERY_SECONDS = 10L
-internal const val SEND_TIMEOUT_SECONDS = 30L
+internal const val SEND_TIMEOUT_SECONDS = 600L
 private const val MAX_BATCH_BYTES = 4 * 1024 * 1024
 private const val EVICT_ABOVE_BYTES = 10 * 1024 * 1024
 private const val MAX_LAUNCH_BYTES = 64 * 1024

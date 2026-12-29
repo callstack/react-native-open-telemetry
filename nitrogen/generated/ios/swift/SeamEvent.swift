@@ -18,7 +18,7 @@ public extension SeamEvent {
   /**
    * Create a new instance of `SeamEvent`.
    */
-  init(name: String, time: [Double], attributes: [SeamAttribute]) {
+  init(name: String, time: [Double], attributes: [SeamAttribute], droppedAttributesCount: Double) {
     self.init(std.string(name), { () -> bridge.std__vector_double_ in
       var __vector = bridge.create_std__vector_double_(time.count)
       for __item in time {
@@ -31,7 +31,7 @@ public extension SeamEvent {
         __vector.push_back(__item)
       }
       return __vector
-    }())
+    }(), droppedAttributesCount)
   }
 
   @inline(__always)
@@ -47,5 +47,10 @@ public extension SeamEvent {
   @inline(__always)
   var attributes: [SeamAttribute] {
     return self.__attributes.map({ __item in __item })
+  }
+  
+  @inline(__always)
+  var droppedAttributesCount: Double {
+    return self.__droppedAttributesCount
   }
 }

@@ -1,4 +1,4 @@
-import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, metrics, propagation, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {defaultResource} from '@opentelemetry/resources';
 import {AlwaysOffSampler, InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
@@ -35,6 +35,7 @@ beforeEach(() => {
   delete marker.handle;
   delete marker.warned;
   trace.disable();
+  propagation.disable();
   metrics.disable();
   delete process.env.OTEL_TEST_MODE;
   fetchMock = jest.fn(async () => ({ok: true, status: 200, headers: {get: () => null}, text: async () => ''}));
@@ -90,6 +91,28 @@ test('metrics are exported to their url with their headers when the page is hidd
   await h.shutdown();
   delete (globalThis as any).document;
   delete (globalThis as any).localStorage;
+});
+
+test('an export is given up after timeoutMillis, the value of the signal first', async () => {
+  jest.useFakeTimers();
+  const abortedAfter: Record<string, number> = {};
+  const start = Date.now();
+  fetchMock.mockImplementation((url: string, {signal}: RequestInit) =>
+    new Promise((_, reject) => signal!.addEventListener('abort', () => {
+      abortedAfter[url] ??= Date.now() - start;
+      reject(signal!.reason);
+    })),
+  );
+  const h = startReactNativeSdk({
+    serviceName: 'shop',
+    exportConfig: {timeoutMillis: 3_000, traces: {url: 'https://c.example.com/v1/traces'}, logs: {url: 'https://c.example.com/v1/logs', timeoutMillis: 1_000}},
+  });
+  h.tracerProvider.getTracer('t').startSpan('s').end();
+  h.loggerProvider.getLogger('t').emit({body: 'log'});
+  h.forceFlush().catch(() => {});
+  await jest.advanceTimersByTimeAsync(4_000);
+  jest.useRealTimers();
+  expect(abortedAfter).toEqual({'https://c.example.com/v1/traces': 3_000, 'https://c.example.com/v1/logs': 1_000});
 });
 
 test('instrumentations send spans and logs through this SDK', async () => {

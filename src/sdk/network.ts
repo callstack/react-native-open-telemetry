@@ -1,11 +1,9 @@
-import {propagation} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
 import {FetchInstrumentation} from '@opentelemetry/browser-instrumentation/experimental/fetch';
 import {XhrInstrumentation} from '@opentelemetry/browser-instrumentation/experimental/xhr';
-import {W3CTraceContextPropagator} from '@opentelemetry/core';
 import type {SdkConfig} from './config';
 
-export type NetworkConfig = Pick<SdkConfig, 'ignoreUrls' | 'propagateTraceHeaderCorsUrls'>;
+export type NetworkConfig = Pick<SdkConfig, 'ignoreUrls' | 'propagateTraceHeaderCorsUrls' | 'propagators'>;
 
 const wildcardToRegExp = (pattern: string) =>
   new RegExp(`^${pattern.replace(/[\\^$.+?()[\]{}|]/g, '\\$&').replace(/\*/g, '.*')}$`);
@@ -17,7 +15,6 @@ export function networkInstrumentations({ignoreUrls = [], propagateTraceHeaderCo
     ignoreUrls: ignoreUrls.map(wildcardToRegExp),
     propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls.map(wildcardToRegExp),
   };
-  propagation.setGlobalPropagator(new W3CTraceContextPropagator());
   (globalThis.XMLHttpRequest?.prototype as ReactNativeXhr | undefined)?.setTrackingName?.('XMLHttpRequest');
   const fetchRunsOnXhr = 'polyfill' in fetch;
   return [new XhrInstrumentation(config), ...(fetchRunsOnXhr ? [] : [new FetchInstrumentation(config)])];

@@ -147,7 +147,17 @@ startReactNativeSdk({
 });
 ```
 
-Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. Each signal also takes its own `headers`, which win over the shared ones.
+Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off.
+
+`exportConfig`, `export { }` in Kotlin and `.init(…)` in Swift take three more settings. Set them for all signals or for one, whose own value wins:
+
+| JS | Kotlin | Swift | Default |
+| --- | --- | --- | --- |
+| `headers` | `headers` | `headers` | none |
+| `timeoutMillis: 10_000` | `timeout = 10.seconds` | `timeout: 10` | 10 seconds |
+| `compression: 'gzip'` | `compression = "gzip"` | `compression: "gzip"` | `gzip`, or `none` to turn it off |
+
+`timeout` is how long one export may take. Browsers can't compress a request, so `compression` has no effect on web.
 
 If the server rejects a batch, for example because of a wrong key or path, that batch is dropped. Logcat and the Xcode console show the HTTP status. On web, the browser console shows the failed request, sometimes as a CORS error without the status.
 
@@ -284,6 +294,19 @@ A filtered record is never stored or sent. The function returns the whole list: 
 * **`logRecordProcessors` need a `logs` url, and `views` a `metrics` url.** Without one they do nothing.
 * **Exponential histograms are exported on web only.** On Android and iOS, a metric whose view asks for one is lost.
 
+### Limits (optional)
+
+A span keeps 128 attributes, 128 events and 128 links, and each event and link 128 attributes. A log keeps 128 attributes. What is over the limit is dropped, and the span or log is exported with the number of dropped items. Change the limits of what JS records with `spanLimits` and `logRecordLimits`, OpenTelemetry's own [span limits](https://opentelemetry.io/docs/specs/otel/trace/sdk/#span-limits) and [log record limits](https://opentelemetry.io/docs/specs/otel/logs/sdk/#logrecord-limits):
+
+```js
+startReactNativeSdk({
+  spanLimits: { attributeCountLimit: 256, attributeValueLengthLimit: 4096 },
+  logRecordLimits: { attributeValueLengthLimit: 4096 },
+});
+```
+
+The value length has no limit by default. `session.id` and the [global attributes](#global-attributes) count towards the limits, and a log that is over its limit loses them first.
+
 ### Metrics
 
 With a `metrics` url set, every OpenTelemetry instrument works: counters, up-down counters, gauges, histograms and the observable ones. In Swift, build observable ones with `ofDoubles()`: with an `Int` they [export 0](#known-limitations).
@@ -304,7 +327,7 @@ var taps = RNOtel.meter("shop.native").counterBuilder(name: "native.taps").build
 taps.add(value: 1)
 ```
 
-Metrics are exported every 60 seconds and when the app goes to the background (web: when the page is hidden), as running totals (cumulative temporality). Totals start from zero on each launch, and JS ones also on each JS reload. What was recorded since the last export is lost if the app is killed. On iOS that can include JS metrics recorded just before the app went to the background, because iOS may suspend JS before it hands them over.
+Metrics are exported every 60 seconds and when the app goes to the background (web: when the page is hidden), as running totals (cumulative temporality) unless you [choose delta](#delta-or-cumulative). Totals start from zero on each launch, and JS ones also on each JS reload. What was recorded since the last export is lost if the app is killed. On iOS that can include JS metrics recorded just before the app went to the background, because iOS may suspend JS before it hands them over.
 
 * **Start the SDK first.** A meter requested before `startReactNativeSdk()` or `RNOtel.start` never records.
 * **Name a metric in one place.** Don't create the same metric name in the same meter from both JS and native code: they would overwrite each other.
@@ -312,6 +335,28 @@ Metrics are exported every 60 seconds and when the app goes to the background (w
 * **Keep attribute values few.** A metric holds 2,000 combinations of attributes per launch. JS and Android add the rest up in one series marked `otel.metric.overflow`; metrics recorded in Swift drop them.
 * **[Sampling](#sampling) doesn't apply to metrics**: every session exports them, so totals stay complete.
 * **Prometheus mixes up the totals of different devices**, whatever their model, because it tells senders apart only by `service.name`, `service.namespace` and `service.instance.id`. If your backend does the same, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or remove it by aggregating in your Collector.
+
+#### Delta or cumulative
+
+By default a counter exports its total since launch. With delta, it exports what was added since the last export. Choose delta when your backend supports it: totals of many devices can't be added up unless each device is a separate series, and deltas can.
+
+```js
+import { AggregationTemporality } from '@opentelemetry/sdk-metrics';
+
+metrics: { url, temporalityPreference: AggregationTemporality.DELTA }
+```
+
+```kt
+import io.opentelemetry.sdk.metrics.data.AggregationTemporality
+
+metrics { url = URL; temporalityPreference = AggregationTemporality.DELTA }
+```
+
+```swift
+metrics: .init(url: url, temporalityPreference: .delta)
+```
+
+Set it where you set the `url`. It covers counters and histograms; up-down counters stay totals, as [OpenTelemetry defines](https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/#additional-environment-variable-configuration), and so do observable counters created in Swift. A gauge is exported only when it was recorded since the last export. Deltas recorded offline are stored and sent later. With [offline storage](#offline) off, and on web, an export that fails is lost for good, while a total is corrected by the next one.
 
 ### Logs
 
@@ -685,7 +730,7 @@ Spans and logs reach the disk within 5 seconds, metrics within 60 seconds, and a
 
 ### Network
 
-Requests to `ignoreUrls` create no span and carry no `traceparent`. `propagateTraceHeaderCorsUrls` lists the URLs that receive `traceparent`. Without it, every URL does on Android and iOS; list your own servers to keep trace IDs away from third parties. On web the page's own origin always receives it, and nothing else does unless listed. Set both where you init the SDK; JS follows native.
+Requests to `ignoreUrls` create no span and carry no trace headers. `propagateTraceHeaderCorsUrls` lists the URLs that receive them: `traceparent`, and `baggage` when your code has set some. Without it, every URL does on Android and iOS; list your own servers to keep trace IDs away from third parties. On web the page's own origin always receives it, and nothing else does unless listed. Set both where you init the SDK; JS follows native.
 
 ```kt
 RNOtel.start(this) { ignoreUrls = listOf("*/health"); propagateTraceHeaderCorsUrls = listOf("https://api.my-app.com/*") }
@@ -700,6 +745,23 @@ startReactNativeSdk({ ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: ['
 ```
 
 An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URLs are never traced.
+
+**Baggage** is data your servers receive with each request, such as a tenant. Set it with OpenTelemetry's [Baggage API](https://opentelemetry.io/docs/concepts/signals/baggage/):
+
+```js
+import { context, propagation } from '@opentelemetry/api';
+
+const baggage = propagation.createBaggage({ tenant: { value: 'acme' } });
+context.with(propagation.setBaggage(context.active(), baggage), () => fetch('https://api.my-app.com/orders'));
+```
+
+`propagators` changes which headers JS requests carry. It takes OpenTelemetry's [propagators](https://opentelemetry.io/docs/specs/otel/context/api-propagators/) and replaces the default, Trace Context and Baggage. An empty list sends no headers:
+
+```js
+import { W3CTraceContextPropagator } from '@opentelemetry/core';
+
+startReactNativeSdk({ propagators: [new W3CTraceContextPropagator()] }); // no baggage
+```
 
 **Requests made by native code** are traced too. On iOS this is automatic for `URLSession`: nothing to wrap, and requests of third-party SDKs are included, so set the lists above if you don't want them. The request is a child of the active span:
 
@@ -864,7 +926,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 * **User actions**: `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced.
 * **Errors**: on web, a render error caught by an error boundary is not reported, because React only prints it to the console. [Report it yourself](#errors) in your boundary's `componentDidCatch`, on web only: on Android and iOS it would be reported twice.
 * **Metrics**: on iOS, observable instruments created in native code export 0 when they record an `Int`; use `ofDoubles()`. On Android, a histogram whose `min` or `max` is 0 is exported without that field, unless `diskBuffering` is off, and one made by a view from an up-down counter or a gauge is exported with a `sum` of 0.
-* **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
+* **iOS** doesn't export span/link `flags`, `traceState`, the scope `schemaUrl` and how many attributes of an event, a link or a log were [dropped](#limits-optional), and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 
 ## Contributing
 

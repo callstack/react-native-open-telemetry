@@ -1,23 +1,39 @@
-import type {Attributes, LoggerProvider, MeterProvider, TracerProvider} from '@opentelemetry/api';
+import type {Attributes, LoggerProvider, MeterProvider, TextMapPropagator, TracerProvider} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
-import type {LogRecordProcessor} from '@opentelemetry/sdk-logs';
-import type {ViewOptions} from '@opentelemetry/sdk-metrics';
-import type {Sampler, SpanProcessor} from '@opentelemetry/sdk-trace';
+import type {LogRecordLimits, LogRecordProcessor} from '@opentelemetry/sdk-logs';
+import type {AggregationTemporality, ViewOptions} from '@opentelemetry/sdk-metrics';
+import type {Sampler, SpanLimits, SpanProcessor} from '@opentelemetry/sdk-trace';
 
-export interface SignalExport {
-  url: string;
+export interface ExportOptions {
   headers?: Record<string, string>;
+  timeoutMillis?: number;
+  compression?: 'gzip' | 'none';
 }
 
-export interface ExportConfig {
-  headers?: Record<string, string>;
+export interface SignalExport extends ExportOptions {
+  url: string;
+}
+
+export interface MetricExport extends SignalExport {
+  temporalityPreference?: AggregationTemporality;
+}
+
+export interface ExportConfig extends ExportOptions {
   traces?: SignalExport;
   logs?: SignalExport;
-  metrics?: SignalExport;
+  metrics?: MetricExport;
 }
 
-export function signals({headers, traces, logs, metrics}: ExportConfig = {}): Omit<ExportConfig, 'headers'> {
-  const on = (signal?: SignalExport) => (signal?.url ? {url: signal.url, headers: {...headers, ...signal.headers}} : undefined);
+export function signals({traces, logs, metrics, ...shared}: ExportConfig = {}): Pick<ExportConfig, 'traces' | 'logs' | 'metrics'> {
+  const on = <T extends SignalExport>(signal?: T) =>
+    signal?.url
+      ? {
+          ...signal,
+          headers: {...shared.headers, ...signal.headers},
+          timeoutMillis: signal.timeoutMillis ?? shared.timeoutMillis,
+          compression: signal.compression ?? shared.compression,
+        }
+      : undefined;
   return {traces: on(traces), logs: on(logs), metrics: on(metrics)};
 }
 
@@ -31,7 +47,10 @@ export interface SdkConfig {
   sampler?: Sampler;
   ignoreUrls?: string[];
   propagateTraceHeaderCorsUrls?: string[];
+  propagators?: TextMapPropagator[];
   diskBuffering?: {enabled?: boolean};
+  spanLimits?: SpanLimits;
+  logRecordLimits?: LogRecordLimits;
   spanProcessors?: SpanProcessor[];
   logRecordProcessors?: LogRecordProcessor[] | ((sdkProcessor: LogRecordProcessor) => LogRecordProcessor[]);
   views?: ViewOptions[];

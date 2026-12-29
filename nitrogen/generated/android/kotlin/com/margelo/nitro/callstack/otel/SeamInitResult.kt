@@ -41,6 +41,9 @@ data class SeamInitResult(
   val metrics: Boolean,
   @DoNotStrip
   @Keep
+  val deltaMetrics: Boolean,
+  @DoNotStrip
+  @Keep
   val error: String?
 ) {
   /* primary constructor */
@@ -55,6 +58,7 @@ data class SeamInitResult(
       && Objects.deepEquals(this.propagateTraceHeaderCorsUrls, other.propagateTraceHeaderCorsUrls)
       && Objects.deepEquals(this.logs, other.logs)
       && Objects.deepEquals(this.metrics, other.metrics)
+      && Objects.deepEquals(this.deltaMetrics, other.deltaMetrics)
       && Objects.deepEquals(this.error, other.error)
   }
 
@@ -67,6 +71,7 @@ data class SeamInitResult(
       propagateTraceHeaderCorsUrls,
       logs,
       metrics,
+      deltaMetrics,
       error
     ).contentDeepHashCode()
   }
@@ -79,8 +84,8 @@ data class SeamInitResult(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(alreadyInitialized: Boolean, testMode: Boolean, traceRatio: Double, ignoreUrls: Array<String>, propagateTraceHeaderCorsUrls: Array<String>, logs: Boolean, metrics: Boolean, error: String?): SeamInitResult {
-      return SeamInitResult(alreadyInitialized, testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs, metrics, error)
+    private fun fromCpp(alreadyInitialized: Boolean, testMode: Boolean, traceRatio: Double, ignoreUrls: Array<String>, propagateTraceHeaderCorsUrls: Array<String>, logs: Boolean, metrics: Boolean, deltaMetrics: Boolean, error: String?): SeamInitResult {
+      return SeamInitResult(alreadyInitialized, testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs, metrics, deltaMetrics, error)
     }
   }
 }

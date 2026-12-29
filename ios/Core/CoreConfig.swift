@@ -1,12 +1,19 @@
 import Foundation
 import OpenTelemetryApi
+import OpenTelemetryProtocolExporterCommon
 
 package let everyUrl = ["*"]
 
 package struct SignalExport {
   let url: String
   let headers: [String: String]
-  package init(url: String, headers: [String: String]) { self.url = url; self.headers = headers }
+  let timeout: TimeInterval
+  let compression: String
+  var configuration: OtlpConfiguration { .init(timeout: timeout, compression: compression == "none" ? .none : .gzip) }
+  package init(url: String, headers: [String: String], timeout: TimeInterval?, compression: String?) {
+    self.url = url; self.headers = headers
+    self.timeout = timeout ?? 10; self.compression = compression ?? "gzip"
+  }
 }
 
 package struct CoreConfig {
@@ -16,6 +23,7 @@ package struct CoreConfig {
   var traces: SignalExport?
   var logs: SignalExport?
   var metrics: SignalExport?
+  var deltaMetrics = false
   var signals: [SignalExport] { [traces, logs, metrics].compactMap { $0 } }
   var backgroundInactivityTimeout: TimeInterval? = nil
   var maxLifetime: TimeInterval? = nil
@@ -26,11 +34,13 @@ package struct CoreConfig {
   var diskBuffering = true
   package init(serviceName: String, serviceVersion: String? = nil, resourceAttributes: [String: AttributeValue] = [:],
                traces: SignalExport? = nil, logs: SignalExport? = nil, metrics: SignalExport? = nil,
+               deltaMetrics: Bool = false,
                backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil,
                sampleRatio: Double = 1, traceRatio: Double = 1,
                ignoreUrls: [String] = [], propagateTraceHeaderCorsUrls: [String] = everyUrl, diskBuffering: Bool = true) {
     self.serviceName = serviceName; self.serviceVersion = serviceVersion; self.resourceAttributes = resourceAttributes
     self.traces = traces; self.logs = logs; self.metrics = metrics
+    self.deltaMetrics = deltaMetrics
     self.backgroundInactivityTimeout = backgroundInactivityTimeout; self.maxLifetime = maxLifetime
     self.sampleRatio = sampleRatio; self.traceRatio = traceRatio
     self.ignoreUrls = ignoreUrls; self.propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls
@@ -47,6 +57,7 @@ package struct InitResult: Equatable {
   package var propagateTraceHeaderCorsUrls = everyUrl
   package var logs = false
   package var metrics = false
+  package var deltaMetrics = false
 }
 
 func validateTraceRatio(_ ratio: Double) -> String? {

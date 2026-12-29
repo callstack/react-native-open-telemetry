@@ -49,6 +49,7 @@ const without = (keys: string[], attributes: any[]) => attributes.filter(({key})
 function iosView(e: any, a: any) {
   delete e.scopeSchemaUrl;
   if (e.severityNumber) {
+    delete e.droppedAttributesCount;
     if (a.severityText === IOS_SEVERITY_TEXT[a.severityNumber]) {
       delete a.severityText;
       delete e.severityText;
@@ -65,7 +66,9 @@ function iosView(e: any, a: any) {
   if (a.scope.name === URL_SESSION.name) a.attributes = without(URL_SESSION_ONLY, a.attributes);
   delete e.flags;
   delete e.traceState;
+  for (const event of e.events ?? []) delete event.droppedAttributesCount;
   for (const l of e.links ?? []) {
+    delete l.droppedAttributesCount;
     delete l.flags;
     delete l.traceState;
   }

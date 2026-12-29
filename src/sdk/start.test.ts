@@ -1,7 +1,8 @@
-import {context, logs, metrics, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, logs, metrics, propagation, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
+import {W3CTraceContextPropagator} from '@opentelemetry/core';
 import {BatchLogRecordProcessor, InMemoryLogRecordExporter} from '@opentelemetry/sdk-logs';
-import {AggregationType, type ViewOptions} from '@opentelemetry/sdk-metrics';
+import {AggregationTemporality, AggregationType, type ViewOptions} from '@opentelemetry/sdk-metrics';
 import {AlwaysOnSampler, InMemorySpanExporter, SamplingDecision, SimpleSpanProcessor, type Sampler} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
 import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamScopeMetrics, SeamSession, SeamSpan} from '../native/Otel.nitro';
@@ -36,8 +37,9 @@ function fakeOtel({
   propagateTraceHeaderCorsUrls = ['*'],
   logs = true,
   metrics: metricsOn = false,
+  deltaMetrics = false,
 }: Partial<SeamInitResult> & {initialized?: boolean; globals?: Record<string, SeamAttribute['value']>} = {}) {
-  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs, metrics: metricsOn};
+  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs, metrics: metricsOn, deltaMetrics};
   const calls: (SeamConfig | undefined)[] = [];
   const spans: SeamSpan[] = [];
   const records: SeamLog[] = [];
@@ -91,6 +93,7 @@ beforeEach(() => {
   delete marker.handle;
   delete marker.warned;
   trace.disable();
+  propagation.disable();
   metrics.disable();
   logs.disable();
   jest.mocked(getOtel).mockReset();
@@ -120,8 +123,10 @@ test('initializes native when it is not', () => {
     resourceAttributes: {'deployment.environment.name': 'prod', n: 3, dropped: [1, 'x'] as any},
     exportConfig: {
       headers: {'x-api-key': 'k', 'x-dataset': 'shared'},
-      traces: {url: 'https://collector.example.com:4318/v1/traces'},
-      logs: {url: 'https://collector.example.com:4318/v1/logs', headers: {'x-dataset': 'errors'}},
+      timeoutMillis: 5_000,
+      compression: 'none',
+      traces: {url: 'https://collector.example.com:4318/v1/traces', timeoutMillis: undefined, compression: undefined},
+      logs: {url: 'https://collector.example.com:4318/v1/logs', headers: {'x-dataset': 'errors'}, timeoutMillis: 1_000, compression: 'gzip'},
       metrics: {url: 'https://collector.example.com:4318/v1/metrics'},
     },
     diskBuffering: {enabled: false},
@@ -137,15 +142,22 @@ test('initializes native when it is not', () => {
       traces: {
         url: 'https://collector.example.com:4318/v1/traces',
         headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'shared'}],
+        timeoutMillis: 5_000,
+        compression: 'none',
       },
       logs: {
         url: 'https://collector.example.com:4318/v1/logs',
         headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'errors'}],
+        timeoutMillis: 1_000,
+        compression: 'gzip',
       },
       metrics: {
         url: 'https://collector.example.com:4318/v1/metrics',
         headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'shared'}],
+        timeoutMillis: 5_000,
+        compression: 'none',
       },
+      deltaMetrics: false,
       diskBuffering: false,
     },
   ]);
@@ -247,6 +259,23 @@ test('a filtered log record never reaches native, and your own exporter still ge
   await h.forceFlush();
   expect(records.map(r => r.body)).toEqual([{value: 'kept'}]);
   expect(exporter.getFinishedLogRecords()).toHaveLength(2);
+});
+
+test('with delta, native gets what was added since the last export, and up-down counters as totals', async () => {
+  const {calls, handedMetrics} = fakeOtel({metrics: true, deltaMetrics: true});
+  const metricExport = {url: 'https://c.example.com/v1/metrics', temporalityPreference: AggregationTemporality.DELTA};
+  const h = startReactNativeSdk({serviceName: 'shop', exportConfig: {metrics: metricExport}});
+  expect(calls[0]).toMatchObject({deltaMetrics: true});
+  const meter = h.meterProvider.getMeter('cart');
+  const [adds, size] = [meter.createCounter('adds'), meter.createUpDownCounter('size')];
+  for (const count of [2, 3]) {
+    adds.add(count);
+    size.add(count);
+    await h.forceFlush();
+  }
+  const exported = handedMetrics.flatMap(m => m.metrics).map(({name, isDelta, points}) => [name, isDelta, points[0]!.value]);
+  expect(exported).toEqual([['adds', true, 2], ['size', false, 2], ['adds', true, 3], ['size', false, 5]]);
+  await h.shutdown();
 });
 
 test('views change the metrics native gets', async () => {
@@ -512,12 +541,51 @@ describe('network', () => {
     expect(sent.map(({traceparent}) => traceparent !== null)).toEqual([false, false, true, false]);
   });
 
+  test.each([
+    ['the default', undefined, `tenant=acme`, true],
+    ['none', [], null, false],
+    ['trace context only', [new W3CTraceContextPropagator()], null, true],
+  ])('propagators: %s', async (_, propagators, baggage, traced) => {
+    const headers: Headers[] = [];
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => (headers.push(new Headers(init?.headers)), new Response())) as typeof fetch;
+    fakeOtel({initialized: true, propagateTraceHeaderCorsUrls: [API]});
+    startReactNativeSdk({propagators});
+    await context.with(propagation.setBaggage(ROOT_CONTEXT, propagation.createBaggage({tenant: {value: 'acme'}})), async () => {
+      await fetch(API);
+      await fetch('https://third-party.example.com');
+    });
+    expect(headers.map(h => h.get('baggage'))).toEqual([baggage, null]);
+    expect(headers.map(h => h.has('traceparent'))).toEqual([traced, false]);
+  });
+
   test('every React Native XMLHttpRequest is labelled, so native can tell it from its own', () => {
     Object.assign(XMLHttpRequest.prototype, {setTrackingName(name: string) { Object.assign(this, {label: name}); }});
     fakeOtel({initialized: true});
     startReactNativeSdk();
     expect(new XMLHttpRequest()).toHaveProperty('label', 'XMLHttpRequest');
   });
+});
+
+test('spanLimits and logRecordLimits cut what JS records, and native gets the dropped counts', () => {
+  const {spans, records} = fakeOtel({initialized: true});
+  startReactNativeSdk({
+    spanLimits: {attributeCountLimit: 2, attributeValueLengthLimit: 3, eventCountLimit: 1, linkCountLimit: 1, attributePerEventCountLimit: 1, attributePerLinkCountLimit: 1},
+    logRecordLimits: {attributeCountLimit: 1},
+  });
+  const link = {context: {traceId: '0f'.repeat(16), spanId: '0f'.repeat(8), traceFlags: 1}, attributes: {a: 1, b: 2}};
+  const span = trace.getTracer('t').startSpan('s', {links: [link, link]});
+  span.setAttributes({a: 'long', b: 2, c: 3}).addEvent('first').addEvent('last', {a: 1, b: 2, c: 3});
+  span.end();
+  logs.getLogger('t').emit({attributes: {a: 1, b: 2}});
+  expect(spans[0]).toMatchObject({
+    droppedAttributesCount: 2,
+    droppedEventsCount: 1,
+    droppedLinksCount: 1,
+    attributes: [{key: 'session.id'}, {key: 'a', value: 'lon'}],
+    events: [{name: 'last', attributes: [{key: 'a'}], droppedAttributesCount: 2}],
+    links: [{attributes: [{key: 'a'}], droppedAttributesCount: 1}],
+  });
+  expect(records[0]).toMatchObject({attributes: [{key: 'a'}], droppedAttributesCount: 2});
 });
 
 test('the sampling ratios and URL lists reach native', () => {

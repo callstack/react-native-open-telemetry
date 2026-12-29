@@ -47,8 +47,8 @@ nesting**, to a collector — on iOS, Android and web.
   handled by the documented policy in section 6.2, not left to chance.
 - Vendor-specific attribute names where a semantic convention exists; anything in the
   reserved `otel.*` namespace.
-- Leaking vendor SDK types (otel-java, otel-swift) into the JS↔native seam or into
-  client-facing APIs — it would block swapping native implementations later (e.g. to C++).
+- Leaking vendor SDK types (otel-java, otel-swift) into the JS↔native seam. The native config takes OpenTelemetry's own
+  types where one exists, as `RNOtel.tracer` already returns them, so that what works with the platform SDK works here.
 - Forking or reimplementing an OTel building block that already exists upstream.
 
 ## 3. Constraints and context
@@ -455,7 +455,12 @@ OTel data model.
     `OTEL_EXPORTER_OTLP_<SIGNAL>_HEADERS`. Why per signal at all: some backends need a header
     on one signal only (e.g. a metrics dataset header); one shared map covers the common
     case.
-  - **Metrics are cumulative.** No temporality option yet (§4.6.4).
+  - **Timeout and compression** follow the same precedence, and are what
+    [the specification requires](https://opentelemetry.io/docs/specs/otel/protocol/exporter/#configuration-options) next to
+    the endpoint and headers. `timeoutMillis` is the name in OTel JS, `timeout` in Java and Swift. `compression` takes the
+    specification's `gzip` and `none` as strings in all three: a Swift enum with a `none` case is read as "not set" when the option is optional. Browser
+    exporters have no compression.
+  - **Metrics are cumulative** unless `metrics.temporalityPreference` says delta (§4.6.4).
   - v0 is unreleased, so the old `exportConfig.url` is replaced, not aliased.
 - **Web**: the same call takes exporter options, mirroring `startBrowserSdk`'s option names
   (`serviceName`, `serviceVersion`, `resourceAttributes`,
@@ -466,7 +471,16 @@ OTel data model.
   `InstrumentationBase`. `@opentelemetry/instrumentation` was not used: it is the Node contract and brings module-loading hooks.
 - **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
   match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
-  `initialize` returns them to JS. Unset, `traceparent` goes to every URL on mobile and to the own origin on web.
+  `initialize` returns them to JS. Unset, trace headers go to every URL on mobile and to the own origin on web.
+- **`spanLimits` and `logRecordLimits`** are the options of `TracerProvider` and `LoggerProvider`, passed on unchanged. They apply in
+  JS only, so each span, event, link and log crosses the seam with its dropped counts, and native adds no limit of its own.
+  otel-java can't set the count through its log API, so a JS log is handed to the batch processor as `LogRecordData`, like a JS span. Its
+  exporters group records by scope instance, so equal scopes share one.
+  opentelemetry-swift exports the counts of a span, but has no field for those of an event, a link or a log.
+- **`propagators`** takes OpenTelemetry's propagators, with the name and default (Trace Context, Baggage) of `startBrowserSdk`,
+  as [the specification asks](https://opentelemetry.io/docs/specs/otel/context/api-propagators/#global-propagators). The core
+  registers them, so they are there without the network instrumentation. Native requests send both headers; choosing
+  others there is #146.
 - **Disk buffering** is on by default and has one option, `enabled`, named as in opentelemetry-android's DSL. The limits
   (10 MB per signal, 18 h) are fixed until someone needs others.
 - **Native requests on iOS are traced automatically** by upstream's `URLSessionInstrumentation`, which swizzles `URLSession`.
@@ -604,11 +618,12 @@ so a JS integer counter exports as `asInt`. Sums, gauges and explicit-bucket his
 #### 4.6.4 Settings
 | Setting | Choice | Why |
 |---|---|---|
-| Temporality | cumulative, no option | The spec default, and every exporter's here. An option needs one more value in `SeamInitResult` (§10). |
+| Temporality | cumulative; `metrics.temporalityPreference` takes each SDK's own `AggregationTemporality`, and delta means upstream's delta preference (up-down counters stay cumulative, and on iOS native observable counters too: opentelemetry-swift's `AsynchronousMetricStorage` exports their total as if it were a delta) | The option [the specification requires](https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/). The name is OTel JS's. `initialize` returns it, so JS and native agree. |
+| Default aggregation | no option of its own | A view with `instrumentType` sets it in JS. Native views are #146. |
 | Export interval | 60 s, not configurable | The default of `sdk-metrics` and otel-java. opentelemetry-swift's builder defaults to 1 s, so iOS sets it. Test mode: 120 s. |
 | Background, mobile | JS: an `AppState` `'background'` listener flushes the reader. Native: the existing background flush includes metrics | JS is best effort: iOS can suspend the JS thread before the listener runs. |
 | Background, web | flushed on `visibilitychange` to hidden | The stock browser span and log processors do the same; the metric reader does not. |
-| Disk | stored first, in `metrics` next to `spans` and `logs`, with the same limits | A cumulative total sent late is still correct. With buffering off, a failed export is not retried: the next one has the same totals. |
+| Disk | stored first, in `metrics` next to `spans` and `logs`, with the same limits | A total or a delta sent late is still correct. With buffering off, a failed export is not retried: the next one has the same totals, but a delta is lost. |
 | Exemplars | off on every platform | opentelemetry-swift defaults to one on every point; JS has none. |
 | Views | JS `views`, passed to the `MeterProvider` unchanged; none for `RNOtel.meter` | A view belongs to one `MeterProvider`, and native has its own. |
 | Cardinality limit | SDK default; in JS, a view can set its own | §10. |
@@ -1134,7 +1149,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
   (done: 4.3), propagation targets and
   ignored URLs (done for JS requests: 4.4), consent switch (done: 4.3), global attributes
   (incl. pushing `app.screen.name` to native), runtime export headers, diagnostics level,
-  span limits, disk buffering (done: 4.3).
+  span limits (done for JS: 4.4), disk buffering (done: 4.3).
 - Cross-platform data-shaping specs modelled on Collector processors: `attributes`,
   `filter`, `redaction` (data, not code; JS `SpanProcessor` + exporter wrapper on web, native
   exporter wrapper on mobile so it covers JS and native spans).
@@ -1142,7 +1157,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
 - Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3), app freezes (done: 4.3), logs beyond errors (done: 4.8).
-- Metrics (built, §4.6), follow-ups in #62: a temporality option, exponential histograms on mobile, native views and
+- Metrics (built, §4.6), follow-ups in #62: exponential histograms on mobile, native views and
   exemplars, a configurable export interval and cardinality limit.
 - Native → JS callbacks (avoided in v0 because of Nitro reload hazards).
 

@@ -45,10 +45,11 @@ namespace margelo::nitro::callstack::otel {
     std::string name     SWIFT_PRIVATE;
     std::vector<double> time     SWIFT_PRIVATE;
     std::vector<SeamAttribute> attributes     SWIFT_PRIVATE;
+    double droppedAttributesCount     SWIFT_PRIVATE;
 
   public:
     SeamEvent() = default;
-    explicit SeamEvent(std::string name, std::vector<double> time, std::vector<SeamAttribute> attributes): name(name), time(time), attributes(attributes) {}
+    explicit SeamEvent(std::string name, std::vector<double> time, std::vector<SeamAttribute> attributes, double droppedAttributesCount): name(name), time(time), attributes(attributes), droppedAttributesCount(droppedAttributesCount) {}
 
   public:
     friend bool operator==(const SeamEvent& lhs, const SeamEvent& rhs) = default;
@@ -66,7 +67,8 @@ namespace margelo::nitro {
       return margelo::nitro::callstack::otel::SeamEvent(
         JSIConverter<std::string>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "name"))),
         JSIConverter<std::vector<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "time"))),
-        JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "attributes")))
+        JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "attributes"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedAttributesCount")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::callstack::otel::SeamEvent& arg) {
@@ -74,6 +76,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "name"), JSIConverter<std::string>::toJSI(runtime, arg.name));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "time"), JSIConverter<std::vector<double>>::toJSI(runtime, arg.time));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "attributes"), JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::toJSI(runtime, arg.attributes));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "droppedAttributesCount"), JSIConverter<double>::toJSI(runtime, arg.droppedAttributesCount));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -87,6 +90,7 @@ namespace margelo::nitro {
       if (!JSIConverter<std::string>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "name")))) return false;
       if (!JSIConverter<std::vector<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "time")))) return false;
       if (!JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamAttribute>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "attributes")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedAttributesCount")))) return false;
       return true;
     }
   };

@@ -38,6 +38,9 @@ data class SeamMetric(
   val isMonotonic: Boolean,
   @DoNotStrip
   @Keep
+  val isDelta: Boolean,
+  @DoNotStrip
+  @Keep
   val points: Array<SeamPoint>
 ) {
   /* primary constructor */
@@ -51,6 +54,7 @@ data class SeamMetric(
       && Objects.deepEquals(this.kind, other.kind)
       && Objects.deepEquals(this.isLong, other.isLong)
       && Objects.deepEquals(this.isMonotonic, other.isMonotonic)
+      && Objects.deepEquals(this.isDelta, other.isDelta)
       && Objects.deepEquals(this.points, other.points)
   }
 
@@ -62,6 +66,7 @@ data class SeamMetric(
       kind,
       isLong,
       isMonotonic,
+      isDelta,
       points
     ).contentDeepHashCode()
   }
@@ -74,8 +79,8 @@ data class SeamMetric(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(name: String, description: String, unit: String, kind: SeamMetricKind, isLong: Boolean, isMonotonic: Boolean, points: Array<SeamPoint>): SeamMetric {
-      return SeamMetric(name, description, unit, kind, isLong, isMonotonic, points)
+    private fun fromCpp(name: String, description: String, unit: String, kind: SeamMetricKind, isLong: Boolean, isMonotonic: Boolean, isDelta: Boolean, points: Array<SeamPoint>): SeamMetric {
+      return SeamMetric(name, description, unit, kind, isLong, isMonotonic, isDelta, points)
     }
   }
 }

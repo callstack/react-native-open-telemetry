@@ -23,7 +23,13 @@ data class SeamSignal(
   val url: String,
   @DoNotStrip
   @Keep
-  val headers: Array<SeamAttribute>
+  val headers: Array<SeamAttribute>,
+  @DoNotStrip
+  @Keep
+  val timeoutMillis: Double?,
+  @DoNotStrip
+  @Keep
+  val compression: String?
 ) {
   /* primary constructor */
 
@@ -32,12 +38,16 @@ data class SeamSignal(
     if (other !is SeamSignal) return false
     return Objects.deepEquals(this.url, other.url)
       && Objects.deepEquals(this.headers, other.headers)
+      && Objects.deepEquals(this.timeoutMillis, other.timeoutMillis)
+      && Objects.deepEquals(this.compression, other.compression)
   }
 
   override fun hashCode(): Int {
     return arrayOf<Any?>(
       url,
-      headers
+      headers,
+      timeoutMillis,
+      compression
     ).contentDeepHashCode()
   }
 
@@ -49,8 +59,8 @@ data class SeamSignal(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(url: String, headers: Array<SeamAttribute>): SeamSignal {
-      return SeamSignal(url, headers)
+    private fun fromCpp(url: String, headers: Array<SeamAttribute>, timeoutMillis: Double?, compression: String?): SeamSignal {
+      return SeamSignal(url, headers, timeoutMillis, compression)
     }
   }
 }

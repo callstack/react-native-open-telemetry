@@ -382,8 +382,9 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `event-emitter-listener` | a synchronous `DeviceEventEmitter` listener is a child of the emitter's span |
 | `handoff-basic` | a span crosses the seam intact |
 | `rich-span` | every attribute type, events, links, status, scope survive the seam |
+| `limits` | a span and a log over the limits are cut and exported with their dropped counts (iOS: only the counts of the span itself) |
 | `odd-attributes` | NaN, ±Infinity, -0, big ints, empty arrays survive the seam |
-| `export-headers` | configured export headers are sent on every request |
+| `export-headers` | configured export headers are sent on every request; also run with a 2 s timeout and metrics without compression: an unanswered export is given up and sent again |
 | `cross-js-to-native` | a native span started from JS is a child of the JS span |
 | `cross-native-to-js` | a JS span started under a native span's context is its child |
 | `collector-down` | app never blocks; spans arrive exactly once when the collector is back |
@@ -401,10 +402,10 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `network-fetch-js` | a JS `fetch` is one client span under the active span, and the server receives its `traceparent` |
 | `network-no-double-span` | one `fetch` and one `XMLHttpRequest` are exactly one client span each |
 | `network-ignored-url` | a JS request to an ignored URL creates no span and carries no `traceparent` |
-| `network-propagation-target` | `traceparent` reaches only the URLs in `propagateTraceHeaderCorsUrls` |
+| `network-propagation-target` | `traceparent` and `baggage` reach only the URLs in `propagateTraceHeaderCorsUrls` |
 | `network-native` | a native request is one client span under the native span, and the server receives its `traceparent` |
 | `network-native-ignored-url` | a native request to an ignored URL creates no span and carries no `traceparent` |
-| `network-native-propagation-target` | native requests send `traceparent` only to the URLs in `propagateTraceHeaderCorsUrls` |
+| `network-native-propagation-target` | native requests send `traceparent` and `baggage` only to the URLs in `propagateTraceHeaderCorsUrls` |
 | `network-native-error` | a failed native request ends its span with an error and an `error.type` |
 | `network-export-not-traced` | OTLP exports create no spans |
 | `sampling-off` | a ratio of 0, by session or by trace, exports no JS or native span |
@@ -452,6 +453,8 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `consent-shutdown-native` | the same for spans and counts from native code |
 | `consent-crash-while-off` | a crash after `shutdown()` is not stored or reported |
 | `consent-shutdown-offline-restart` | what `shutdown()` could not send is deleted and never sent |
+| `metrics-delta` | with delta, a JS and a native counter and a JS histogram export what was added since the last export; on devices while offline, sent once after a relaunch |
+| `metrics-delta-observable` | with delta on iOS, an observable counter from native code still exports its total, marked as a total |
 | `metrics-off` | without a metrics url nothing is exported and nothing fails |
 | `logs-js` | records from the global logging API are exported with their body, severity, attributes, event name, scope and the trace ID of the active span |
 | `logs-native` | a record from native code (`RNOtel.logger`) is exported under one resource with `session.id` and the global attributes it doesn't set itself, and inside a span it carries that span's trace ID |

@@ -11,6 +11,7 @@ type Run = {
   name: string;
   automaticScopes: string[];
   refusal: {status: number; count: number};
+  ignored: {count: number; givenUpAfterMs: number[]};
   requests: {signal: Signal; json: OtlpJson}[];
 };
 
@@ -42,7 +43,7 @@ export async function startCollector(opts: {port?: number; artifactsDir?: string
     return {
       begin(scenario: string, automaticScopes: string[] = []) {
         const name = `${scenario}.${platform}`;
-        runs.set(platform, {name, automaticScopes, refusal: {status: 0, count: 0}, requests: []});
+        runs.set(platform, {name, automaticScopes, refusal: {status: 0, count: 0}, ignored: {count: 0, givenUpAfterMs: []}, requests: []});
         fs.rmSync(path.join(dir, 'raw', name), {recursive: true, force: true});
       },
       end(): OtlpJson {
@@ -56,6 +57,10 @@ export async function startCollector(opts: {port?: number; artifactsDir?: string
       refuse(status: number, count: number) {
         current().refusal = {status, count};
       },
+      ignore(count: number) {
+        current().ignored.count = count;
+      },
+      givenUpAfterMs: () => current().ignored.givenUpAfterMs,
       received: (signal?: Signal) => current().requests.filter(r => !signal || r.signal === signal).length,
       includes: (text: string) => JSON.stringify(current().requests).includes(text),
     };
@@ -84,6 +89,11 @@ export async function startCollector(opts: {port?: number; artifactsDir?: string
           const run = runs.get(senderOf(request));
           const json = run && withoutAutomatic(request, run.automaticScopes);
           if (!json) return send(200, {});
+          if (run.ignored.count > 0) {
+            run.ignored.count--;
+            const start = Date.now();
+            return void res.on('close', () => run.ignored.givenUpAfterMs.push(Date.now() - start));
+          }
           if (run.refusal.count > 0) {
             run.refusal.count--;
             return send(run.refusal.status, {});
@@ -96,7 +106,7 @@ export async function startCollector(opts: {port?: number; artifactsDir?: string
           run.requests.push({signal, json});
           return send(200, {});
         }
-        if (route === 'POST /echo') return send(200, {traceparent: req.headers.traceparent});
+        if (route === 'POST /echo') return send(200, {traceparent: req.headers.traceparent, baggage: req.headers.baggage});
         send(404, {});
       } catch (e) {
         send(400, {error: String(e)});

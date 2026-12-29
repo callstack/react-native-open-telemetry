@@ -69,6 +69,12 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<JSeamStatus> status = this->getFieldValue(fieldStatus);
       static const auto fieldScope = clazz->getField<JSeamScope>("scope");
       jni::local_ref<JSeamScope> scope = this->getFieldValue(fieldScope);
+      static const auto fieldDroppedAttributesCount = clazz->getField<double>("droppedAttributesCount");
+      double droppedAttributesCount = this->getFieldValue(fieldDroppedAttributesCount);
+      static const auto fieldDroppedEventsCount = clazz->getField<double>("droppedEventsCount");
+      double droppedEventsCount = this->getFieldValue(fieldDroppedEventsCount);
+      static const auto fieldDroppedLinksCount = clazz->getField<double>("droppedLinksCount");
+      double droppedLinksCount = this->getFieldValue(fieldDroppedLinksCount);
       return SeamSpan(
         context->toCpp(),
         parentSpanId != nullptr ? std::make_optional(parentSpanId->toStdString()) : std::nullopt,
@@ -117,7 +123,10 @@ namespace margelo::nitro::callstack::otel {
           return __vector;
         }(links),
         status->toCpp(),
-        scope->toCpp()
+        scope->toCpp(),
+        droppedAttributesCount,
+        droppedEventsCount,
+        droppedLinksCount
       );
     }
 
@@ -127,7 +136,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamSpan::javaobject> fromCpp(const SeamSpan& value) {
-      using JSignature = JSeamSpan(jni::alias_ref<JSeamSpanContext>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JArrayClass<JSeamEvent>>, jni::alias_ref<jni::JArrayClass<JSeamLink>>, jni::alias_ref<JSeamStatus>, jni::alias_ref<JSeamScope>);
+      using JSignature = JSeamSpan(jni::alias_ref<JSeamSpanContext>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JArrayClass<JSeamEvent>>, jni::alias_ref<jni::JArrayClass<JSeamLink>>, jni::alias_ref<JSeamStatus>, jni::alias_ref<JSeamScope>, double, double, double);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -179,7 +188,10 @@ namespace margelo::nitro::callstack::otel {
           return __array;
         }(value.links),
         JSeamStatus::fromCpp(value.status),
-        JSeamScope::fromCpp(value.scope)
+        JSeamScope::fromCpp(value.scope),
+        value.droppedAttributesCount,
+        value.droppedEventsCount,
+        value.droppedLinksCount
       );
     }
   };

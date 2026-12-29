@@ -32,6 +32,7 @@ class HybridOtel : HybridOtelSpec() {
         traces = it.traces?.let(::signalExport),
         logs = it.logs?.let(::signalExport),
         metrics = it.metrics?.let(::signalExport),
+        deltaMetrics = it.deltaMetrics ?: false,
         backgroundInactivityTimeout = it.backgroundInactivityTimeout?.milliseconds,
         maxLifetime = it.maxLifetime?.milliseconds,
         sampleRatio = it.sampleRatio ?: 1.0,
@@ -49,12 +50,17 @@ class HybridOtel : HybridOtelSpec() {
       r.propagateTraceHeaderCorsUrls.toTypedArray(),
       r.logs,
       r.metrics,
+      r.deltaMetrics,
       r.error,
     )
   }
 
-  private fun signalExport(s: SeamSignal) =
-    SignalExport(s.url, s.headers.mapNotNull { h -> h.value.asFifthOrNull()?.let { v -> h.key to v } }.toMap())
+  private fun signalExport(s: SeamSignal) = SignalExport(
+    s.url,
+    s.headers.mapNotNull { h -> h.value.asFifthOrNull()?.let { v -> h.key to v } }.toMap(),
+    s.timeoutMillis?.milliseconds,
+    s.compression,
+  )
 
   override fun handOff(spans: Array<SeamSpan>) {
     OtelCore.instance?.handOff(spans)
