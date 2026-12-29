@@ -184,7 +184,8 @@ On Android:
 
 ## App freezes
 
-- `freeze-android` taps while the main thread sleeps for 9 s, because Android reports a freeze only when input is waiting. The app then changes session,
+- `freeze-android` presses a key while the main thread sleeps for 9 s, because Android reports a freeze only when input is waiting. It shows error
+  dialogs, which CI hides: with them hidden, Android closes a frozen app at once. The app then changes session,
   and the relaunch ends it for another reason than the freeze.
 - `freeze-android-ignored` sends a broadcast to the receiver of AndroidX's `profileinstaller`, which every React Native app has. Android waits 10 s for it, then closes the app.
   The span recorded after the relaunch proves that the app reports again.

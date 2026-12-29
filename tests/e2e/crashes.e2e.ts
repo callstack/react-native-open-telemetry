@@ -55,21 +55,27 @@ test('crash-ios-at-launch', {platforms: ['ios']}, async ({app, screen, collector
 });
 
 test('freeze-android', {platforms: ['android']}, async ({app, screen, collector, device, target}) => {
-  await expectScenario('freeze-android', target, {app, screen, collector}, {
-    afterTap: async () => {
-      await wait(1_500);
-      adbShell(device, 'input tap 500 1000');
-      await wait(9_500);
-      await goAwayAndBack(device, screen, target);
-      await relaunchAsNewVersion(app, device, target);
-    },
-    crashes: true,
-    afterDone: async () => {
-      await wait(DUPLICATE_OR_LEFTOVER_MS);
-      await app.restart();
-      await wait(DUPLICATE_OR_LEFTOVER_MS);
-    },
-  });
+  const dialogsHidden = adbShell(device, 'settings get global hide_error_dialogs').trim();
+  adbShell(device, 'settings put global hide_error_dialogs 0');
+  try {
+    await expectScenario('freeze-android', target, {app, screen, collector}, {
+      afterTap: async () => {
+        await wait(1_500);
+        adbShell(device, 'input keyevent KEYCODE_TAB');
+        await wait(9_500);
+        await goAwayAndBack(device, screen, target);
+        await relaunchAsNewVersion(app, device, target);
+      },
+      crashes: true,
+      afterDone: async () => {
+        await wait(DUPLICATE_OR_LEFTOVER_MS);
+        await app.restart();
+        await wait(DUPLICATE_OR_LEFTOVER_MS);
+      },
+    });
+  } finally {
+    adbShell(device, `settings put global hide_error_dialogs ${dialogsHidden}`);
+  }
 });
 
 test('freeze-android-ignored', {platforms: ['android']}, async ({app, screen, collector, device, target}) => {
