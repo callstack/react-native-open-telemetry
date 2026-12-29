@@ -213,6 +213,33 @@ Every span, log and metric says which app and platform it came from. The SDK add
 
 The SDK doesn't collect a device or installation ID.
 
+### Global attributes
+
+Global attributes are added to every span and log recorded after you set them, in JS and in native code, errors included. Use them to say who the user is, with OpenTelemetry's [`user.id`](https://opentelemetry.io/docs/specs/semconv/registry/attributes/user/):
+
+```js
+import { setGlobalAttributes } from 'react-native-open-telemetry';
+
+setGlobalAttributes({ 'user.id': 'u-42' });
+setGlobalAttributes({ 'user.id': null }); // when they sign out
+```
+
+```kt
+import io.opentelemetry.api.common.Attributes
+
+RNOtel.setGlobalAttributes(Attributes.builder().put("user.id", "u-42").build())
+RNOtel.removeGlobalAttributes("user.id")
+```
+
+```swift
+RNOtel.setGlobalAttributes(["user.id": .string("u-42")])
+RNOtel.removeGlobalAttributes("user.id")
+```
+
+* **Set them on every launch.** They are kept in memory only. On Android and iOS they survive a JS reload.
+* **Once the JS SDK has started, set them from JS.** JS doesn't see a later change made in native code until it calls `setGlobalAttributes` itself or reloads.
+* **[Native crashes](#native-crashes) and [metrics](#metrics) don't carry them.** To find the user of a crash, look up its `session.id` in your other records.
+
 ### Processors and views (optional)
 
 Change what JS records before it is exported, or send it somewhere else too, with OpenTelemetry's own [span processors](https://opentelemetry.io/docs/specs/otel/trace/sdk/#span-processor), [log record processors](https://opentelemetry.io/docs/specs/otel/logs/sdk/#logrecordprocessor) and [metric views](https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view):
@@ -318,7 +345,7 @@ RNOtel.logger("shop.native").logRecordBuilder()
   .emit()
 ```
 
-Every record carries `session.id` and your [global attributes](#foreground-and-background), and one created inside a span carries that span's trace ID, so a backend can jump from the log to the work that caused it. An attribute set on the record wins over a global one with the same name.
+Every record carries `session.id` and your [global attributes](#global-attributes), and one created inside a span carries that span's trace ID, so a backend can jump from the log to the work that caused it. An attribute set on the record wins over a global one with the same name.
 
 * **In native code, start the SDK first.** A logger requested before `RNOtel.start` never records. A JS logger can be requested earlier and records once `startReactNativeSdk()` has run.
 * **On Android and iOS, put nested data in the `body`.** An attribute must be a string, number, boolean or an array of one of them; others are dropped. A body can be anything JSON can hold, except that iOS drops `null` inside it.
@@ -330,7 +357,25 @@ With a `logs` url set, uncaught JS errors, render errors and unhandled promise r
 
 On Android and iOS an uncaught error has the severity `FATAL`. A render error caught by an [error boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) has the severity `ERROR`, and so does an unhandled rejection. On web, caught render errors [are not reported](#known-limitations).
 
-On Android and iOS an uncaught error closes the app, so it is [stored](#offline) and sent first, for up to 2 seconds. Without a connection in that time it is sent on the next launch. Hermes has a single rejection tracker: a library that calls `HermesInternal.enablePromiseRejectionTracker` later takes unhandled rejections over.
+To report an error you caught yourself, emit an `exception` record with the [Logging API](#logs):
+
+```js
+import { logs, SeverityNumber } from '@opentelemetry/api';
+
+const logger = logs.getLogger('shop.checkout', '1.0.0');
+
+try {
+  await api.charge(cart);
+} catch (error) {
+  logger.emit({eventName: 'exception', severityNumber: SeverityNumber.ERROR, exception: error});
+}
+```
+
+Don't throw the same error again afterwards: if nothing else catches it, the SDK reports it a second time.
+
+On Android and iOS an uncaught error closes the app, so it is [stored](#offline) and sent first, for up to 2 seconds. Without a connection in that time it is sent on the next launch.
+
+Hermes has a single handler for unhandled rejections: if another SDK in your app tracks them too, only the one started last reports them.
 
 Release builds need a source map to [show files and lines](#readable-js-stack-traces).
 
@@ -787,7 +832,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 * **React Navigation**: when a screen is opened from inside an effect (such as a redirect in `useEffect`), spans started in the new screen's first effects still carry the previous `app.screen.name`. Opening it from a press or after an `await` is not affected.
 * **App start**: the native spans need the SDK to be started in native code. Started from JS, `app.ready` still has the real start time, and starts its own trace. On Android it then can't tell that a push started the app shortly before someone opened it, so those starts look too long. Android records no `AppStart` when a push started the app, or for a return once the app has opened a second activity (an image picker or a login screen from a library, for example), and on a return its `app.screen.name` is the activity, not your screen. On iOS, OpenTelemetry's app start uses the provider registered with `OpenTelemetry.registerTracerProvider`: the SDK registers itself, and with a provider of your own there are no native spans from this SDK.
 * **User actions**: `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced.
-* **Errors**: on web, a render error caught by an error boundary is not reported, because React only prints it to the console. To report it yourself, call `logger.emit({eventName: 'exception', severityNumber: SeverityNumber.ERROR, exception: error})` with a [logger](#logs) in your boundary's `componentDidCatch`, on web only: on Android and iOS it would be reported twice.
+* **Errors**: on web, a render error caught by an error boundary is not reported, because React only prints it to the console. [Report it yourself](#errors) in your boundary's `componentDidCatch`, on web only: on Android and iOS it would be reported twice.
 * **Metrics**: on iOS, observable instruments created in native code export 0 when they record an `Int`; use `ofDoubles()`. On Android, a histogram whose `min` or `max` is 0 is exported without that field, unless `diskBuffering` is off, and one made by a view from an up-down counter or a gauge is exported with a `sum` of 0.
 * **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 
