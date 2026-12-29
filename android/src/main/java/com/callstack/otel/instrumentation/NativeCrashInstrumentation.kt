@@ -1,4 +1,4 @@
-package com.callstack.otel.core
+package com.callstack.otel.instrumentation
 
 import android.app.ApplicationExitInfo
 import android.content.Context
@@ -7,6 +7,8 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import com.abovevacant.epitaph.core.Tombstone
 import com.abovevacant.epitaph.wire.TombstoneDecoder
+import com.callstack.otel.core.DISTRO_NAME
+import com.callstack.otel.core.core
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.api.logs.Logger
@@ -22,7 +24,7 @@ internal class NativeCrashInstrumentation : AndroidInstrumentation {
   override val name = "native-crash"
 
   override fun install(context: Context, openTelemetryRum: OpenTelemetryRum) {
-    val logger = openTelemetryRum.openTelemetry.logsBridge.get("$DISTRO_NAME/$name")
+    val logger = (previousLaunchesOf(openTelemetryRum.core) ?: return).get("$DISTRO_NAME/$name")
     readProcessExits(context, name) {
       if (it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && it.description != APP_SURVIVED) report(it, logger)
     }

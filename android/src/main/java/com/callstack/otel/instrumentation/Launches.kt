@@ -1,8 +1,14 @@
-package com.callstack.otel.core
+package com.callstack.otel.instrumentation
 
 import android.os.Process
 import android.util.Log
+import com.callstack.otel.core.DISTRO_NAME
+import com.callstack.otel.core.LAUNCH_STORAGE
+import com.callstack.otel.core.LinkedSession
+import com.callstack.otel.core.OtelCore
+import com.callstack.otel.core.SEND_TIMEOUT_SECONDS
 import io.opentelemetry.api.common.AttributeKey.longKey
+import io.opentelemetry.api.logs.LoggerProvider
 import io.opentelemetry.contrib.disk.buffering.storage.impl.FileLogRecordStorage
 import io.opentelemetry.sdk.logs.SdkLoggerProvider
 import io.opentelemetry.sdk.logs.data.LogRecordData
@@ -13,7 +19,15 @@ import java.util.concurrent.TimeUnit
 
 internal val PROCESS_PID = longKey("process.pid")
 
-internal class Launches(bufferDir: File, private val resource: Resource) {
+private var previousLaunches: LoggerProvider? = null
+
+internal fun previousLaunchesOf(core: OtelCore): LoggerProvider? = previousLaunches ?: core.bufferedLogs?.let { logs ->
+  val launches = Launches(core.bufferDir, core.resource)
+  core.sessions.observe { if (OtelCore.instance === core) launches.remember(it) }
+  launches.previousLaunchLogs(logs).also { previousLaunches = it }
+}
+
+private class Launches(bufferDir: File, private val resource: Resource) {
   private val folder = File(bufferDir, "launches")
 
   private fun storage() = FileLogRecordStorage.create(folder, LAUNCH_STORAGE)

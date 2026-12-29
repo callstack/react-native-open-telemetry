@@ -3,6 +3,7 @@ package com.callstack.otel
 import com.callstack.otel.core.CoreConfig
 import com.callstack.otel.core.EVERY_URL
 import com.callstack.otel.core.SignalExport
+import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.sdk.metrics.data.AggregationTemporality
 import kotlin.time.Duration
@@ -14,6 +15,7 @@ class RNOtelConfig {
   var traceRatio: Double = 1.0
   var ignoreUrls: List<String> = emptyList()
   var propagateTraceHeaderCorsUrls: List<String> = EVERY_URL
+  var instrumentations: List<AndroidInstrumentation> = emptyList()
   private var export = Export()
   private var session = Session()
   private var diskBuffering = DiskBuffering()

@@ -2,15 +2,17 @@ package com.margelo.nitro.callstack.otel
 
 import androidx.annotation.Keep
 import com.callstack.otel.RNOtel
-import com.callstack.otel.core.AppStart
 import com.callstack.otel.core.CoreConfig
-import com.callstack.otel.core.CrashReporting
 import com.callstack.otel.core.EVERY_URL
 import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.OtelCore
 import com.callstack.otel.core.SignalExport
 import com.callstack.otel.core.attributesOf
 import com.callstack.otel.core.seamAttributesOf
+import com.callstack.otel.instrumentation.AnrInstrumentation
+import com.callstack.otel.instrumentation.AppStartInstrumentation
+import com.callstack.otel.instrumentation.CrashInstrumentation
+import com.callstack.otel.instrumentation.LifecycleInstrumentation
 import com.facebook.proguard.annotations.DoNotStrip
 import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Promise
@@ -23,7 +25,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Keep
 class HybridOtel : HybridOtelSpec() {
   override fun initialize(config: SeamConfig?): SeamInitResult {
-    CrashReporting.jsReportedFatalError = false
+    CrashInstrumentation.jsReportedFatalError = false
     val r = RNOtel.initialize(checkNotNull(NitroModules.applicationContext), config?.let {
       CoreConfig(
         serviceName = it.serviceName,
@@ -41,7 +43,8 @@ class HybridOtel : HybridOtelSpec() {
         propagateTraceHeaderCorsUrls = it.propagateTraceHeaderCorsUrls?.toList() ?: EVERY_URL,
         diskBuffering = it.diskBuffering ?: true,
       )
-    })
+    }, listOf(LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation())
+      .filter { config != null && it.name in config.instrumentations })
     return SeamInitResult(
       r.alreadyInitialized,
       r.testMode,
@@ -75,7 +78,7 @@ class HybridOtel : HybridOtelSpec() {
   }
 
   override fun flushSync(timeoutMs: Double) {
-    CrashReporting.jsReportedFatalError = true
+    CrashInstrumentation.jsReportedFatalError = true
     OtelCore.instance?.flush(timeoutMs.toLong())
   }
 
@@ -89,10 +92,10 @@ class HybridOtel : HybridOtelSpec() {
 
   override fun getAppStart(): SeamAppStart? {
     val core = OtelCore.instance ?: return null
-    if (AppStart.startedInBackground || core.sessions.leftForeground) return null
+    if (core.startedInBackground || core.sessions.leftForeground) return null
     return SeamAppStart(
-      AppStart.processStartMillis().toDouble(),
-      core.appStart.spanContext?.let { SeamSpanContext(it.traceId, it.spanId, it.traceFlags.asByte().toDouble(), null) },
+      AppStartInstrumentation.processStartMillis().toDouble(),
+      AppStartInstrumentation.spanContext?.let { SeamSpanContext(it.traceId, it.spanId, it.traceFlags.asByte().toDouble(), null) },
     )
   }
 

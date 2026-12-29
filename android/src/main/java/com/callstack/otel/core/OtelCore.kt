@@ -1,12 +1,16 @@
 package com.callstack.otel.core
 
-import android.content.Context as AndroidContext
+import android.app.ActivityManager
+import android.app.ActivityManager.RunningAppProcessInfo
 import android.os.Build
 import android.os.SystemClock
 import com.margelo.nitro.callstack.otel.SeamLog
 import com.margelo.nitro.callstack.otel.SeamScopeMetrics
 import com.margelo.nitro.callstack.otel.SeamSpan
+import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.Attributes
+import io.opentelemetry.api.logs.LoggerProvider
+import io.opentelemetry.api.metrics.MeterProvider
 import io.opentelemetry.context.Context
 import io.opentelemetry.exporter.otlp.http.logs.OtlpHttpLogRecordExporter
 import io.opentelemetry.exporter.otlp.http.metrics.OtlpHttpMetricExporter
@@ -87,7 +91,7 @@ private val platformAttributes = Attributes.builder()
   .put("device.model.identifier", Build.MODEL)
   .build()
 
-class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
+class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
   val resource: Resource = Resource.getDefault().merge(
     Resource.create(
       platformAttributes.toBuilder()
@@ -100,7 +104,7 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
     ),
   )
 
-  private val bufferDir = File(cacheDir, "opentelemetry")
+  val bufferDir = File(cacheDir, "opentelemetry")
 
   private val spanExporter = config.traces?.let { traces ->
     val http = LazyExporter {
@@ -167,9 +171,9 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
       .addLogRecordProcessor(it).build()
   }
 
-  private val sampler = Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio)))
+  val sampler: Sampler = Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio)))
 
-  private fun tracerProviderBuilder() = SdkTracerProvider.builder()
+  fun tracerProviderBuilder() = SdkTracerProvider.builder()
     .setResource(resource)
     .setSampler(sampler)
     .addSpanProcessor(GlobalAttributes)
@@ -180,9 +184,10 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
     .apply { if (testMode) setIdGenerator(SequentialIds("0b")) }
     .build()
 
-  val appStart = AppStart(tracerProviderBuilder(), if (testMode) SequentialIds("0d") else IdGenerator.random(), sampler, sessions)
+  val appStartIds: IdGenerator = if (testMode) SequentialIds("0d") else IdGenerator.random()
 
-  val network by lazy { NetworkTracing(tracerProvider, config.ignoreUrls, config.propagateTraceHeaderCorsUrls) }
+  val startedInBackground =
+    RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance != RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 
   fun handOff(spans: Array<SeamSpan>) {
     bsp?.let { for (s in spans) it.onEnd(JsSpanData(s, resource)) }
@@ -198,25 +203,12 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
     provider.forceFlush()
   }
 
-  fun reportCrashes(context: AndroidContext) {
-    val logs = logExporter as? BufferedLogExporter ?: return
-    val crashes = SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(crashesForNextLaunch(bufferDir, logs)).build()
-    CrashReporting.install(context, crashes, sessions)
-    val launches = Launches(bufferDir, resource)
-    sessions.observe { if (instance === this) launches.remember(it) }
-    val previousLaunches = Rum(logsOnly(launches.previousLaunchLogs(logs)), sessions)
-    NativeCrashInstrumentation().install(context, previousLaunches)
-    AnrInstrumentation().install(context, previousLaunches)
-  }
+  internal val bufferedLogs = logExporter as? BufferedLogExporter
 
-  fun emitAppState(state: String) {
-    val logger = loggerProvider?.get("$DISTRO_NAME/lifecycle") ?: return
-    logger.logRecordBuilder()
-      .setContext(Context.root())
-      .setTimestamp(DeviceClock.now(), TimeUnit.NANOSECONDS)
-      .setEventName("device.app.lifecycle")
-      .setAttribute("android.app.state", state)
-      .emit()
+  val openTelemetry: OpenTelemetry = object : OpenTelemetry by OpenTelemetry.noop() {
+    override fun getTracerProvider() = this@OtelCore.tracerProvider
+    override fun getLogsBridge() = loggerProvider ?: LoggerProvider.noop()
+    override fun getMeterProvider() = this@OtelCore.meterProvider ?: MeterProvider.noop()
   }
 
   fun forceFlush(): CompletableResultCode =
