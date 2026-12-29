@@ -101,6 +101,8 @@ Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun inst
 | anything else that ships or that the example apps use | `web`, `android-bare`, `ios-bare` (`bun run e2e` runs them side by side) |
 | `example-expo/`, `app.plugin.js`, `metro/`, or a scenario that only Expo runs | also `android-expo`, `ios-expo` |
 | `android/consumer-rules.pro` | also `android-expo` |
+| `example/backends/`, `tests/expected/` | also `bun run test:backends` (needs Docker, no device, and waits for a running demo) |
+| what is sent or how: exporters, `package.json` dependencies, native cores | also `bun run test:otlp` after e2e (needs Docker) |
 | docs only | none |
 
 Create your own simulator or emulator, pass it as `E2E_IOS_DEVICE` or `E2E_ANDROID_DEVICE`, and delete it when done. Other
@@ -118,3 +120,48 @@ sessions own the ones already booted.
 Never get to green with a skip, a retry, a longer timeout, a removed target or an edited expected file.
 
 Report one line per target: the command, passed, failed and skipped counts, and the targets you didn't run.
+
+## Demo
+
+When the author asks to see a feature work, show it as an app developer would look for it: the example app sends real telemetry, and
+the backends answer the author's question. A demo shows, e2e proves: it never replaces a check.
+
+1. **Start the backends** in the background: `bun run backends`. It needs Docker: if it is missing, ask the author before installing it.
+   It holds port 4318 and the e2e lock, so it waits for a running e2e and blocks the next one. Ready when `curl localhost:3200/ready` and
+   `curl localhost:3000/api/health` answer 200; Grafana downloads its plugins first.
+2. **Start the example app without test mode**, or every run has the same IDs. Only on web, because the Android and iOS
+   apps export deltas only in test mode:
+   `bun run prepare`, `bun install --cwd example-expo --frozen-lockfile`, then `bun run --cwd example-expo web:e2e` in the background,
+   and open http://localhost:4173?temporality=delta: the backends add up deltas, and totals of several launches would replace each other.
+3. **Do what the user of the app would do.** Each button runs the scenario of that name. `press-throws-web` is a good first one: it
+   shows a button, and pressing that throws an error. Pick the scenario that matches the question. Spans a scenario starts with `at()`
+   are dated 1 January 2026, so only their trace ID finds them.
+4. **Ask the backends the author's question**, starting from what a developer knows, such as an error message. Take the next ID
+   from each answer, never from the app or the test:
+
+   | Question | Request |
+   | --- | --- |
+   | Which errors happened? | `curl localhost:9428/select/logsql/query -d 'query=event_name:="exception"'` |
+   | What else happened in that session? | the same with `"session.id":="<session.id>"` |
+   | Which action caused it? | `curl localhost:3200/api/v2/traces/<trace_id>` |
+   | Which traces does the session have? | `curl -G localhost:3200/api/search --data-urlencode 'q={ span.session.id = "<session.id>" }' -d limit=500`, up to a minute later |
+   | What does the metric say? | `curl localhost:9090/api/v1/query -d 'query=last_over_time(<metric>[1d])'`, up to 15 s later |
+
+5. **Open each answer in Grafana and take a screenshot of it**, and one of the app. Go from the error to its trace the way a developer
+   does: open the log line and click **Open the trace**. Without a browser tool, use the `playwright-core` that `@e2e-dev/web` installs.
+   Every link is `http://localhost:3000/explore?schemaVersion=1&panes=<panes>`, where `<panes>` is this JSON, URL-encoded:
+
+   ```json
+   {"a":{"datasource":"<uid>","queries":[{"refId":"A",<query>}],"range":{"from":"now-1h","to":"now"}}}
+   ```
+
+   | Answer | `<uid>` | `<query>` |
+   | --- | --- | --- |
+   | logs | `logs` | `"queryType":"instant","expr":"<query> \| format \"<exception.type>: <exception.message>\" as _msg"`; `format` picks the attributes that answer the question, because an event has no message of its own |
+   | trace, or the traces of a session | `traces` | `"queryType":"traceql","limit":500,"query":"<trace_id>"`, or the session query from step 4 |
+   | metric | `metrics` | `"instant":true,"expr":"<query>"`, with the query from step 4 |
+
+Hand back, in this order: the author's question and its answer in one sentence; then for each step the question, the screenshot and
+the link; then what the demo did not show. Read every screenshot before you send it: the answer must be visible in it. The links work
+while the backends run. Stop them when the author is done or an e2e run needs the port, and say so:
+`docker compose -f example/backends/docker-compose.yaml down`.

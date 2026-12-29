@@ -334,7 +334,7 @@ Metrics are exported every 60 seconds and when the app goes to the background (w
 * **Metrics don't carry `session.id` or global attributes**, because each new value would create another time series. Add the attributes you want to group by yourself.
 * **Keep attribute values few.** A metric holds 2,000 combinations of attributes per launch. JS and Android add the rest up in one series marked `otel.metric.overflow`; metrics recorded in Swift drop them.
 * **[Sampling](#sampling) doesn't apply to metrics**: every session exports them, so totals stay complete.
-* **Prometheus mixes up the totals of different devices**, whatever their model, because it tells senders apart only by `service.name`, `service.namespace` and `service.instance.id`. If your backend does the same, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or remove it by aggregating in your Collector.
+* **Totals of different devices can get mixed up**, because no attribute identifies a device. If your backend needs one, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or export [deltas](#delta-or-cumulative) and add them up in your Collector.
 
 #### Delta or cumulative
 
@@ -915,6 +915,25 @@ docker compose -f example/collector/docker-compose.yaml up
 ```
 
 Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emulator) and open Jaeger at http://localhost:16686.
+
+### VictoriaLogs, Tempo and Prometheus
+
+[This Collector config](example/backends/otel-collector-config.yaml) sends logs to VictoriaLogs, traces to Tempo and metrics to Prometheus. It adds up the counters and histograms of all devices, so export metrics as [deltas](#delta-or-cumulative). Our tests run it against the versions in the [compose file](example/backends/docker-compose.yaml):
+
+```sh
+docker compose -f example/backends/docker-compose.yaml up
+```
+
+Open [Grafana](http://localhost:3000/explore), pick a data source and ask:
+
+| To find | Data source | Query |
+| --- | --- | --- |
+| crashes; also `exception` and `device.anr` | VictoriaLogs | `event_name:="app.crash"` |
+| all logs of a session | VictoriaLogs | `"session.id":="…"` |
+| traces of a session | Tempo | `{ span.session.id = "…" }` |
+| a counter, over all devices | Prometheus | `sum(last_over_time(cart_adds_total[1d]))` |
+
+Open a log to follow it to its trace, or to the traces of its session.
 
 ## Known limitations
 

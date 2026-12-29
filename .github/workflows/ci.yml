@@ -250,6 +250,11 @@ jobs:
         timeout-minutes: 4
         run: xcrun simctl spawn booted log show --last 10m --info --style compact --predicate 'eventMessage CONTAINS "RNOtel" OR process BEGINSWITH "OpenTelemetryEx"' | tail -40
       - uses: actions/upload-artifact@v4
+        with:
+          name: test-artifacts-e2e-${{ matrix.target }}
+          path: tests/artifacts/
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: test-artifacts-e2e-${{ matrix.target }}
@@ -279,3 +284,16 @@ jobs:
             .e2e/
           if-no-files-found: ignore
           include-hidden-files: true
+
+  otlp:
+    needs: [check, e2e-android, e2e-ios, e2e-web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-artifacts-*
+          path: tests/artifacts/
+      - run: bun run test:otlp

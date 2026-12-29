@@ -1,0 +1,32 @@
+apiVersion: 1
+
+datasources:
+  - name: VictoriaLogs
+    uid: logs
+    type: victoriametrics-logs-datasource
+    url: http://victoria-logs:9428
+    isDefault: true
+    jsonData:
+      derivedFields:
+        - name: Trace
+          matcherType: label
+          matcherRegex: trace_id
+          datasourceUid: traces
+          url: $${__value.raw}
+          urlDisplayLabel: Open the trace
+        - name: Session
+          matcherType: label
+          matcherRegex: session.id
+          datasourceUid: traces
+          url: '{ span.session.id = "$${__value.raw}" }'
+          urlDisplayLabel: Traces of the session
+
+  - name: Tempo
+    uid: traces
+    type: tempo
+    url: http://tempo:3200
+
+  - name: Prometheus
+    uid: metrics
+    type: prometheus
+    url: http://prometheus:9090

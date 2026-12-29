@@ -1,0 +1,31 @@
+name: Backends
+
+on:
+  push:
+    branches:
+      - main
+    paths: &inputs
+      - .github/workflows/backends.yml
+      - example/backends/**
+      - tests/backends.test.ts
+      - tests/expected/**
+  pull_request:
+    branches:
+      - main
+    paths: *inputs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backends-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backends:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: bunx jest --selectProjects backends

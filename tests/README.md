@@ -10,6 +10,8 @@ tests/
   e2e/                runs them on devices and web
   harness/            fake collector and comparison
   package.test.ts     what npm publishes
+  backends.test.ts    asks VictoriaLogs, Tempo and Prometheus about the expected files
+  otlp.test.ts        sends what e2e recorded to the OpenTelemetry Collector
 ```
 
 ## Run
@@ -18,6 +20,8 @@ tests/
 | --- | --- |
 | `bun run check` | typecheck, lint, codegen check, Jest. No device needed. |
 | `bun run e2e` | web, Android and iOS side by side |
+| `bun run test:backends` | sends `expected/` through the documented [Collector config](../example/backends/otel-collector-config.yaml) to VictoriaLogs, Tempo and Prometheus, and queries them. Needs Docker, no device. |
+| `bun run test:otlp` | sends the requests saved by the last Jest and e2e runs to the OpenTelemetry Collector, which rejects what isn't valid OTLP. Needs Docker. Add `-t web` for one platform. |
 | `bun run e2e:<target>` | one of `web`, `android-bare`, `android-expo`, `ios-bare`, `ios-expo` |
 
 Add `--grep=<scenario>` to run one scenario. The `e2e:*` scripts (macOS) rebuild the package and the app first, and wait for

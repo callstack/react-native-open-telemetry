@@ -69,6 +69,33 @@ It is a [service](https://e2e.com/docs/services) in `e2e.config.ts`, so the runn
 tells platforms apart by `telemetry.sdk.language` in the resource. Every target therefore gets one worker; `--workers 3` runs three platforms side by side. Never run two targets of
 one platform with it: they share the scenario and the device.
 
+## Backends
+
+`backends.test.ts` starts `example/backends`, with its Collector on port 14318 so that it can run next to e2e. Each expected file is sent as one device: pinned times become
+current ones, and its trace, span and session IDs get the number of the file, because every file starts from the same ones.
+
+Why the metrics pipeline has four processors. Every device sends two deltas, 2 and 3, of the same counter (Collector 0.167.0, Prometheus 3.17.0):
+
+| Pipeline | 2,000 devices in 10 s (10,000) | 4,000 devices in 60 s (20,000) |
+| --- | --- | --- |
+| Prometheus' `otlp-native-delta-ingestion`, `sum_over_time` | 9,160 | 19,037 |
+| `delta_to_cumulative` | 125 | 818 |
+| new times, `delta_to_cumulative`, `interval` | 9,805 | 19,720 |
+| `queue_batch`, new times, `delta_to_cumulative`, `interval` | 10,000 | 20,000 |
+
+- Prometheus keeps one sample per series and millisecond, so `interval` sends one point every 15 s.
+- `delta_to_cumulative` drops a point older than the last one it saw, whichever device sent it, so points, also those recorded offline, get the time they
+  reach the Collector. It drops equal times too, so run the Collector on Linux: the macOS clock counts in microseconds, and 40% of the points were lost.
+- `queue_batch` has one consumer, which keeps those times in order.
+- The totals are in the Collector's memory, so all metrics go to one Collector.
+- `max_stale` is 24 h because a series that is forgotten starts from zero, and `increase()` misses the first value of a new start.
+
+The input versions are pinned, so `backends.yml` runs only when the expected files, the config or the test change. It must not become a
+required check: GitHub keeps a pull request waiting for a required workflow that its paths skipped.
+
+`otlp.test.ts` has no such filter, so it can become required. It replays the requests in `tests/artifacts/raw` in every pull request, after e2e. The Collector rejects bytes that aren't OTLP and
+IDs of the wrong length, but accepts an ID of zeros and a span that ends before it starts: values are what `expected/` is for.
+
 ## CI
 
 - **iOS builds on `xcode-27` (Xcode 27.1) and runs on `macos-15` (iOS 26.2).** Xcode 26.3, the newest on `macos-15`,
