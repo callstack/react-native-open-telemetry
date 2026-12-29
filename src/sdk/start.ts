@@ -12,7 +12,7 @@ import {getOtel} from '../native/otel';
 import {attachAppStart} from './appStart';
 import {attachGlobalAttributes, globalAttributesProcessor} from './globalAttributes';
 import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
-import {reportErrors} from './errors';
+import {nativeNames, NativeInstrumentation} from './instrumentations';
 import {createMeterProvider} from './metrics';
 import {noopHandle} from './noop';
 import {sessionProcessor, sessionSampler, type Session} from './session';
@@ -32,6 +32,7 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
     serviceName: c.serviceName,
     ...(c.serviceVersion ? {serviceVersion: c.serviceVersion} : {}),
     resourceAttributes: attrs(c.resourceAttributes),
+    instrumentations: nativeNames(c.instrumentations),
     ...(traces ? {traces: toSeamSignal(traces)} : {}),
     ...(logs ? {logs: toSeamSignal(logs)} : {}),
     ...(metrics ? {metrics: toSeamSignal(metrics), deltaMetrics: metrics.temporalityPreference === AggregationTemporality.DELTA} : {}),
@@ -42,8 +43,6 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
     ...(c.diskBuffering?.enabled !== undefined ? {diskBuffering: c.diskBuffering.enabled} : {}),
   };
 }
-
-const FATAL_FLUSH_TIMEOUT_MS = 2000;
 
 function nativeSession(native: Otel): () => Session {
   let s = native.getSession()!;
@@ -79,8 +78,11 @@ function start(config: SdkConfig | undefined): SdkHandle {
     }
     return noopHandle();
   }
-  const ignored = (['exportConfig', 'session', 'traceRatio', 'ignoreUrls', 'propagateTraceHeaderCorsUrls', 'diskBuffering'] as const)
-    .filter(key => config?.[key] !== undefined);
+  const ignored = [
+    ...(['exportConfig', 'session', 'traceRatio', 'ignoreUrls', 'propagateTraceHeaderCorsUrls', 'diskBuffering'] as const)
+      .filter(key => config?.[key] !== undefined),
+    ...(config?.instrumentations ?? []).filter(i => i instanceof NativeInstrumentation).map(i => i.instrumentationName),
+  ];
   if (result.alreadyInitialized && ignored.length > 0) {
     console.warn(`${TAG} native was initialized first; ignored from JS: ${ignored.join(', ')}.`);
   }
@@ -110,7 +112,6 @@ function start(config: SdkConfig | undefined): SdkHandle {
       logRecordLimits: config?.logRecordLimits,
       processors: [stampSession, globalAttributesProcessor, ...(typeof processors === 'function' ? processors(handOff) : [...processors, handOff])],
     });
-    reportErrors(loggerProvider, () => native.flushSync(FATAL_FLUSH_TIMEOUT_MS));
   }
   const meterProvider = result.metrics ? createMeterProvider(handOff, emptyResource(), result.testMode, config?.views) : undefined;
   if (meterProvider)

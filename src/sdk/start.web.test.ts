@@ -3,6 +3,8 @@ import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {defaultResource} from '@opentelemetry/resources';
 import {AlwaysOffSampler, InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
 import {MARKER} from '../context/patch';
+import {ErrorsInstrumentation} from '../errors/ErrorsInstrumentation.web';
+import {NetworkInstrumentation} from '../network/NetworkInstrumentation';
 import {contextManager} from '../setup';
 import pkg from '../../package.json';
 import type {getAppStart} from './appStart.web';
@@ -70,7 +72,7 @@ test('with only a logs url, errors are exported and spans are not', async () => 
   const listeners: Record<string, (event: unknown) => void> = {};
   Object.assign(globalThis, {window: {addEventListener: (type: string, listener: (event: unknown) => void) => (listeners[type] = listener)}});
   const url = 'https://c.example.com:4318/v1/logs';
-  const h = startReactNativeSdk({serviceName: 'shop', exportConfig: {logs: {url, headers: {'x-api-key': 'k'}}}, traceRatio: 0});
+  const h = startReactNativeSdk({serviceName: 'shop', exportConfig: {logs: {url, headers: {'x-api-key': 'k'}}}, traceRatio: 0, instrumentations: [new ErrorsInstrumentation()]});
   h.tracerProvider.getTracer('t').startSpan('s').end();
   listeners.error!({error: new TypeError('boom')});
   await h.forceFlush();
@@ -234,7 +236,7 @@ function fakeBrowser() {
 test('shutdown() sends what was queued, then stops: no spans, metrics, traceparent or stored session', async () => {
   fakeBrowser();
   const url = 'https://c.example.com/v1/';
-  const h = startReactNativeSdk({serviceName: 'shop', propagateTraceHeaderCorsUrls: ['https://api.example.com/*'],
+  const h = startReactNativeSdk({serviceName: 'shop', propagateTraceHeaderCorsUrls: ['https://api.example.com/*'], instrumentations: [new NetworkInstrumentation()],
     exportConfig: {traces: {url: url + 'traces'}, logs: {url: url + 'logs'}, metrics: {url: url + 'metrics'}}});
   const adds = metrics.getMeter('cart').createCounter('adds');
   h.tracerProvider.getTracer('t').startSpan('queued').end();
@@ -329,7 +331,7 @@ test('session ids are uppercase v4 UUIDs, as on Android and iOS', () => {
 
 test('fetch: one client span per request, none for our own exports', async () => {
   const exporter = new InMemorySpanExporter();
-  const h = startReactNativeSdk({...CONFIG, spanProcessors: [new SimpleSpanProcessor({exporter})]});
+  const h = startReactNativeSdk({...CONFIG, spanProcessors: [new SimpleSpanProcessor({exporter})], instrumentations: [new NetworkInstrumentation()]});
   await fetch('https://api.example.com/orders');
   await h.forceFlush();
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['https://api.example.com/orders', CONFIG.exportConfig.traces.url]);
@@ -341,6 +343,7 @@ test('ignored URLs get no span; only propagation targets get a traceparent', asy
     ...CONFIG,
     ignoreUrls: ['https://ads.example.com/*'],
     propagateTraceHeaderCorsUrls: ['https://api.example.com/*'],
+    instrumentations: [new NetworkInstrumentation()],
   });
   const exported = jest.spyOn(h.tracerProvider.getTracer('t').constructor.prototype, 'startSpan');
   for (const host of ['ads', 'api', 'cdn']) await fetch(`https://${host}.example.com/a`);

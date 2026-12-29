@@ -1,0 +1,41 @@
+{
+  "overrides": [
+    {
+      "files": [
+        "src/sdk/**",
+        "src/handoff/**",
+        "src/native/**",
+        "src/context/**",
+        "src/internal/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../*/*",
+                  "!../sdk/*",
+                  "!../handoff/*",
+                  "!../native/*",
+                  "!../context/*",
+                  "!../internal/*"
+                ],
+                "message": "The core must not import a feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/**/*.test.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ]
+}
