@@ -2,6 +2,7 @@ import {expect} from 'e2e';
 import {appExit, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
 
 const STORED_IN_1970 = '1000';
+const FREEZE_REPORTED_MS = 8_000;
 
 for (const name of ['crash-android-next-launch', 'crash-android-after-js-error', 'crash-ios-next-launch', 'crash-ios-mach', 'crash-ios-signal'])
   test(name, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
@@ -42,5 +43,24 @@ test('crash-ios-at-launch', {platforms: ['ios']}, async ({app, screen, collector
       await expect.poll(() => collector.received(), {timeout: 15_000}).toBeGreaterThan(1);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
+  });
+});
+
+test('freeze-ios', {platforms: ['ios']}, async ({app, screen, collector, target}) => {
+  await expectScenario('freeze-ios', target, {app, screen, collector}, {
+    afterBegin: () => collector.refuse(503, Infinity),
+    afterTap: async () => {
+      await wait(FREEZE_REPORTED_MS);
+      await app.restart();
+      await collector.refuse(503, 0);
+    },
+    crashes: true,
+    afterDone: () => wait(DUPLICATE_OR_LEFTOVER_MS),
+  });
+});
+
+test('freeze-ios-ignored', {platforms: ['ios']}, async ({app, screen, collector, device, target}) => {
+  await expectScenario('freeze-ios-ignored', target, {app, screen, collector}, {
+    afterTap: () => goAwayAndBack(device, screen, target, () => wait(9_000)),
   });
 });

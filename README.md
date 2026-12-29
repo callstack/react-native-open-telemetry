@@ -478,6 +478,20 @@ A fatal JS error is exported once, as the `exception` record above. An app close
 
 It runs next to Sentry and Firebase Crashlytics: each gets its own report.
 
+### App freezes
+
+On iOS, when the main thread is stuck for 5 seconds, so the app doesn't react to touches, one `device.anr` log record with the severity `ERROR` is exported. Like crashes, it needs a `logs` url and `diskBuffering`, and there is nothing to turn on.
+
+| | |
+| --- | --- |
+| `exception.type` | `anr` |
+| `exception.message` | `Hang detected at MyApp + 3950136`: the first frame that isn't in an iOS library, so it can also name a framework inside your app, such as `React` |
+| `exception.stacktrace` | what the main thread was doing after 5 seconds; its frames are addresses, so symbolicate it with your app's dSYMs, whose UUIDs are listed under `Binary Images` |
+
+The record is stored while the app is still frozen, so it survives if the user or the system then closes the app. A freeze that lasts longer is still one record, and its time is when the freeze began.
+
+Not reported: freezes in the background, freezes while a debugger is attached, and a busy JS thread, because the main thread still reacts. Android freezes are not reported yet.
+
 ### App start
 
 How long do people wait for your app? The native part is measured for you. Only you know when *your* app is ready, so you say when:
@@ -618,7 +632,7 @@ const onWithdraw = () => sdk?.shutdown();
 
 * how long the app took to start, and when it goes to the background and comes back
 * requests made by native code: all `URLSession` requests on iOS, only the clients you wrapped on Android
-* native crashes
+* native crashes, and app freezes on iOS
 * the spans, logs and metrics you record in native code yourself
 * with each of them, a random `session.id`, and the device model, OS and app version
 
@@ -626,7 +640,7 @@ Nothing from JS is collected until you start it: no spans, logs, metrics, errors
 
 **To collect nothing before consent**, start native only when the answer stored on an earlier launch is yes. Store it where native code can read it, such as `SharedPreferences` or `UserDefaults`. When the user first agrees, JS starts native too, so give it the full config. That launch has no native [app start](#app-start) spans; later ones do.
 
-`shutdown()` stops everything, in JS and native code: spans, logs, metrics, crash reports and the `traceparent` header on requests.
+`shutdown()` stops everything, in JS and native code: spans, logs, metrics, crash and freeze reports and the `traceparent` header on requests.
 
 * **What was queued is sent first.** What can't be sent then is deleted from the device. This can take a few seconds; if the app is closed before the promise resolves, the rest stays [stored](#offline) and is sent the next time the SDK starts.
 * **Call it from JS.** Native code has no `shutdown()` of its own yet.
