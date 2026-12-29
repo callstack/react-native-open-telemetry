@@ -1,12 +1,19 @@
 import Foundation
 import OpenTelemetryApi
+import OpenTelemetryProtocolExporterCommon
 
 package let everyUrl = ["*"]
 
 package struct SignalExport {
   let url: String
   let headers: [String: String]
-  package init(url: String, headers: [String: String]) { self.url = url; self.headers = headers }
+  let timeout: TimeInterval
+  let compression: String
+  var configuration: OtlpConfiguration { .init(timeout: timeout, compression: compression == "none" ? .none : .gzip) }
+  package init(url: String, headers: [String: String], timeout: TimeInterval?, compression: String?) {
+    self.url = url; self.headers = headers
+    self.timeout = timeout ?? 10; self.compression = compression ?? "gzip"
+  }
 }
 
 package struct CoreConfig {

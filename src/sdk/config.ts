@@ -4,20 +4,25 @@ import type {LogRecordLimits, LogRecordProcessor} from '@opentelemetry/sdk-logs'
 import type {ViewOptions} from '@opentelemetry/sdk-metrics';
 import type {Sampler, SpanLimits, SpanProcessor} from '@opentelemetry/sdk-trace';
 
-export interface SignalExport {
-  url: string;
+export interface ExportOptions {
   headers?: Record<string, string>;
+  timeoutMillis?: number;
+  compression?: 'gzip' | 'none';
 }
 
-export interface ExportConfig {
-  headers?: Record<string, string>;
+export interface SignalExport extends ExportOptions {
+  url: string;
+}
+
+export interface ExportConfig extends ExportOptions {
   traces?: SignalExport;
   logs?: SignalExport;
   metrics?: SignalExport;
 }
 
-export function signals({headers, traces, logs, metrics}: ExportConfig = {}): Omit<ExportConfig, 'headers'> {
-  const on = (signal?: SignalExport) => (signal?.url ? {url: signal.url, headers: {...headers, ...signal.headers}} : undefined);
+export function signals({traces, logs, metrics, ...shared}: ExportConfig = {}): Pick<ExportConfig, 'traces' | 'logs' | 'metrics'> {
+  const on = (signal?: SignalExport) =>
+    signal?.url ? {...shared, ...signal, headers: {...shared.headers, ...signal.headers}} : undefined;
   return {traces: on(traces), logs: on(logs), metrics: on(metrics)};
 }
 

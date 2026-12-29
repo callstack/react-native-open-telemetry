@@ -26,7 +26,7 @@ export interface SeamMetric {
   points: SeamPoint[];
 }
 export interface SeamScopeMetrics { scope: SeamScope; metrics: SeamMetric[] }
-export interface SeamSignal { url: string; headers: SeamAttribute[] }
+export interface SeamSignal { url: string; headers: SeamAttribute[]; timeoutMillis?: number; compression?: string }
 export interface SeamConfig {
   serviceName: string; serviceVersion?: string; resourceAttributes: SeamAttribute[];
   traces?: SeamSignal; logs?: SeamSignal; metrics?: SeamSignal;

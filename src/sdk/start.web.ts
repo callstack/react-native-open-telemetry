@@ -8,7 +8,7 @@ import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@openteleme
 import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
 import pkg from 'react-native-open-telemetry/package.json';
 import {attachAppStart} from './appStart.web';
-import {signals, type SdkConfig, type SdkHandle} from './config';
+import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
 import {reportErrors} from './errors.web';
 import {globalAttributesProcessor} from './globalAttributes';
 import {createMeterProvider} from './metrics';
@@ -19,6 +19,8 @@ import {register, startOnce, TAG} from './shared';
 const traceIds = new RandomIdGenerator();
 const newSessionId = () =>
   traceIds.generateTraceId().replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, '$1-$2-4$3-a$4-$5').toUpperCase();
+
+const browserOptions = <T extends SignalExport>({compression: _nodeOnly, ...options}: T) => options;
 
 function isHttpUrl(url: string): boolean {
   try {
@@ -57,13 +59,13 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const {backgroundInactivityTimeout = 15 * 60_000, maxLifetime = 4 * 60 * 60_000} = testMode ? TEST_SESSION_TIMEOUTS : (session ?? {});
   const {current, end} = webSession(backgroundInactivityTimeout, maxLifetime, session?.sampleRatio ?? 1, testMode ? sequentialSessionId : newSessionId);
   const stampSession = sessionProcessor(current);
-  const logBatch = logs && new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)});
+  const logBatch = logs && new BatchLogRecordProcessor({exporter: new OTLPLogExporter(browserOptions(logs))});
   const loggerProvider = logBatch && new LoggerProvider({
     resource,
     logRecordLimits: config.logRecordLimits,
     processors: [stampSession, globalAttributesProcessor, ...(typeof logRecordProcessors === 'function' ? logRecordProcessors(logBatch) : [...logRecordProcessors, logBatch])],
   });
-  const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode, views);
+  const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(browserOptions(metrics)), resource, testMode, views);
   if (meterProvider && typeof document !== 'undefined')
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') void meterProvider.forceFlush();
@@ -78,7 +80,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
         globalAttributesProcessor,
         stampSession,
         ...spanProcessors,
-        ...(traces ? [new BatchSpanProcessor({exporter: new OTLPTraceExporter(traces)})] : []),
+        ...(traces ? [new BatchSpanProcessor({exporter: new OTLPTraceExporter(browserOptions(traces))})] : []),
       ],
     }),
     config,

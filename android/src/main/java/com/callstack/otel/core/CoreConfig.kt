@@ -2,10 +2,14 @@ package com.callstack.otel.core
 
 import io.opentelemetry.api.common.Attributes
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 val EVERY_URL = listOf("*")
 
-data class SignalExport(val url: String, val headers: Map<String, String> = emptyMap())
+class SignalExport(val url: String, val headers: Map<String, String>, timeout: Duration?, compression: String?) {
+  val timeout = timeout ?: 10.seconds
+  val compression = compression ?: "gzip"
+}
 
 data class CoreConfig(
   val serviceName: String,

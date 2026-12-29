@@ -17,7 +17,12 @@ import {noopHandle} from './noop';
 import {sessionProcessor, sessionSampler, type Session} from './session';
 import {register, startOnce, TAG} from './shared';
 
-const toSeamSignal = ({url, headers}: SignalExport): SeamSignal => ({url, headers: attrs(headers)});
+const toSeamSignal = ({url, headers, timeoutMillis, compression}: SignalExport): SeamSignal => ({
+  url,
+  headers: attrs(headers),
+  timeoutMillis,
+  compression,
+});
 
 function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
   const {traces, logs, metrics} = signals(c.exportConfig);

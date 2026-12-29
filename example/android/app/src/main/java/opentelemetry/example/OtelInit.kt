@@ -3,6 +3,7 @@ package opentelemetry.example
 import android.app.Application
 import com.callstack.otel.RNOtel
 import java.io.File
+import kotlin.time.Duration
 
 internal fun Application.startOtel() {
   if (testOption("start") == "later") return
@@ -16,11 +17,13 @@ internal fun Application.startOtel() {
     diskBuffering { enabled = testOption("disk-buffering") != "off" }
     export {
       headers = mapOf("x-api-key" to "test")
+      timeout = testOption("timeout")?.let(Duration::parse)
       traces { url = testOption("export-url") ?: "http://10.0.2.2:4318/v1/traces" }
       if (testOption("logs") != "off") logs { url = "http://10.0.2.2:4318/v1/logs" }
       if (testOption("metrics") != "off") metrics {
         url = "http://10.0.2.2:4318/v1/metrics"
         headers = mapOf("x-dataset" to "test")
+        compression = testOption("metrics-compression")
       }
     }
   }

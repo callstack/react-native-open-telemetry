@@ -53,8 +53,12 @@ class HybridOtel : HybridOtelSpec() {
     )
   }
 
-  private fun signalExport(s: SeamSignal) =
-    SignalExport(s.url, s.headers.mapNotNull { h -> h.value.asFifthOrNull()?.let { v -> h.key to v } }.toMap())
+  private fun signalExport(s: SeamSignal) = SignalExport(
+    s.url,
+    s.headers.mapNotNull { h -> h.value.asFifthOrNull()?.let { v -> h.key to v } }.toMap(),
+    s.timeoutMillis?.milliseconds,
+    s.compression,
+  )
 
   override fun handOff(spans: Array<SeamSpan>) {
     OtelCore.instance?.handOff(spans)

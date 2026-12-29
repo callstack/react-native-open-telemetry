@@ -13,6 +13,7 @@
 #include "JAttrValue.hpp"
 #include "JSeamAttribute.hpp"
 #include "SeamAttribute.hpp"
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -40,6 +41,10 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<jni::JString> url = this->getFieldValue(fieldUrl);
       static const auto fieldHeaders = clazz->getField<jni::JArrayClass<JSeamAttribute>>("headers");
       jni::local_ref<jni::JArrayClass<JSeamAttribute>> headers = this->getFieldValue(fieldHeaders);
+      static const auto fieldTimeoutMillis = clazz->getField<jni::JDouble>("timeoutMillis");
+      jni::local_ref<jni::JDouble> timeoutMillis = this->getFieldValue(fieldTimeoutMillis);
+      static const auto fieldCompression = clazz->getField<jni::JString>("compression");
+      jni::local_ref<jni::JString> compression = this->getFieldValue(fieldCompression);
       return SeamSignal(
         url->toStdString(),
         [&](auto&& __input) {
@@ -51,7 +56,9 @@ namespace margelo::nitro::callstack::otel {
             __vector.push_back(__element->toCpp());
           }
           return __vector;
-        }(headers)
+        }(headers),
+        timeoutMillis != nullptr ? std::make_optional(timeoutMillis->value()) : std::nullopt,
+        compression != nullptr ? std::make_optional(compression->toStdString()) : std::nullopt
       );
     }
 
@@ -61,7 +68,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamSignal::javaobject> fromCpp(const SeamSignal& value) {
-      using JSignature = JSeamSignal(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>);
+      using JSignature = JSeamSignal(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<jni::JDouble>, jni::alias_ref<jni::JString>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -76,7 +83,9 @@ namespace margelo::nitro::callstack::otel {
             __array->setElement(__i, *__elementJni);
           }
           return __array;
-        }(value.headers)
+        }(value.headers),
+        value.timeoutMillis.has_value() ? jni::JDouble::valueOf(value.timeoutMillis.value()) : nullptr,
+        value.compression.has_value() ? jni::make_jstring(value.compression.value()) : nullptr
       );
     }
   };

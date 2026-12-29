@@ -122,8 +122,10 @@ test('initializes native when it is not', () => {
     resourceAttributes: {'deployment.environment.name': 'prod', n: 3, dropped: [1, 'x'] as any},
     exportConfig: {
       headers: {'x-api-key': 'k', 'x-dataset': 'shared'},
+      timeoutMillis: 5_000,
+      compression: 'none',
       traces: {url: 'https://collector.example.com:4318/v1/traces'},
-      logs: {url: 'https://collector.example.com:4318/v1/logs', headers: {'x-dataset': 'errors'}},
+      logs: {url: 'https://collector.example.com:4318/v1/logs', headers: {'x-dataset': 'errors'}, timeoutMillis: 1_000, compression: 'gzip'},
       metrics: {url: 'https://collector.example.com:4318/v1/metrics'},
     },
     diskBuffering: {enabled: false},
@@ -139,14 +141,20 @@ test('initializes native when it is not', () => {
       traces: {
         url: 'https://collector.example.com:4318/v1/traces',
         headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'shared'}],
+        timeoutMillis: 5_000,
+        compression: 'none',
       },
       logs: {
         url: 'https://collector.example.com:4318/v1/logs',
         headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'errors'}],
+        timeoutMillis: 1_000,
+        compression: 'gzip',
       },
       metrics: {
         url: 'https://collector.example.com:4318/v1/metrics',
         headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'shared'}],
+        timeoutMillis: 5_000,
+        compression: 'none',
       },
       diskBuffering: false,
     },

@@ -147,7 +147,17 @@ startReactNativeSdk({
 });
 ```
 
-Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off. Each signal also takes its own `headers`, which win over the shared ones.
+Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is appended). A signal without a `url` is off.
+
+`exportConfig`, `export { }` in Kotlin and `.init(…)` in Swift take three more settings. Set them for all signals or for one, whose own value wins:
+
+| JS | Kotlin | Swift | Default |
+| --- | --- | --- | --- |
+| `headers` | `headers` | `headers` | none |
+| `timeoutMillis: 10_000` | `timeout = 10.seconds` | `timeout: 10` | 10 seconds |
+| `compression: 'gzip'` | `compression = "gzip"` | `compression: "gzip"` | `gzip`, or `none` to turn it off |
+
+`timeout` is how long one export may take. Browsers can't compress a request, so `compression` has no effect on web.
 
 If the server rejects a batch, for example because of a wrong key or path, that batch is dropped. Logcat and the Xcode console show the HTTP status. On web, the browser console shows the failed request, sometimes as a CORS error without the status.
 

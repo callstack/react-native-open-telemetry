@@ -455,6 +455,11 @@ OTel data model.
     `OTEL_EXPORTER_OTLP_<SIGNAL>_HEADERS`. Why per signal at all: some backends need a header
     on one signal only (e.g. a metrics dataset header); one shared map covers the common
     case.
+  - **Timeout and compression** follow the same precedence, and are what
+    [the specification requires](https://opentelemetry.io/docs/specs/otel/protocol/exporter/#configuration-options) next to
+    the endpoint and headers. `timeoutMillis` is the name in OTel JS, `timeout` in Java and Swift. `compression` takes the
+    specification's `gzip` and `none` as strings in all three: a Swift enum with a `none` case is read as "not set" when the option is optional. Browser
+    exporters have no compression.
   - **Metrics are cumulative.** No temporality option yet (§4.6.4).
   - v0 is unreleased, so the old `exportConfig.url` is replaced, not aliased.
 - **Web**: the same call takes exporter options, mirroring `startBrowserSdk`'s option names

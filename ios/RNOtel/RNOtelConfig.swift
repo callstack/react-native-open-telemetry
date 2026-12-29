@@ -13,21 +13,30 @@ public final class RNOtelConfig {
 
   public struct Export {
     public var headers: [String: String]
+    public var timeout: TimeInterval?
+    public var compression: String?
     public var traces: Signal?
     public var logs: Signal?
     public var metrics: Signal?
-    public init(headers: [String: String] = [:], traces: Signal? = nil, logs: Signal? = nil, metrics: Signal? = nil) {
-      self.headers = headers; self.traces = traces; self.logs = logs; self.metrics = metrics
+    public init(headers: [String: String] = [:], timeout: TimeInterval? = nil, compression: String? = nil,
+                traces: Signal? = nil, logs: Signal? = nil, metrics: Signal? = nil) {
+      self.headers = headers; self.timeout = timeout; self.compression = compression
+      self.traces = traces; self.logs = logs; self.metrics = metrics
     }
   }
 
   public struct Signal {
     public var url: String
     public var headers: [String: String]
-    public init(url: String, headers: [String: String] = [:]) { self.url = url; self.headers = headers }
+    public var timeout: TimeInterval?
+    public var compression: String?
+    public init(url: String, headers: [String: String] = [:], timeout: TimeInterval? = nil, compression: String? = nil) {
+      self.url = url; self.headers = headers; self.timeout = timeout; self.compression = compression
+    }
 
-    func toCore(shared: [String: String]) -> SignalExport? {
-      url.isEmpty ? nil : SignalExport(url: url, headers: shared.merging(headers) { _, own in own })
+    func toCore(shared: Export) -> SignalExport? {
+      url.isEmpty ? nil : SignalExport(url: url, headers: shared.headers.merging(headers) { _, own in own },
+                                       timeout: timeout ?? shared.timeout, compression: compression ?? shared.compression)
     }
   }
 
@@ -51,8 +60,8 @@ public final class RNOtelConfig {
   func toCore() -> CoreConfig {
     CoreConfig(serviceName: serviceName, serviceVersion: serviceVersion,
                resourceAttributes: resourceAttributes.mapValues { .string($0) },
-               traces: export.traces?.toCore(shared: export.headers), logs: export.logs?.toCore(shared: export.headers),
-               metrics: export.metrics?.toCore(shared: export.headers),
+               traces: export.traces?.toCore(shared: export), logs: export.logs?.toCore(shared: export),
+               metrics: export.metrics?.toCore(shared: export),
                backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime,
                sampleRatio: session.sampleRatio, traceRatio: traceRatio,
                ignoreUrls: ignoreUrls, propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls,

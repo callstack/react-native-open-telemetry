@@ -24,10 +24,12 @@ func startOtel() {
     c.session = .init(sampleRatio: testOption("session-sample-ratio").flatMap(Double.init) ?? 1)
     c.diskBuffering = .init(enabled: testOption("disk-buffering") != "off")
     c.export = .init(headers: ["x-api-key": "test"],
+                     timeout: testOption("timeout").flatMap { Double($0.dropLast()) },
                      traces: .init(url: testOption("export-url") ?? "http://localhost:4318/v1/traces"),
                      logs: testOption("logs") == "off" ? nil : .init(url: "http://localhost:4318/v1/logs"),
                      metrics: testOption("metrics") == "off"
-                       ? nil : .init(url: "http://localhost:4318/v1/metrics", headers: ["x-dataset": "test"]))
+                       ? nil : .init(url: "http://localhost:4318/v1/metrics", headers: ["x-dataset": "test"],
+                                      compression: testOption("metrics-compression")))
   }
   _ = RNOtel.tracer("opentelemetry.example")
 }

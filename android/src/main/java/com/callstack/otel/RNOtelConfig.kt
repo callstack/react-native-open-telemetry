@@ -17,8 +17,13 @@ class RNOtelConfig {
   private var session = Session()
   private var diskBuffering = DiskBuffering()
 
-  class Export {
+  open class ExportOptions {
     var headers: Map<String, String> = emptyMap()
+    var timeout: Duration? = null
+    var compression: String? = null
+  }
+
+  class Export : ExportOptions() {
     internal var traces = Signal()
       private set
     internal var logs = Signal()
@@ -39,11 +44,12 @@ class RNOtelConfig {
     }
   }
 
-  class Signal {
+  class Signal : ExportOptions() {
     var url: String = ""
-    var headers: Map<String, String> = emptyMap()
 
-    internal fun toCore(shared: Map<String, String>) = if (url.isEmpty()) null else SignalExport(url, shared + headers)
+    internal fun toCore(shared: ExportOptions) =
+      if (url.isEmpty()) null
+      else SignalExport(url, shared.headers + headers, timeout ?: shared.timeout, compression ?: shared.compression)
   }
 
   class Session {
@@ -72,9 +78,9 @@ class RNOtelConfig {
     serviceName = serviceName,
     serviceVersion = serviceVersion,
     resourceAttributes = Attributes.builder().apply { resourceAttributes.forEach { (k, v) -> put(k, v) } }.build(),
-    traces = export.traces.toCore(export.headers),
-    logs = export.logs.toCore(export.headers),
-    metrics = export.metrics.toCore(export.headers),
+    traces = export.traces.toCore(export),
+    logs = export.logs.toCore(export),
+    metrics = export.metrics.toCore(export),
     backgroundInactivityTimeout = session.backgroundInactivityTimeout,
     maxLifetime = session.maxLifetime,
     sampleRatio = session.sampleRatio,

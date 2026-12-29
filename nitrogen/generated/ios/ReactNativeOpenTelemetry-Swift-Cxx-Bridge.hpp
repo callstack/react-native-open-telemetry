@@ -201,21 +201,6 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
     return vector;
   }
   
-  // pragma MARK: std::optional<SeamSignal>
-  /**
-   * Specialized version of `std::optional<SeamSignal>`.
-   */
-  using std__optional_SeamSignal_ = std::optional<SeamSignal>;
-  inline std::optional<SeamSignal> create_std__optional_SeamSignal_(const SeamSignal& value) noexcept {
-    return std::optional<SeamSignal>(value);
-  }
-  inline bool has_value_std__optional_SeamSignal_(const std::optional<SeamSignal>& optional) noexcept {
-    return optional.has_value();
-  }
-  inline SeamSignal get_std__optional_SeamSignal_(const std::optional<SeamSignal>& optional) noexcept {
-    return optional.value();
-  }
-  
   // pragma MARK: std::optional<double>
   /**
    * Specialized version of `std::optional<double>`.
@@ -228,6 +213,21 @@ namespace margelo::nitro::callstack::otel::bridge::swift {
     return optional.has_value();
   }
   inline double get_std__optional_double_(const std::optional<double>& optional) noexcept {
+    return optional.value();
+  }
+  
+  // pragma MARK: std::optional<SeamSignal>
+  /**
+   * Specialized version of `std::optional<SeamSignal>`.
+   */
+  using std__optional_SeamSignal_ = std::optional<SeamSignal>;
+  inline std::optional<SeamSignal> create_std__optional_SeamSignal_(const SeamSignal& value) noexcept {
+    return std::optional<SeamSignal>(value);
+  }
+  inline bool has_value_std__optional_SeamSignal_(const std::optional<SeamSignal>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline SeamSignal get_std__optional_SeamSignal_(const std::optional<SeamSignal>& optional) noexcept {
     return optional.value();
   }
   

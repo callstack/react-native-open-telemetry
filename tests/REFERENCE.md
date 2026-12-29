@@ -384,7 +384,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `rich-span` | every attribute type, events, links, status, scope survive the seam |
 | `limits` | a span and a log over the limits are cut and exported with their dropped counts (iOS: only the counts of the span itself) |
 | `odd-attributes` | NaN, ±Infinity, -0, big ints, empty arrays survive the seam |
-| `export-headers` | configured export headers are sent on every request |
+| `export-headers` | configured export headers are sent on every request; also run with a 2 s timeout and metrics without compression: an unanswered export is given up and sent again |
 | `cross-js-to-native` | a native span started from JS is a child of the JS span |
 | `cross-native-to-js` | a JS span started under a native span's context is its child |
 | `collector-down` | app never blocks; spans arrive exactly once when the collector is back |

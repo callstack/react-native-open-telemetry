@@ -4,7 +4,8 @@ import ReactNativeOpenTelemetryCore
 
 private func signalExport(_ s: SeamSignal) -> SignalExport {
   SignalExport(url: s.url, headers: Dictionary(s.headers.compactMap { h in h.value.asType(String.self).map { (h.key, $0) } },
-                                               uniquingKeysWith: { _, last in last }))
+                                               uniquingKeysWith: { _, last in last }),
+               timeout: s.timeoutMillis.map { $0 / 1000 }, compression: s.compression)
 }
 
 class HybridOtel: HybridOtelSpec {

@@ -18,13 +18,25 @@ public extension SeamSignal {
   /**
    * Create a new instance of `SeamSignal`.
    */
-  init(url: String, headers: [SeamAttribute]) {
+  init(url: String, headers: [SeamAttribute], timeoutMillis: Double?, compression: String?) {
     self.init(std.string(url), { () -> bridge.std__vector_SeamAttribute_ in
       var __vector = bridge.create_std__vector_SeamAttribute_(headers.count)
       for __item in headers {
         __vector.push_back(__item)
       }
       return __vector
+    }(), { () -> bridge.std__optional_double_ in
+      if let __unwrappedValue = timeoutMillis {
+        return bridge.create_std__optional_double_(__unwrappedValue)
+      } else {
+        return .init()
+      }
+    }(), { () -> bridge.std__optional_std__string_ in
+      if let __unwrappedValue = compression {
+        return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
+      } else {
+        return .init()
+      }
     }())
   }
 
@@ -36,5 +48,29 @@ public extension SeamSignal {
   @inline(__always)
   var headers: [SeamAttribute] {
     return self.__headers.map({ __item in __item })
+  }
+  
+  @inline(__always)
+  var timeoutMillis: Double? {
+    return { () -> Double? in
+      if bridge.has_value_std__optional_double_(self.__timeoutMillis) {
+        let __unwrapped = bridge.get_std__optional_double_(self.__timeoutMillis)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var compression: String? {
+    return { () -> String? in
+      if bridge.has_value_std__optional_std__string_(self.__compression) {
+        let __unwrapped = bridge.get_std__optional_std__string_(self.__compression)
+        return String(__unwrapped)
+      } else {
+        return nil
+      }
+    }()
   }
 }
