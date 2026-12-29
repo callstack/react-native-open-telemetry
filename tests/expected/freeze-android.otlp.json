@@ -1,0 +1,64 @@
+{
+  "resourceSpans": [],
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "react-native-open-telemetry/anr"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "now",
+              "severityNumber": 17,
+              "attributes": [
+                {
+                  "key": "exception.message",
+                  "value": {
+                    "stringValue": "Input dispatching timed out"
+                  }
+                },
+                {
+                  "key": "exception.stacktrace",
+                  "value": {
+                    "stringValue": "stack of the main thread"
+                  }
+                },
+                {
+                  "key": "exception.type",
+                  "value": {
+                    "stringValue": "anr"
+                  }
+                },
+                {
+                  "key": "process.pid",
+                  "value": {
+                    "stringValue": "measured"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "observedTimeUnixNano": "now",
+              "eventName": "device.anr"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

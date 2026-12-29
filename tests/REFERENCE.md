@@ -184,6 +184,10 @@ On Android:
 
 ## App freezes
 
+- `freeze-android` taps while the main thread sleeps for 9 s, because Android reports a freeze only when input is waiting. The app then changes session,
+  and the relaunch ends it for another reason than the freeze.
+- `freeze-android-ignored` sends a broadcast to the receiver of AndroidX's `profileinstaller`, which every React Native app has. Android waits 10 s for it, then closes the app.
+  The span recorded after the relaunch proves that the app reports again.
 - `freeze-ios` refuses every export until the frozen app is closed, so the record must come from the disk. In test mode a log batch waits 120 s,
   so it is there only when the freeze flushes it. KSCrash's own hang report would arrive after the relaunch too, as an `app.crash`.
 - `freeze-ios-ignored` holds a background task, because iOS would otherwise suspend the app. Its expected file is empty.
@@ -435,6 +439,8 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `crash-android-unreportable` | the app still closes when the crash cannot be reported |
 | `crash-ios-at-launch` | two crashes in a row, the second at launch, keep their own sessions and versions |
 | `crash-ios-next-launch`, `crash-ios-mach`, `crash-ios-signal` | a native crash is one `app.crash` log record on the next launch, with the session and resource of the launch that crashed |
+| `freeze-android` | a freeze the app recovered from is one `device.anr` log record on the next launch, with the main thread's stack and the session and resource of the freeze, not of the exit |
+| `freeze-android-ignored` | a freeze in the background, for which Android closes the app, is not reported |
 | `freeze-ios` | a frozen main thread is one `device.anr` log record, stored while the app is still frozen, and closing the app then is not a crash |
 | `freeze-ios-ignored` | a 4 s freeze and a 7 s freeze in the background are not reported |
 | `metrics-js` | every kind of JS instrument is exported with its values, unit, attributes, buckets and scope |
