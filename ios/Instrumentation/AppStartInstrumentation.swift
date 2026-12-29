@@ -45,27 +45,24 @@ private struct GlobalTracerProvider: TracerProvider {
   }
 }
 
-package final class AppStart {
-  private let ids: ReservedIds
-  private let tracerProvider: TracerProviderSdk
-  private let sampler: any Sampler
-  private var reservedContext: SpanContext?
-  package var spanContext: SpanContext? { OpenTelemetry.instance.tracerProvider is GlobalTracerProvider ? reservedContext : nil }
+public final class AppStartInstrumentation: RNOtelInstrumentation {
+  public let name = "app-start"
+  private nonisolated(unsafe) static var reservedContext: SpanContext?
+  package static var spanContext: SpanContext? { OpenTelemetry.instance.tracerProvider is GlobalTracerProvider ? reservedContext : nil }
 
-  init(provider: TracerProviderBuilder, ids: any IdGenerator, sampler: any Sampler) {
-    self.ids = ReservedIds(ids)
-    self.sampler = sampler
-    tracerProvider = provider.with(idGenerator: self.ids).build()
-  }
+  public init() {}
 
-  package func install(appTracerProvider: any TracerProvider) {
+  public func install() {
+    guard let core = OtelCore.instance else { return }
+    let ids = ReservedIds(core.appStartIds)
+    let tracerProvider = core.tracerProviderBuilder.with(idGenerator: ids).build()
     guard OpenTelemetry.instance.tracerProvider is DefaultTracerProvider else { return }
-    OpenTelemetry.registerTracerProvider(tracerProvider: GlobalTracerProvider(lifecycle: tracerProvider, app: appTracerProvider))
+    OpenTelemetry.registerTracerProvider(tracerProvider: GlobalTracerProvider(lifecycle: tracerProvider, app: core.tracerProvider))
     let launchMissed = UIApplication.shared.applicationState == .active
     MincoreLaunchInstrumentation.install()
     if launchMissed { return }
-    let decision = sampler.shouldSample(parentContext: nil, traceId: ids.traceId, name: "app.start", kind: .internal, attributes: [:], parentLinks: [])
-    reservedContext = SpanContext.create(traceId: ids.traceId, spanId: ids.spanId, traceFlags: TraceFlags().settingIsSampled(decision.isSampled),
+    let decision = core.sampler.shouldSample(parentContext: nil, traceId: ids.traceId, name: "app.start", kind: .internal, attributes: [:], parentLinks: [])
+    Self.reservedContext = SpanContext.create(traceId: ids.traceId, spanId: ids.spanId, traceFlags: TraceFlags().settingIsSampled(decision.isSampled),
                                          traceState: TraceState())
   }
 

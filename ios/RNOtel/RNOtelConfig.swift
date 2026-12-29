@@ -8,6 +8,7 @@ public final class RNOtelConfig {
   public var traceRatio = 1.0
   public var ignoreUrls: [String] = []
   public var propagateTraceHeaderCorsUrls = everyUrl
+  public var instrumentations: [any RNOtelInstrumentation] = []
   public var export = Export()
   public var session = Session()
   public var diskBuffering = DiskBuffering()

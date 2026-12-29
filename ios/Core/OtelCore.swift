@@ -3,7 +3,6 @@ import OpenTelemetryApi
 import OpenTelemetryProtocolExporterHttp
 import OpenTelemetrySdk
 import ResourceExtension
-import URLSessionInstrumentation
 
 final class SequentialIds: IdGenerator, @unchecked Sendable {
   private let prefix: String
@@ -54,9 +53,12 @@ private final class LazyExporter: SpanExporter, @unchecked Sendable {
 package final class OtelCore {
   package let resource: Resource
   let tracerProvider: TracerProviderSdk
-  package let appStart: AppStart
-  private let network: URLSessionInstrumentation
-  private var appHang: AppHangInstrumentation?
+  let config: CoreConfig
+  let instrumentations: [any RNOtelInstrumentation]
+  let sampler: any Sampler
+  let tracerProviderBuilder: TracerProviderBuilder
+  let appStartIds: any IdGenerator
+  var logProcessor: BatchLogRecordProcessor? { logs?.processor }
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
   private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter, provider: LoggerProviderSdk)?
@@ -65,7 +67,9 @@ package final class OtelCore {
   private let jsMetrics = DispatchQueue(label: "RNOtel JS metrics", qos: .utility)
   var meterProvider: MeterProviderSdk? { metrics?.provider }
 
-  init(config: CoreConfig, testMode: Bool = false, distroVersion: String = "unknown") {
+  init(config: CoreConfig, instrumentations: [any RNOtelInstrumentation], testMode: Bool = false, distroVersion: String = "unknown") {
+    self.config = config
+    self.instrumentations = instrumentations
     var attrs = platformAttributes.merging(config.resourceAttributes) { $1 }
     attrs["service.name"] = .string(config.serviceName)
     if let v = config.serviceVersion { attrs["service.version"] = .string(v) }
@@ -111,17 +115,13 @@ package final class OtelCore {
         .registerView(selector: InstrumentSelector.builder().build(), view: View.builder().build())
         .setResource(resource: resource).setExemplarFilter(exemplarFilter: AlwaysOffFilter()).build(), exporter)
     }
-    let sampler = Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio)))
+    sampler = Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio)))
     var b = TracerProviderBuilder().with(resource: resource).with(sampler: sampler)
       .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions)
     if let spans { b = b.add(spanProcessor: spans.processor) }
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
-    appStart = AppStart(provider: b, ids: testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator(), sampler: sampler)
-    if config.diskBuffering, let logs, let folder = try? createBufferFolder("crashes") {
-      CrashReporting.start(in: folder, processor: logs.processor, resource: resource, sessions: sessions)
-      appHang = AppHangInstrumentation(loggerProvider: logs.provider)
-    }
-    network = traceNetwork(tracerProvider.get(instrumentationName: "NSURLSession", instrumentationVersion: "1.0.0"), config: config)
+    tracerProviderBuilder = b
+    appStartIds = testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator()
   }
 
   package func handOff(_ ended: [ReadableSpan]) {
@@ -172,7 +172,7 @@ package final class OtelCore {
   package private(set) static var instance: OtelCore?
 
   @discardableResult
-  package static func initialize(_ config: CoreConfig?, testMode: Bool = false, distroVersion: String = "unknown") -> InitResult {
+  package static func initialize(_ config: CoreConfig?, instrumentations: [any RNOtelInstrumentation], testMode: Bool = false, distroVersion: String = "unknown") -> InitResult {
     lock.withLock {
       if var s = state { s.alreadyInitialized = true; return s }
       guard let config else { return InitResult(alreadyInitialized: false, testMode: testMode, error: "not initialized: no config") }
@@ -182,7 +182,7 @@ package final class OtelCore {
       let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
                               ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls,
                               logs: config.logs != nil, metrics: config.metrics != nil, deltaMetrics: config.deltaMetrics)
-      if err == nil { instance = OtelCore(config: config, testMode: testMode, distroVersion: distroVersion) }
+      if err == nil { instance = OtelCore(config: config, instrumentations: instrumentations, testMode: testMode, distroVersion: distroVersion) }
       state = result
       return result
     }

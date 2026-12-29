@@ -10,7 +10,7 @@ private func signalExport(_ s: SeamSignal) -> SignalExport {
 
 class HybridOtel: HybridOtelSpec {
   func initialize(config: SeamConfig?) throws -> SeamInitResult {
-    CrashReporting.jsReportedFatalError = false
+    CrashInstrumentation.jsReportedFatalError = false
     let r = RNOtel.initialize(config.map {
       CoreConfig(serviceName: $0.serviceName, serviceVersion: $0.serviceVersion,
                  resourceAttributes: attributes(of: $0.resourceAttributes), traces: $0.traces.map(signalExport), logs: $0.logs.map(signalExport),
@@ -20,7 +20,8 @@ class HybridOtel: HybridOtelSpec {
                  sampleRatio: $0.sampleRatio ?? 1, traceRatio: $0.traceRatio ?? 1,
                  ignoreUrls: $0.ignoreUrls ?? [], propagateTraceHeaderCorsUrls: $0.propagateTraceHeaderCorsUrls ?? everyUrl,
                  diskBuffering: $0.diskBuffering ?? true)
-    })
+    }, instrumentations: ([LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), NetworkInstrumentation()] as [any RNOtelInstrumentation])
+      .filter { (config?.instrumentations ?? []).contains($0.name) })
     return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: r.traceRatio,
                           ignoreUrls: r.ignoreUrls, propagateTraceHeaderCorsUrls: r.propagateTraceHeaderCorsUrls,
                           logs: r.logs, metrics: r.metrics, deltaMetrics: r.deltaMetrics, error: r.error)
@@ -42,7 +43,7 @@ class HybridOtel: HybridOtelSpec {
   }
 
   func flushSync(timeoutMs: Double) throws {
-    CrashReporting.jsReportedFatalError = true
+    CrashInstrumentation.jsReportedFatalError = true
     OtelCore.instance?.flush(timeoutMs: timeoutMs)
   }
 
@@ -52,9 +53,9 @@ class HybridOtel: HybridOtelSpec {
   }
 
   func getAppStart() throws -> SeamAppStart? {
-    guard let core = OtelCore.instance, !AppStart.startedInBackground, !core.sessions.leftForeground else { return nil }
-    return SeamAppStart(startTime: AppStart.startTime.timeIntervalSince1970 * 1000,
-                        spanContext: core.appStart.spanContext.map {
+    guard let core = OtelCore.instance, !AppStartInstrumentation.startedInBackground, !core.sessions.leftForeground else { return nil }
+    return SeamAppStart(startTime: AppStartInstrumentation.startTime.timeIntervalSince1970 * 1000,
+                        spanContext: AppStartInstrumentation.spanContext.map {
                           SeamSpanContext(traceId: $0.traceId.hexString, spanId: $0.spanId.hexString,
                                           traceFlags: Double($0.traceFlags.byte), traceState: nil)
                         })

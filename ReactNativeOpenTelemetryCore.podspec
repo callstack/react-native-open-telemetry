@@ -30,7 +30,7 @@ Pod::Spec.new do |s|
   s.source       = { :git => "https://github.com/callstack/react-native-open-telemetry.git", :tag => "#{s.version}" }
   s.swift_version = "5.0"
 
-  s.source_files = ["ios/Core/**/*.swift", "ios/RNOtel/**/*.swift"]
+  s.source_files = ["ios/Core/**/*.swift", "ios/Instrumentation/**/*.swift", "ios/RNOtel/**/*.swift"]
 
   s.pod_target_xcconfig = {
     'OTHER_SWIFT_FLAGS' => '$(inherited) -package-name ReactNativeOpenTelemetry',

@@ -7,11 +7,15 @@ import OpenTelemetrySdk
 private let checksIn5Seconds = 19
 private let maxFrames = 200
 
-final class AppHangInstrumentation {
+public final class AnrInstrumentation: RNOtelInstrumentation {
+  public let name = "anr"
   private var observer: Any?
 
-  init(loggerProvider: LoggerProvider) {
-    let logger = loggerProvider.get(instrumentationScopeName: "\(distroName)/anr")
+  public init() {}
+
+  public func install() {
+    guard installCrashReporter() else { return }
+    let logger = RNOtel.logger("\(distroName)/\(name)")
     var checks = 0
     observer = KSCrash.shared.addHangObserver { change, start, now in
       checks = change == .updated ? checks + 1 : 0
@@ -23,7 +27,7 @@ final class AppHangInstrumentation {
 
   private static var isAppVisible: Bool {
     let state = AppStateTracker.shared.transitionState
-    let neverOpened = AppStart.startedInBackground && state.rawValue <= AppTransitionState.launching.rawValue
+    let neverOpened = AppStartInstrumentation.startedInBackground && state.rawValue <= AppTransitionState.launching.rawValue
     return state.isUserPerceptible() && !neverOpened
   }
 
