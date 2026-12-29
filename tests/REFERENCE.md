@@ -178,7 +178,7 @@ On Android:
 - `crash-android-unreportable` throws an exception whose message cannot be read, so upstream's handler fails. The app must still close: if
   the previous handler is not called, it freezes. A full heap does the same, but not every time.
 - `crash-android-cpp` throws a C++ exception on its own thread. `normalize.ts` pins its stack to `stack with build IDs` only when a frame of
-  `libTestNative.so` has one. The poll skips `launches`, because the running app has its own launch stored there.
+  `libTestNative.so` has one. The first relaunch can neither store nor send the crash, so the second one must report it. The poll skips `launches`, because the running app has its own launch stored there.
 - `crash-android-after-js-error` handles a fatal JS error in the app's own `ErrorUtils` handler, then crashes natively. Both are reported.
 - TestNative crashes one second after the tap, because the e2e tool fails a tap that closes the app at once.
 

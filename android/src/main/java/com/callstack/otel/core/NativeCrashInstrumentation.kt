@@ -57,7 +57,7 @@ internal class NativeCrashInstrumentation : AndroidInstrumentation {
 
   @RequiresApi(Build.VERSION_CODES.R)
   private fun tombstoneOf(crash: ApplicationExitInfo): Tombstone? = try {
-    crash.traceInputStream?.use(TombstoneDecoder::decode)
+    crash.traceInputStream?.use(TombstoneDecoder::decode)?.takeIf { it.hasSignal() }
   } catch (e: Exception) {
     Log.w("RNOtel", "a native crash is reported without its stack", e)
     null
@@ -69,11 +69,12 @@ internal class NativeCrashInstrumentation : AndroidInstrumentation {
   private fun stackOf(tombstone: Tombstone) = buildString {
     val thread = tombstone.threads[tombstone.tid]
     val signal = tombstone.signal
+    val faultAddress = if (signal.hasFaultAddress) "0x%x".format(Locale.ROOT, signal.faultAddress) else "--------"
     appendLine(NDK_STACK_HEADER)
     appendLine("Build fingerprint: '${tombstone.buildFingerprint}'")
     appendLine("ABI: '${tombstone.arch.name.lowercase()}'")
     appendLine("pid: ${tombstone.pid}, tid: ${tombstone.tid}, name: ${thread?.name}")
-    appendLine("signal ${signal.number} (${signal.name}), code ${signal.code} (${signal.codeName}), fault addr 0x${signal.faultAddress.toString(16)}")
+    appendLine("signal ${signal.number} (${signal.name}), code ${signal.code} (${signal.codeName}), fault addr $faultAddress")
     appendLine("backtrace:")
     thread?.backtrace?.forEachIndexed { i, frame ->
       append("      #%02d pc %016x  %s".format(Locale.ROOT, i, frame.relPc, frame.fileName))

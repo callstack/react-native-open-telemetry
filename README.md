@@ -472,7 +472,7 @@ With a `logs` url set, a crash in native code is stored on the device and export
 | `exception.message` | `cart is empty`, or for C and C++ the reason: `null pointer dereference` | `MyApp/Cart.swift:42: Fatal error: cart is empty` |
 | `exception.stacktrace` | the Java stack trace; if you shrink your app with R8, retrace it with your `mapping.txt`. For C and C++ see [below](#c-and-c-crashes-on-android) | a crash report in Apple's format; its frames are addresses, so symbolicate it with your app's dSYMs, whose UUIDs are listed under `Binary Images` |
 | Also | `thread.id`, `thread.name`, `battery.percent`, `heap.free`, `storage.free`; for C and C++ `process.pid` | |
-| Kept until the next start | about 10 MB of crashes | the last 5 crashes |
+| Kept until the next start | about 10 MB of crashes; C and C++ crashes are kept by Android, which by default remembers the last 16 times the app closed | the last 5 crashes |
 
 A fatal JS error is exported once, as the `exception` record above. An app closed by the user or stopped by the system, for example for using too much memory, is not a crash. On Android, an `OutOfMemoryError` that leaves no memory to write the record is not reported. Crashes wait for the next start however long it takes; from then on they are sent like other logs, for up to 18 hours. They are part of what is stored [offline](#offline), so turning `diskBuffering` off also turns them off.
 
@@ -482,7 +482,7 @@ It runs next to Sentry and Firebase Crashlytics: each gets its own report.
 
 These reports come from Android itself, which records why an app closed. Android 12 and later also keep the stack. Android 11 doesn't, so the record has only the signal and the time. Android keeps a limited number of reports for all apps on the device, so a crash can also arrive without its stack on newer versions.
 
-The stack lists addresses. To turn them into function names and line numbers, save `exception.stacktrace` to a file and run [`ndk-stack`](https://developer.android.com/ndk/guides/ndk-stack) from the Android NDK, with the libraries of that build before they were stripped:
+The stack lists addresses. To turn them into function names and line numbers, save `exception.stacktrace` (or `exception.stacktrace.original`, if your Collector [symbolicates](#readable-js-stack-traces) JS errors) to a file and run [`ndk-stack`](https://developer.android.com/ndk/guides/ndk-stack) from the Android NDK, with the libraries of that build before they were stripped:
 
 ```sh
 ndk-stack -sym android/app/build/intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib/arm64-v8a -i crash.txt

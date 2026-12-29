@@ -33,8 +33,8 @@ internal class Launches(bufferDir: File, private val resource: Resource) {
       val pid = record.getAttribute(PROCESS_PID)
       val launch = find(pid, record.timestampEpochNanos) ?: return@addLogRecordProcessor
       record.setAllAttributes(launch.attributes)
-      logs.export(listOf(CrashOfLaunch(record.toLogRecordData(), launch.resource)))
-      forget(pid, record.timestampEpochNanos)
+      val stored = logs.export(listOf(CrashOfLaunch(record.toLogRecordData(), launch.resource)))
+      if (stored.join(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS).isSuccess) forget(pid, record.timestampEpochNanos)
     }.build()
 
   @Synchronized private fun store(launch: LogRecordData) {

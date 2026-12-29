@@ -11,6 +11,14 @@ for (const name of ['crash-android-next-launch', 'crash-android-after-js-error',
         if (['crash-android-next-launch', 'crash-android-cpp'].includes(name)) await goAwayAndBack(device, screen, target);
         await appExit(device, target);
         if (platformOf(target) === 'android' && name !== 'crash-android-cpp') inStorage(device, target, `cd crashes && mv * ${STORED_IN_1970}`);
+        if (name === 'crash-android-cpp') {
+          await collector.refuse(503, Infinity);
+          inStorage(device, target, 'rm -rf logs && touch logs');
+          await relaunchAsNewVersion(app, device, target);
+          await wait(DUPLICATE_OR_LEFTOVER_MS);
+          inStorage(device, target, 'rm logs');
+          await collector.refuse(503, 0);
+        }
         await relaunchAsNewVersion(app, device, target);
       },
       crashes: true,
