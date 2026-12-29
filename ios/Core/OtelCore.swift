@@ -27,6 +27,10 @@ private let platformAttributes: [String: AttributeValue] = {
   return attributes
 }()
 
+private let deltaExceptObservableCounters = AggregationTemporalitySelector {
+  $0 == .observableCounter ? .cumulative : AggregationTemporality.deltaPreferred().getAggregationTemporality(for: $0)
+}
+
 private final class LazyExporter: SpanExporter, @unchecked Sendable {
   private let lock = NSLock()
   private var built: OtlpHttpTraceExporter?
@@ -79,7 +83,7 @@ package final class OtelCore {
         }
       }
       let exporter: SpanExporter = folder.map { BufferedSpanExporter(folder: $0, http: http) } ?? http
-      spans = (BatchSpanProcessor(spanExporter: exporter, scheduleDelay: scheduleDelay), exporter)
+      spans = (BatchSpanProcessor(spanExporter: exporter, scheduleDelay: scheduleDelay, exportTimeout: traces.timeout), exporter)
     }
     sessions = SessionTracker(backgroundInactivityTimeout: testMode ? 2 : config.backgroundInactivityTimeout ?? 15 * 60,
                               maxLifetime: testMode ? 30 : config.maxLifetime ?? 4 * 60 * 60,
@@ -89,7 +93,7 @@ package final class OtelCore {
       let http = OtlpHttpLogExporter(endpoint: url, config: export.configuration, httpClient: OtlpClient(signal: "logs"), envVarHeaders: export.headers.map { ($0.key, $0.value) },
                                      requeueOnFailure: folder == nil)
       let exporter: LogRecordExporter = folder.map { BufferedLogExporter(folder: $0, http: http) } ?? http
-      let processor = BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay)
+      let processor = BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay, exportTimeout: export.timeout)
       logs = (processor, exporter, LoggerProviderBuilder().with(resource: resource)
         .with(processors: [StampLogs(sessions: sessions, next: processor)])
         .build())
@@ -98,7 +102,7 @@ package final class OtelCore {
       let folder = config.diskBuffering ? try? createBufferFolder("metrics") : nil
       let http = OtlpHttpMetricExporter(endpoint: url, config: export.configuration,
                                         aggregationTemporalitySelector: config.deltaMetrics
-                                          ? AggregationTemporality.deltaPreferred() : AggregationTemporality.alwaysCumulative(),
+                                          ? deltaExceptObservableCounters : AggregationTemporality.alwaysCumulative(),
                                         httpClient: OtlpClient(signal: "metrics"), envVarHeaders: export.headers.map { ($0.key, $0.value) },
                                         requeueOnFailure: false)
       let exporter: MetricExporter = folder.map { BufferedMetricExporter(folder: $0, http: http) } ?? http

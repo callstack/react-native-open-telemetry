@@ -26,7 +26,14 @@ export interface ExportConfig extends ExportOptions {
 
 export function signals({traces, logs, metrics, ...shared}: ExportConfig = {}): Pick<ExportConfig, 'traces' | 'logs' | 'metrics'> {
   const on = <T extends SignalExport>(signal?: T) =>
-    signal?.url ? {...shared, ...signal, headers: {...shared.headers, ...signal.headers}} : undefined;
+    signal?.url
+      ? {
+          ...signal,
+          headers: {...shared.headers, ...signal.headers},
+          timeoutMillis: signal.timeoutMillis ?? shared.timeoutMillis,
+          compression: signal.compression ?? shared.compression,
+        }
+      : undefined;
   return {traces: on(traces), logs: on(logs), metrics: on(metrics)};
 }
 

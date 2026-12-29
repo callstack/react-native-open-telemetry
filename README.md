@@ -356,7 +356,7 @@ metrics { url = URL; temporalityPreference = AggregationTemporality.DELTA }
 metrics: .init(url: url, temporalityPreference: .delta)
 ```
 
-Set it where you set the `url`. It covers counters and histograms; up-down counters stay totals, as [OpenTelemetry defines](https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/#additional-environment-variable-configuration). Deltas recorded offline are stored and sent later. With [offline storage](#offline) off, and on web, an export that fails is lost for good, while a total is corrected by the next one.
+Set it where you set the `url`. It covers counters and histograms; up-down counters stay totals, as [OpenTelemetry defines](https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/#additional-environment-variable-configuration), and so do observable counters created in Swift. A gauge is exported only when it was recorded since the last export. Deltas recorded offline are stored and sent later. With [offline storage](#offline) off, and on web, an export that fails is lost for good, while a total is corrected by the next one.
 
 ### Logs
 

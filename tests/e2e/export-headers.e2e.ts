@@ -45,6 +45,13 @@ test('metrics-delta', async ({app, screen, collector, target, device, browser}) 
   );
 });
 
+test('metrics-delta-observable', async ({app, screen, collector, target, device}) => {
+  test.skip(target !== 'ios-bare', 'a workaround for opentelemetry-swift');
+  await withLaunchOptions({device}, target, {temporality: 'delta', 'observable-counter': 'on'}, launch =>
+    expectScenario('metrics-delta-observable', target, {app, screen, collector}, {launch}),
+  );
+});
+
 test('metrics-off', async ({app, screen, collector, target, device, browser}) => {
   await withLaunchOptions({device, browser}, target, {metrics: 'off'}, launch =>
     expectScenario('metrics-off', target, {app, screen, collector}, {launch}),

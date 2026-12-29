@@ -33,6 +33,9 @@ func startOtel() {
                                       temporalityPreference: testOption("temporality") == "delta" ? .delta : .cumulative))
   }
   _ = RNOtel.tracer("opentelemetry.example")
+  if testOption("observable-counter") == "on" {
+    _ = RNOtel.meter("shop.native").counterBuilder(name: "native.total").ofDoubles().buildWithCallback { $0.record(value: 10) }
+  }
 }
 
 private func testOption(_ name: String) -> String? {

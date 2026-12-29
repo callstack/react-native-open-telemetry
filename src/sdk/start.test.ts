@@ -125,7 +125,7 @@ test('initializes native when it is not', () => {
       headers: {'x-api-key': 'k', 'x-dataset': 'shared'},
       timeoutMillis: 5_000,
       compression: 'none',
-      traces: {url: 'https://collector.example.com:4318/v1/traces'},
+      traces: {url: 'https://collector.example.com:4318/v1/traces', timeoutMillis: undefined, compression: undefined},
       logs: {url: 'https://collector.example.com:4318/v1/logs', headers: {'x-dataset': 'errors'}, timeoutMillis: 1_000, compression: 'gzip'},
       metrics: {url: 'https://collector.example.com:4318/v1/metrics'},
     },

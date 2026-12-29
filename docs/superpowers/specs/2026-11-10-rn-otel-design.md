@@ -618,7 +618,7 @@ so a JS integer counter exports as `asInt`. Sums, gauges and explicit-bucket his
 #### 4.6.4 Settings
 | Setting | Choice | Why |
 |---|---|---|
-| Temporality | cumulative; `metrics.temporalityPreference` takes each SDK's own `AggregationTemporality`, and delta means upstream's delta preference (up-down counters stay cumulative) | The option [the specification requires](https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/). The name is OTel JS's. `initialize` returns it, so JS and native agree. |
+| Temporality | cumulative; `metrics.temporalityPreference` takes each SDK's own `AggregationTemporality`, and delta means upstream's delta preference (up-down counters stay cumulative, and on iOS native observable counters too: opentelemetry-swift's `AsynchronousMetricStorage` exports their total as if it were a delta) | The option [the specification requires](https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/). The name is OTel JS's. `initialize` returns it, so JS and native agree. |
 | Default aggregation | no option of its own | A view with `instrumentType` sets it in JS. Native views are #146. |
 | Export interval | 60 s, not configurable | The default of `sdk-metrics` and otel-java. opentelemetry-swift's builder defaults to 1 s, so iOS sets it. Test mode: 120 s. |
 | Background, mobile | JS: an `AppState` `'background'` listener flushes the reader. Native: the existing background flush includes metrics | JS is best effort: iOS can suspend the JS thread before the listener runs. |
