@@ -332,7 +332,7 @@ OTel data model.
     severity, as `CrashReporting` has, instead of `Launches`.
   - **Every exit is read, not only `REASON_ANR`:** when the app recovers, Android keeps the stack until the process ends for any other reason. The time
     comes from the stack's header, because the exit can be much later, in another session.
-  - **Which freezes:** unanswered input, by the `Subject` line. Android 11 and 12 don't write that line. There, every freeze counts except
+  - **Which freezes:** unanswered input, by the `Subject` line. Android 11 to 13 leave it out of what the app can read. There, every freeze counts except
     those with the description `bg anr`, which is how Android marks an app it closed for a freeze the user couldn't see.
   - **Android 11 writes the time without its offset,** so it is read in the current time zone. If that changed since, the freeze can be lost.
   - **C and C++ crashes are skipped:** on Android 11 such an exit can still carry the stack of an earlier freeze, and reporting it would delete the stored

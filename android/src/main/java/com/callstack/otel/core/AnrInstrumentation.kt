@@ -41,18 +41,19 @@ internal class AnrInstrumentation : AndroidInstrumentation {
 
   @RequiresApi(Build.VERSION_CODES.R)
   private fun freezeBefore(exit: ApplicationExitInfo): Freeze? {
-    if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE || exit.description?.startsWith(KILLED_IN_BACKGROUND) == true) return null
+    if (exit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) return null
     return try {
-      exit.traceInputStream?.bufferedReader()?.use { freezeIn(it.readText()) }
+      exit.traceInputStream?.bufferedReader()?.use { freezeIn(it.readText(), exit.description) }
     } catch (e: Exception) {
       Log.w("RNOtel", "an app freeze could not be read", e)
       null
     }
   }
 
-  private fun freezeIn(trace: String): Freeze? {
+  private fun freezeIn(trace: String, exitDescription: String?): Freeze? {
     val subject = SUBJECT.find(trace)?.groupValues?.get(1)
-    if (subject?.startsWith(UNANSWERED_INPUT) == false) return null
+    val wasVisible = subject?.startsWith(UNANSWERED_INPUT) ?: (exitDescription?.startsWith(KILLED_IN_BACKGROUND) != true)
+    if (!wasVisible) return null
     val time = DUMP_TIME.find(trace)?.groupValues?.get(1) ?: return null
     val stackStart = trace.indexOf(MAIN_THREAD).takeIf { it >= 0 } ?: return null
     val format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss[.nnnnnnnnn][Z]").withZone(ZoneId.systemDefault())

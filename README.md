@@ -496,12 +496,13 @@ When the main thread is stuck for 5 seconds, one `device.anr` log record with th
 
 | | Android 11 and later | iOS |
 | --- | --- | --- |
-| Reported when | Android gets no answer to input for 5 seconds, such as a touch, a key press or a window that gains focus, and says that the app isn't responding | the main thread is stuck for 5 seconds, touched or not |
+| Reported when | Android gets no answer to input for 5 seconds, such as a touch, a key press or a window that gains focus, and says that the app isn't responding. Android 11 to 13 don't tell why, so a visible app whose service or broadcast receiver takes too long is reported there too | the main thread is stuck for 5 seconds, touched or not |
 | Exported | the next time the app starts | right away, or on the next start if the app is closed first |
 | `exception.type` | `anr` | `anr` |
-| `exception.message` | Android's reason: `Input dispatching timed out (… Waited 5001ms for MotionEvent)`. Android 11 and 12 don't record it, so it is missing there | `Hang detected at MyApp + 3950136`: the first frame that isn't in an iOS library, so it can also name a framework inside your app, such as `React` |
+| `exception.message` | Android's reason: `Input dispatching timed out (… Waited 5001ms for MotionEvent)`. Android 11 to 13 don't pass it on, so it is missing there | `Hang detected at MyApp + 3950136`: the first frame that isn't in an iOS library, so it can also name a framework inside your app, such as `React` |
 | `exception.stacktrace` | what the main thread was doing after 5 seconds, as Android writes it; if you shrink your app with R8, retrace it with your `mapping.txt` | what the main thread was doing after 5 seconds; its frames are addresses, so symbolicate it with your app's dSYMs, whose UUIDs are listed under `Binary Images` |
 | Time of the record | when Android saved the stack | when the freeze began |
+| `process.pid` | the process that froze | |
 
 A freeze that lasts longer is still one record, and it is reported whether the app recovers or is closed. On Android, a launch that freezes more than once gives one record, because Android keeps one stack per launch, and a launch that later ends with a [C or C++ crash](#c-and-c-crashes-on-android) gives only the crash.
 
