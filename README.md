@@ -924,12 +924,16 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 docker compose -f example/backends/docker-compose.yaml up
 ```
 
-| To find | Ask | Open |
+Open [Grafana](http://localhost:3000/explore), pick a data source and ask:
+
+| To find | Data source | Query |
 | --- | --- | --- |
-| crashes; also `exception` and `device.anr` | `event_name:="app.crash"` | [VictoriaLogs](http://localhost:9428/select/vmui) |
-| all logs of a session | `"session.id":="…"` | [VictoriaLogs](http://localhost:9428/select/vmui) |
-| all traces of a session | `{ span.session.id = "…" }` | [Tempo, in Grafana](http://localhost:3000/explore) |
-| a counter, over all devices | `sum(last_over_time(cart_adds_total[1d]))` | [Prometheus](http://localhost:9090) |
+| crashes; also `exception` and `device.anr` | VictoriaLogs | `event_name:="app.crash"` |
+| all logs of a session | VictoriaLogs | `"session.id":="…"` |
+| all traces of a session | Tempo | `{ span.session.id = "…" }` |
+| a counter, over all devices | Prometheus | `sum(last_over_time(cart_adds_total[1d]))` |
+
+Open a log to follow it to its trace, or to all traces of its session.
 
 * **Prometheus needs the devices added up first.** The `metrics` pipeline does that for counters and histograms exported as [deltas](#delta-or-cumulative), so turn delta on in the app. It keeps only the `service.*` attributes that name your app; copy others, such as the app version, to the metric's own attributes if you want to group by them. The totals are kept in the Collector's memory, so send all metrics to one Collector.
 * **Up-down counters and gauges can't be added up**, and neither can observable counters created in Swift, because they are never deltas: Prometheus shows the device that reported last.
