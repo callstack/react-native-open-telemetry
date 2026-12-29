@@ -292,7 +292,7 @@ OTel data model.
     for Swift traps and C++ exceptions, and had no commit in 2026. It is smaller: 80 KB of download against 333 KB.
 - **iOS app freezes are `device.anr` log records** (#136), reported once the main thread has been stuck for 5 s, while it still is.
   - **Upstream has none yet:** opentelemetry-swift plans it in
-    [open-telemetry/opentelemetry-swift#1348](https://github.com/open-telemetry/opentelemetry-swift/issues/1348). `AppHangInstrumentation` has
+    [open-telemetry/opentelemetry-swift#1348](https://github.com/open-telemetry/opentelemetry-swift/issues/1348). `AnrInstrumentation` has
     the same name, event name, attributes and threshold, so that version can replace it. Theirs logs through the global logger provider, which
     drops everything but crashes here, so that has to let `device.anr` through first.
   - **KSCrash does the detection:** its watchdog monitor checks the main thread every 250 ms and tells an observer. It says a hang started at
@@ -302,14 +302,14 @@ OTel data model.
     would be reported as a crash.
   - **Flushed at once,** because a frozen app is often killed next. The log batch alone waits up to 5 s.
   - **Not reported:** freezes in the background, which the user doesn't see, also when iOS started the app there: KSCrash's app state then stays
-    `launching`, which counts as visible, so `AppStart.startedInBackground` is asked too. And with a debugger attached, where KSCrash turns the monitor off.
+    `launching`, which counts as visible, so `AppStartInstrumentation.startedInBackground` is asked too. And with a debugger attached, where KSCrash turns the monitor off.
 - **Android crashes** (#68) are uncaught JVM exceptions, caught by opentelemetry-android's `crash` instrumentation.
-  - **What it leaves out:** the severity, the time and the session, so the core hands it a logger that sets them. It writes from the dying
+  - **What it leaves out:** the severity, the time and the session, so `CrashInstrumentation` hands it a logger that sets them. It writes from the dying
     process, so session and resource are those of the launch that crashed. Global attributes are left out, as on iOS.
   - **Its own folder,** `opentelemetry/crashes`, read once per start and passed to the log pipeline. In the `logs` folder the dying process
     could send the crash and close before deleting it, which sends it twice, and a crash older than 18 hours would be dropped.
   - **Other crash handlers:** upstream calls the previous handler last, but not when it fails itself. With a full heap it did, and the app
-    froze instead of closing. The core wraps it, so the previous handler always runs. The record can still be lost then.
+    froze instead of closing. `CrashInstrumentation` wraps it, so the previous handler always runs. The record can still be lost then.
   - **Fatal JS errors:** React Native throws a `JavascriptException` for them, which is left out once JS has reported the error. Other
     exceptions are still reported: an app that handles its fatal errors itself stays open and can crash later.
 - **C and C++ crashes on Android** (#135) come from the system's `ApplicationExitInfo`, read on the next launch. There is no signal handler, so
@@ -329,7 +329,7 @@ OTel data model.
 - **Android app freezes** (#136) are `device.anr` log records, read from the same source on the next launch and matched by the same `Launches`.
   - **Upstream's `anr` rejected:** in a release app it missed a 9 s freeze, sent 3 records for one of 33 s, and reported one while a crash
     dialog was open. It watches the running app, so to replace `AnrInstrumentation` it needs a logger that adds the current session, time and
-    severity, as `CrashReporting` has, instead of `Launches`.
+    severity, as `CrashInstrumentation` has, instead of `Launches`.
   - **Every exit is read, not only `REASON_ANR`:** when the app recovers, Android keeps the stack until the process ends for any other reason. The time
     comes from the stack's header, because the exit can be much later, in another session.
   - **Which freezes:** unanswered input, by the `Subject` line. Android 11 to 13 leave it out of what the app can read. There, every freeze counts except
@@ -466,7 +466,21 @@ OTel data model.
   (`serviceName`, `serviceVersion`, `resourceAttributes`,
   `exportConfig: { headers, traces: { url, headers }, metrics: { url, headers } }`,
   `instrumentations`, …).
-- **`instrumentations`** takes the `Instrumentation` interface of `@opentelemetry/browser-api`, on every platform. The SDK calls
+- **The core knows no feature.** Requests, errors, crashes, freezes, app start and lifecycle events are instrumentations, each in its own
+  folder (`src/<feature>`, `instrumentation/` in Kotlin, `ios/Instrumentation`). The JS half is enforced by `.oxlintrc.json`.
+  - **Only what the app lists runs** (#157), as in `startBrowserSdk` and in opentelemetry-swift, where each `install()` is called by hand.
+    Rejected: a default list, because an array then either adds to it, and removing one needs a second form, or replaces it, and adding
+    navigation turns error reporting off.
+  - **One list per language.** Native features start before JS exists, so the JS list reaches native only when JS starts it, as names in
+    `SeamConfig.instrumentations`. When native was first, JS warns about them, as about every other native setting.
+  - **Kotlin** takes opentelemetry-android's `AndroidInstrumentation`. Its `SdkPreconfiguredRumBuilder` was rejected: it gives every
+    instrumentation one `OpenTelemetrySdk`, while crashes and freezes log through pipelines of their own, and it installs its own crash flush.
+  - **Swift** has our `RNOtelInstrumentation`. Upstream's `Instrumentation` class is only a scope with a logger and a tracer: no install, no
+    name, and its module is not a product of the package.
+  - **On iOS the crash reporter is installed once,** by whichever of `CrashInstrumentation` and `AnrInstrumentation` comes first, with the
+    monitors both need. So the core keeps the list.
+  - **App start is native only:** from JS it is too late to measure.
+- **`instrumentations` in JS** takes the `Instrumentation` interface of `@opentelemetry/browser-api`, on every platform. The SDK calls
   `enable({tracerProvider, loggerProvider})`, and `disable()` on shutdown, as `startBrowserSdk` does. Ours extend its
   `InstrumentationBase`. `@opentelemetry/instrumentation` was not used: it is the Node contract and brings module-loading hooks.
 - **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
@@ -704,7 +718,7 @@ needs to measure the second.
 - **Activity spans are dropped (Android).** Upstream also records `Created`, `Paused`, `Stopped` and more per activity. Most React Native apps have one
   activity, so they repeat the lifecycle events. Once a library opens a second one, upstream names a return `Restarted`, so it is dropped too. `setTracerCustomizer` keeps only `AppStart`.
 - **Foreground and background** are `device.app.lifecycle` log events with `android.app.state` or `ios.app.state`, as semconv defines them.
-  Neither upstream SDK emits them, so the core does, with the session and global attributes. The core sends the first `foreground` too, and only changes.
+  Neither upstream SDK emits them, so `LifecycleInstrumentation` does, with the session and global attributes. It sends the first `foreground` too, and only changes.
   iOS flushes at `didEnterBackground` as well as `willResignActive`; before that the `background` event stayed behind in 4 of 5 launches.
 
 ### 4.8 Logs (built, #60)
