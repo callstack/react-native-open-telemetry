@@ -101,7 +101,7 @@ Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun inst
 | anything else that ships or that the example apps use | `web`, `android-bare`, `ios-bare` (`bun run e2e` runs them side by side) |
 | `example-expo/`, `app.plugin.js`, `metro/`, or a scenario that only Expo runs | also `android-expo`, `ios-expo` |
 | `android/consumer-rules.pro` | also `android-expo` |
-| `example/backends/`, `tests/expected/` | also `bun run test:backends` (needs Docker, no device) |
+| `example/backends/`, `tests/expected/` | also `bun run test:backends` (needs Docker, no device, and waits for a running demo) |
 | what is sent or how: exporters, `package.json` dependencies, native cores | also `bun run test:otlp` after e2e (needs Docker) |
 | docs only | none |
 
@@ -126,13 +126,15 @@ Report one line per target: the command, passed, failed and skipped counts, and 
 When the author asks to see a feature work, show it as an app developer would look for it: the example app sends real telemetry, and
 the backends answer the author's question. A demo shows, e2e proves: it never replaces a check.
 
-1. **Start the backends** in the background: `bun run backends`. It needs Docker, and holds port 4318 and the e2e lock, so it waits
-   for a running e2e and blocks the next one. Ready when `curl localhost:3200/ready` and `curl localhost:9428/health` answer 200.
+1. **Start the backends** in the background: `bun run backends`. It needs Docker: if it is missing, ask the author before installing it.
+   It holds port 4318 and the e2e lock, so it waits for a running e2e and blocks the next one. Ready when `curl localhost:3200/ready` and `curl localhost:9428/health` answer 200.
 2. **Start the example app without test mode**, or every run has the same IDs. Web is the fastest and the default:
-   `bun run prepare`, then `bun run --cwd example-expo web:e2e`, and open http://localhost:4173. For a question about Android or
-   iOS, build that app without `OTEL_TEST_MODE`, on a device of your own.
+   `bun run prepare`, `bun install --cwd example-expo --frozen-lockfile`, then `bun run --cwd example-expo web:e2e` in the background,
+   and open http://localhost:4173. For a question about Android or iOS, `bun run --cwd example start` and `bun run --cwd example android`
+   or `ios`, on a device of your own.
 3. **Do what the user of the app would do.** Each button runs the scenario of that name. `press-throws-web` is a good first one: it
-   shows a button, and pressing that throws an error. Pick the scenario that matches the question.
+   shows a button, and pressing that throws an error. Pick the scenario that matches the question. Spans a scenario starts with `at()`
+   are dated 1 January 2026, so only their trace ID finds them.
 4. **Ask the backends the author's question**, starting from what a developer knows, such as an error message. Take the next ID
    from each answer, never from the app or the test:
 
@@ -141,19 +143,21 @@ the backends answer the author's question. A demo shows, e2e proves: it never re
    | Which errors happened? | `curl localhost:9428/select/logsql/query -d 'query=event_name:="exception"'` |
    | What else happened in that session? | the same with `"session.id":="<session.id>"` |
    | Which action caused it? | `curl localhost:3200/api/v2/traces/<trace_id>` |
-   | Which traces does the session have? | `curl -G localhost:3200/api/search --data-urlencode 'q={ span.session.id = "<session.id>" }'` |
-   | What does the metric say? | `curl localhost:9090/api/v1/query -d 'query=<metric>'`, up to 15 s later |
+   | Which traces does the session have? | `curl -G localhost:3200/api/search --data-urlencode 'q={ span.session.id = "<session.id>" }'`, up to a minute later |
+   | What does the metric say? | `curl localhost:9090/api/v1/query -d 'query=last_over_time(<metric>[1d])'`, up to 15 s later |
 
-5. **Open the page of each answer and take a screenshot of it**, and one of the app. The links are:
+5. **Open the page of each answer and take a screenshot of it**, and one of the app. Without a browser tool, use
+   the `playwright-core` that `@e2e-dev/web` installs. The links are:
 
    | Answer | Link |
    | --- | --- |
-   | logs | `http://localhost:9428/select/vmui/#/?query=<query>&g0.range_input=1h` |
+   | logs | `http://localhost:9428/select/vmui/#/?query=<query>&view=json&g0.relative_time=last_1_hour`; end the query with `\| fields _time, …` to show only what answers the question |
    | trace | `http://localhost:3000/explore?schemaVersion=1&panes=<panes>`, where `<panes>` is `{"a":{"datasource":"tempo","queries":[{"refId":"A","datasource":{"type":"tempo","uid":"tempo"},"queryType":"traceql","query":"<trace_id>"}],"range":{"from":"now-1h","to":"now"}}}` |
-   | metric | `http://localhost:9090/query?g0.expr=<metric>&g0.tab=1` |
+   | metric | `http://localhost:9090/query?g0.expr=<query>&g0.tab=1` |
 
    URL-encode what replaces the brackets.
 
 Hand back, in this order: the author's question and its answer in one sentence; then for each step the question, the screenshot and
 the link; then what the demo did not show. Read every screenshot before you send it: the answer must be visible in it. The links work
-while the backends run, so say how to stop them, and stop them when the author is done or an e2e run needs the port.
+while the backends run. Stop them when the author is done or an e2e run needs the port, and say so:
+`docker compose -f example/backends/docker-compose.yaml down`.

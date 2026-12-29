@@ -929,9 +929,11 @@ docker compose -f example/backends/docker-compose.yaml up
 | crashes; also `exception` and `device.anr` | `event_name:="app.crash"` | [VictoriaLogs](http://localhost:9428/select/vmui) |
 | all logs of a session | `"session.id":="…"` | [VictoriaLogs](http://localhost:9428/select/vmui) |
 | all traces of a session | `{ span.session.id = "…" }` | [Tempo, in Grafana](http://localhost:3000/explore) |
-| a counter, over all devices | `sum(cart_adds_total)` | [Prometheus](http://localhost:9090) |
+| a counter, over all devices | `sum(last_over_time(cart_adds_total[1d]))` | [Prometheus](http://localhost:9090) |
 
 * **Prometheus needs the devices added up first.** The `metrics` pipeline does that for counters and histograms exported as [deltas](#delta-or-cumulative), so turn delta on in the app. It keeps only the `service.*` attributes that name your app; copy others, such as the app version, to the metric's own attributes if you want to group by them. The totals are kept in the Collector's memory, so send all metrics to one Collector.
+* **Up-down counters and gauges can't be added up**, and neither can observable counters created in Swift, because they are never deltas: Prometheus shows the device that reported last.
+* **A counter is sent only when it changes**, and Prometheus forgets a value after 5 minutes. `last_over_time` finds the latest one.
 * **Loki drops the name of an event.** If you use it instead of VictoriaLogs, copy the name to an attribute in a [`transform` processor](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/transformprocessor): `set(log.attributes["event.name"], log.event_name)`.
 
 ## Known limitations
