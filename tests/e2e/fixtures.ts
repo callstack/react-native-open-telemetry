@@ -193,3 +193,13 @@ export async function clearDeviceLog(platform: 'android' | 'ios', deviceId: stri
     await new Promise(r => setTimeout(r, 3_000));
   }
 }
+
+export const bufferFiles = (device: Device, target: string, signal: string): string[] => {
+  if (platformOf(target) === 'android') {
+    const {deviceId} = device.unstable_raw;
+    const out = execFileSync('adb', ['-s', deviceId, 'shell', `su 0 sh -c 'ls /data/data/${bundleIdOf(target)}/cache/opentelemetry/${signal} 2>/dev/null || true'`], {encoding: 'utf8'});
+    return out.split('\n').map(line => line.trim()).filter(Boolean);
+  }
+  const folder = path.join(appData(device, target), 'Library/Caches/opentelemetry', signal);
+  return fs.existsSync(folder) ? fs.readdirSync(folder) : [];
+};

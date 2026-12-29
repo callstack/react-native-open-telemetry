@@ -36,6 +36,32 @@
               "flags": 257
             }
           ]
+        },
+        {
+          "scope": {
+            "name": "test-native"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0b00000000000001",
+              "parentSpanId": "0a00000000000001",
+              "name": "native.work",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000002000",
+              "endTimeUnixNano": "1767225600000008000",
+              "status": {},
+              "flags": 257,
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     }
@@ -72,8 +98,7 @@
                   }
                 }
               ],
-              "observedTimeUnixNano": "now",
-              "severityText": "INFO"
+              "observedTimeUnixNano": "now"
             }
           ]
         }

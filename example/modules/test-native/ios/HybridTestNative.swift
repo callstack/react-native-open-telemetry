@@ -7,7 +7,7 @@ import UIKit
 
 class HybridTestNative: HybridTestNativeSpec {
   func doWork(traceparent: String, start: [Double], end: [Double]) throws -> String {
-    let b = RNOtel.tracer("test-native").spanBuilder(spanName: "native.work").setStartTime(time: date(start))
+    let b = OpenTelemetry.instance.tracerProvider.get(instrumentationName: "test-native", instrumentationVersion: nil).spanBuilder(spanName: "native.work").setStartTime(time: date(start))
     if let parent = RNOtel.contextFrom(traceparent: traceparent) { b.setParent(parent) } else { b.setNoParent() }
     let span = b.startSpan()
     span.end(time: date(end))

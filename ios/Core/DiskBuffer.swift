@@ -23,6 +23,10 @@ func deleteSignalBufferFolders(_ config: CoreConfig) {
     names.append("crashes")
   }
   if config.metrics == nil { names.append("metrics") }
+  deleteBufferFolders(names)
+}
+
+func deleteBufferFolders(_ names: [String]) {
   guard !names.isEmpty else { return }
   DispatchQueue.global(qos: .utility).async {
     for name in names { try? FileManager.default.removeItem(at: buffersFolder().appendingPathComponent(name, isDirectory: true)) }

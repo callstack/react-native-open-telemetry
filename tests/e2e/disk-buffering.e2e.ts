@@ -1,21 +1,10 @@
 import {execFileSync} from 'node:child_process';
-import {chmodSync, existsSync, mkdirSync, readdirSync} from 'node:fs';
+import {chmodSync, mkdirSync} from 'node:fs';
 import path from 'node:path';
-import type {Device} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
-import {appData, appExit, bundleIdOf, clearDeviceLog, deviceLog, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, requestHeaders, tapFlush, test, wait, withLaunchOptions} from './fixtures';
+import {appData, appExit, bufferFiles, bundleIdOf, clearDeviceLog, deviceLog, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, requestHeaders, tapFlush, test, wait, withLaunchOptions} from './fixtures';
 
 const FATAL_CRASH_MS = 4_000;
-
-const bufferFiles = (device: Device, target: string, signal: string): string[] => {
-  if (platformOf(target) === 'android') {
-    const {deviceId} = device.unstable_raw;
-    const out = execFileSync('adb', ['-s', deviceId, 'shell', `su 0 sh -c 'ls /data/data/${bundleIdOf(target)}/cache/opentelemetry/${signal} 2>/dev/null || true'`], {encoding: 'utf8'});
-    return out.split('\n').map(line => line.trim()).filter(Boolean);
-  }
-  const folder = path.join(appData(device, target), 'Library/Caches/opentelemetry', signal);
-  return existsSync(folder) ? readdirSync(folder) : [];
-};
 
 test('disk-offline-relaunch', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('disk-offline-relaunch', target, {app, screen, collector}, {

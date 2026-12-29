@@ -56,7 +56,7 @@ public final class AppStartInstrumentation: RNOtelInstrumentation {
     guard let core = OtelCore.instance else { return }
     let ids = ReservedIds(core.appStartIds)
     let tracerProvider = core.tracerProviderBuilder.with(idGenerator: ids).build()
-    guard OpenTelemetry.instance.tracerProvider is DefaultTracerProvider else { return }
+    guard OpenTelemetry.instance.tracerProvider as AnyObject === core.tracerProvider else { return }
     OpenTelemetry.registerTracerProvider(tracerProvider: GlobalTracerProvider(lifecycle: tracerProvider, app: core.tracerProvider))
     let launchMissed = UIApplication.shared.applicationState == .active
     MincoreLaunchInstrumentation.install()

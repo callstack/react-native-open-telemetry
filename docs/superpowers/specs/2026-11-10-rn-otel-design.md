@@ -479,6 +479,7 @@ OTel data model.
     name, and its module is not a product of the package.
   - **On iOS the crash reporter is installed once,** by whichever of `CrashInstrumentation` and `AnrInstrumentation` comes first, with the
     monitors both need. So the core keeps the list.
+  - **Crash storage is deleted** when nothing listed reads it, as a signal's is without its URL. Otherwise it would stay on the device forever.
   - **App start is native only:** from JS it is too late to measure.
 - **`instrumentations` in JS** takes the `Instrumentation` interface of `@opentelemetry/browser-api`, on every platform. The SDK calls
   `enable({tracerProvider, loggerProvider})`, and `disable()` on shutdown, as `startBrowserSdk` does. Ours extend its
@@ -497,7 +498,7 @@ OTel data model.
   others there is #146.
 - **Disk buffering** is on by default and has one option, `enabled`, named as in opentelemetry-android's DSL. The limits
   (10 MB per signal, 18 h) are fixed until someone needs others.
-- **Native requests on iOS are traced automatically** by upstream's `URLSessionInstrumentation`, which swizzles `URLSession`.
+- **Native requests on iOS** are traced, once `NetworkInstrumentation` is listed, by upstream's `URLSessionInstrumentation`, which swizzles `URLSession`.
   Requests React Native and Expo make are skipped by a `URLProtocol` property, which is never sent: JS labels every
   `XMLHttpRequest` with `setTrackingName`, and `expo/fetch` sets its own. `<Image>` loads are skipped too, as on Android.
 - **Native requests on Android are opt-in per client** (`RNOtel.callFactory(client)` over upstream's `createCallFactory`).

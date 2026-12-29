@@ -14,6 +14,9 @@ import com.callstack.otel.core.CoreRum
 import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.InitResult
 import com.callstack.otel.core.OtelCore
+import com.callstack.otel.core.deleteFoldersInBackground
+import com.callstack.otel.instrumentation.AnrInstrumentation
+import com.callstack.otel.instrumentation.CrashInstrumentation
 import com.callstack.otel.instrumentation.NetworkTracing
 import com.margelo.nitro.callstack.otel.BuildConfig
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
@@ -64,6 +67,12 @@ object RNOtel {
           }
         })
       }
+      val reportsCrashes = instrumentations.any { it is CrashInstrumentation }
+      val reportsFreezes = instrumentations.any { it is AnrInstrumentation }
+      deleteFoldersInBackground(context.cacheDir, buildList {
+        if (!reportsCrashes) add("crashes")
+        if (!reportsCrashes && !reportsFreezes) add("launches")
+      })
       val rum = CoreRum(core, core.openTelemetry)
       for (instrumentation in instrumentations) {
         try {
