@@ -31,7 +31,7 @@ services:
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
-      GF_PLUGINS_PREINSTALL_SYNC: victoriametrics-logs-datasource@0.36.1
+      GF_PLUGINS_PREINSTALL_SYNC: victoriametrics-logs-datasource@0.36.1,tempo@13.5.1,prometheus@13.3.2
     volumes:
       - ./grafana-datasources.yaml:/etc/grafana/provisioning/datasources/backends.yaml
     ports:

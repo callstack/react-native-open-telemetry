@@ -128,11 +128,11 @@ the backends answer the author's question. A demo shows, e2e proves: it never re
 
 1. **Start the backends** in the background: `bun run backends`. It needs Docker: if it is missing, ask the author before installing it.
    It holds port 4318 and the e2e lock, so it waits for a running e2e and blocks the next one. Ready when `curl localhost:3200/ready` and
-   `curl localhost:3000/api/health` answer 200; Grafana downloads a plugin first.
-2. **Start the example app without test mode**, or every run has the same IDs. Web is the fastest and the default:
+   `curl localhost:3000/api/health` answer 200; Grafana downloads its plugins first.
+2. **Start the example app without test mode**, or every run has the same IDs. Only on web, because the Android and iOS
+   apps export deltas only in test mode:
    `bun run prepare`, `bun install --cwd example-expo --frozen-lockfile`, then `bun run --cwd example-expo web:e2e` in the background,
-   and open http://localhost:4173. For a question about Android or iOS, `bun run --cwd example start` and `bun run --cwd example android`
-   or `ios`, on a device of your own.
+   and open http://localhost:4173?temporality=delta: the backends add up deltas, and totals of several launches would replace each other.
 3. **Do what the user of the app would do.** Each button runs the scenario of that name. `press-throws-web` is a good first one: it
    shows a button, and pressing that throws an error. Pick the scenario that matches the question. Spans a scenario starts with `at()`
    are dated 1 January 2026, so only their trace ID finds them.
@@ -144,7 +144,7 @@ the backends answer the author's question. A demo shows, e2e proves: it never re
    | Which errors happened? | `curl localhost:9428/select/logsql/query -d 'query=event_name:="exception"'` |
    | What else happened in that session? | the same with `"session.id":="<session.id>"` |
    | Which action caused it? | `curl localhost:3200/api/v2/traces/<trace_id>` |
-   | Which traces does the session have? | `curl -G localhost:3200/api/search --data-urlencode 'q={ span.session.id = "<session.id>" }'`, up to a minute later |
+   | Which traces does the session have? | `curl -G localhost:3200/api/search --data-urlencode 'q={ span.session.id = "<session.id>" }' -d limit=500`, up to a minute later |
    | What does the metric say? | `curl localhost:9090/api/v1/query -d 'query=last_over_time(<metric>[1d])'`, up to 15 s later |
 
 5. **Open each answer in Grafana and take a screenshot of it**, and one of the app. Go from the error to its trace the way a developer
@@ -158,7 +158,7 @@ the backends answer the author's question. A demo shows, e2e proves: it never re
    | Answer | `<uid>` | `<query>` |
    | --- | --- | --- |
    | logs | `logs` | `"queryType":"instant","expr":"<query> \| format \"<exception.type>: <exception.message>\" as _msg"`; `format` picks the attributes that answer the question, because an event has no message of its own |
-   | trace, or the traces of a session | `traces` | `"queryType":"traceql","query":"<trace_id>"`, or the session query from step 4 |
+   | trace, or the traces of a session | `traces` | `"queryType":"traceql","limit":500,"query":"<trace_id>"`, or the session query from step 4 |
    | metric | `metrics` | `"instant":true,"expr":"<query>"`, with the query from step 4 |
 
 Hand back, in this order: the author's question and its answer in one sentence; then for each step the question, the screenshot and

@@ -334,7 +334,7 @@ Metrics are exported every 60 seconds and when the app goes to the background (w
 * **Metrics don't carry `session.id` or global attributes**, because each new value would create another time series. Add the attributes you want to group by yourself.
 * **Keep attribute values few.** A metric holds 2,000 combinations of attributes per launch. JS and Android add the rest up in one series marked `otel.metric.overflow`; metrics recorded in Swift drop them.
 * **[Sampling](#sampling) doesn't apply to metrics**: every session exports them, so totals stay complete.
-* **Prometheus mixes up the totals of different devices**, whatever their model, because it tells senders apart only by `service.name`, `service.namespace` and `service.instance.id`. If your backend does the same, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or export [deltas](#delta-or-cumulative) and [add them up in your Collector](#victorialogs-tempo-and-prometheus).
+* **Totals of different devices can get mixed up**, because no attribute identifies a device. If your backend needs one, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or export [deltas](#delta-or-cumulative) and add them up in your Collector.
 
 #### Delta or cumulative
 
@@ -918,7 +918,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 
 ### VictoriaLogs, Tempo and Prometheus
 
-[This Collector config](example/backends/otel-collector-config.yaml) sends logs to VictoriaLogs, traces to Tempo and metrics to Prometheus. Our tests run it against the versions in the [compose file](example/backends/docker-compose.yaml):
+[This Collector config](example/backends/otel-collector-config.yaml) sends logs to VictoriaLogs, traces to Tempo and metrics to Prometheus. It adds up the counters and histograms of all devices, so export metrics as [deltas](#delta-or-cumulative). Our tests run it against the versions in the [compose file](example/backends/docker-compose.yaml):
 
 ```sh
 docker compose -f example/backends/docker-compose.yaml up
@@ -930,15 +930,10 @@ Open [Grafana](http://localhost:3000/explore), pick a data source and ask:
 | --- | --- | --- |
 | crashes; also `exception` and `device.anr` | VictoriaLogs | `event_name:="app.crash"` |
 | all logs of a session | VictoriaLogs | `"session.id":="…"` |
-| all traces of a session | Tempo | `{ span.session.id = "…" }` |
+| traces of a session | Tempo | `{ span.session.id = "…" }` |
 | a counter, over all devices | Prometheus | `sum(last_over_time(cart_adds_total[1d]))` |
 
-Open a log to follow it to its trace, or to all traces of its session.
-
-* **Prometheus needs the devices added up first.** The `metrics` pipeline does that for counters and histograms exported as [deltas](#delta-or-cumulative), so turn delta on in the app. It keeps only the `service.*` attributes that name your app; copy others, such as the app version, to the metric's own attributes if you want to group by them. The totals are kept in the Collector's memory, so send all metrics to one Collector.
-* **Up-down counters and gauges can't be added up**, and neither can observable counters created in Swift, because they are never deltas: Prometheus shows the device that reported last.
-* **A counter is sent only when it changes**, and Prometheus forgets a value after 5 minutes. `last_over_time` finds the latest one.
-* **Loki drops the name of an event.** If you use it instead of VictoriaLogs, copy the name to an attribute in a [`transform` processor](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/transformprocessor): `set(log.attributes["event.name"], log.event_name)`.
+Open a log to follow it to its trace, or to the traces of its session.
 
 ## Known limitations
 

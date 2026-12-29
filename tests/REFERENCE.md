@@ -84,8 +84,10 @@ Why the metrics pipeline has four processors. Every device sends two deltas, 2 a
 | `queue_batch`, new times, `delta_to_cumulative`, `interval` | 10,000 | 20,000 |
 
 - Prometheus keeps one sample per series and millisecond, so `interval` sends one point every 15 s.
-- `delta_to_cumulative` drops a point older than the last one it saw, whichever device sent it, so points get the time they reach the Collector.
+- `delta_to_cumulative` drops a point older than the last one it saw, whichever device sent it, so points, also those recorded offline, get the time they
+  reach the Collector. It drops equal times too, so run the Collector on Linux: the macOS clock counts in microseconds, and 40% of the points were lost.
 - `queue_batch` has one consumer, which keeps those times in order.
+- The totals are in the Collector's memory, so all metrics go to one Collector.
 - `max_stale` is 24 h because a series that is forgotten starts from zero, and `increase()` misses the first value of a new start.
 
 The input versions are pinned, so `backends.yml` runs only when the expected files, the config or the test change. It must not become a
