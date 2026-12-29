@@ -551,7 +551,7 @@ With `CrashInstrumentation` and a `logs` url, a crash in native code is stored o
 | Also | `thread.id`, `thread.name`, `battery.percent`, `heap.free`, `storage.free`; for C and C++ `process.pid` | |
 | Kept until the next start | about 10 MB of crashes; C and C++ crashes are kept by Android, which by default remembers the last 16 times the app closed | the last 5 crashes |
 
-A fatal JS error is exported once, as the `exception` record above; without `ErrorsInstrumentation` it arrives as a crash. An app closed by the user or stopped by the system, for example for using too much memory, is not a crash. On Android, an `OutOfMemoryError` that leaves no memory to write the record is not reported. Crashes wait for the next start however long it takes; from then on they are sent like other logs, for up to 18 hours. They are part of what is stored [offline](#offline), so turning `diskBuffering` off also turns them off.
+A fatal JS error is exported once, as the `exception` record above; without `ErrorsInstrumentation` it arrives as a crash. An app closed by the user or stopped by the system, for example for using too much memory, is not a crash. On Android, an `OutOfMemoryError` that leaves no memory to write the record is not reported. Crashes wait for the next start however long it takes; from then on they are sent like other logs, for up to 18 hours. They are part of what is stored [offline](#offline), so turning `diskBuffering` off also turns them off. If you stop listing `CrashInstrumentation` and `AnrInstrumentation`, stored crashes are deleted.
 
 It runs next to Sentry and Firebase Crashlytics: each gets its own report.
 
