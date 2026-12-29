@@ -96,7 +96,7 @@ export async function startCollector(opts: {port?: number; artifactsDir?: string
           run.requests.push({signal, json});
           return send(200, {});
         }
-        if (route === 'POST /echo') return send(200, {traceparent: req.headers.traceparent});
+        if (route === 'POST /echo') return send(200, {traceparent: req.headers.traceparent, baggage: req.headers.baggage});
         send(404, {});
       } catch (e) {
         send(400, {error: String(e)});

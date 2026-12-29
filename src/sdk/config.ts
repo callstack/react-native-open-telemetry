@@ -1,4 +1,4 @@
-import type {Attributes, LoggerProvider, MeterProvider, TracerProvider} from '@opentelemetry/api';
+import type {Attributes, LoggerProvider, MeterProvider, TextMapPropagator, TracerProvider} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
 import type {LogRecordProcessor} from '@opentelemetry/sdk-logs';
 import type {ViewOptions} from '@opentelemetry/sdk-metrics';
@@ -31,6 +31,7 @@ export interface SdkConfig {
   sampler?: Sampler;
   ignoreUrls?: string[];
   propagateTraceHeaderCorsUrls?: string[];
+  propagators?: TextMapPropagator[];
   diskBuffering?: {enabled?: boolean};
   spanProcessors?: SpanProcessor[];
   logRecordProcessors?: LogRecordProcessor[] | ((sdkProcessor: LogRecordProcessor) => LogRecordProcessor[]);

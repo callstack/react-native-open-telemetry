@@ -1,4 +1,4 @@
-import {context, metrics, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, metrics, propagation, ROOT_CONTEXT, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {defaultResource} from '@opentelemetry/resources';
 import {AlwaysOffSampler, InMemorySpanExporter, SimpleSpanProcessor} from '@opentelemetry/sdk-trace';
@@ -35,6 +35,7 @@ beforeEach(() => {
   delete marker.handle;
   delete marker.warned;
   trace.disable();
+  propagation.disable();
   metrics.disable();
   delete process.env.OTEL_TEST_MODE;
   fetchMock = jest.fn(async () => ({ok: true, status: 200, headers: {get: () => null}, text: async () => ''}));

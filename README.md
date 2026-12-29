@@ -685,7 +685,7 @@ Spans and logs reach the disk within 5 seconds, metrics within 60 seconds, and a
 
 ### Network
 
-Requests to `ignoreUrls` create no span and carry no `traceparent`. `propagateTraceHeaderCorsUrls` lists the URLs that receive `traceparent`. Without it, every URL does on Android and iOS; list your own servers to keep trace IDs away from third parties. On web the page's own origin always receives it, and nothing else does unless listed. Set both where you init the SDK; JS follows native.
+Requests to `ignoreUrls` create no span and carry no trace headers. `propagateTraceHeaderCorsUrls` lists the URLs that receive them: `traceparent`, and `baggage` when your code has set some. Without it, every URL does on Android and iOS; list your own servers to keep trace IDs away from third parties. On web the page's own origin always receives it, and nothing else does unless listed. Set both where you init the SDK; JS follows native.
 
 ```kt
 RNOtel.start(this) { ignoreUrls = listOf("*/health"); propagateTraceHeaderCorsUrls = listOf("https://api.my-app.com/*") }
@@ -700,6 +700,23 @@ startReactNativeSdk({ ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: ['
 ```
 
 An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URLs are never traced.
+
+**Baggage** is data your servers receive with each request, such as a tenant. Set it with OpenTelemetry's [Baggage API](https://opentelemetry.io/docs/concepts/signals/baggage/):
+
+```js
+import { context, propagation } from '@opentelemetry/api';
+
+const baggage = propagation.createBaggage({ tenant: { value: 'acme' } });
+context.with(propagation.setBaggage(context.active(), baggage), () => fetch('https://api.my-app.com/orders'));
+```
+
+`propagators` changes which headers JS requests carry. It takes OpenTelemetry's [propagators](https://opentelemetry.io/docs/specs/otel/context/api-propagators/) and replaces the default, Trace Context and Baggage. An empty list sends no headers:
+
+```js
+import { W3CTraceContextPropagator } from '@opentelemetry/core';
+
+startReactNativeSdk({ propagators: [new W3CTraceContextPropagator()] }); // no baggage
+```
 
 **Requests made by native code** are traced too. On iOS this is automatic for `URLSession`: nothing to wrap, and requests of third-party SDKs are included, so set the lists above if you don't want them. The request is a child of the active span:
 

@@ -1,5 +1,6 @@
-import {context, logs, metrics, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, logs, metrics, propagation, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
+import {W3CTraceContextPropagator} from '@opentelemetry/core';
 import {BatchLogRecordProcessor, InMemoryLogRecordExporter} from '@opentelemetry/sdk-logs';
 import {AggregationType, type ViewOptions} from '@opentelemetry/sdk-metrics';
 import {AlwaysOnSampler, InMemorySpanExporter, SamplingDecision, SimpleSpanProcessor, type Sampler} from '@opentelemetry/sdk-trace';
@@ -91,6 +92,7 @@ beforeEach(() => {
   delete marker.handle;
   delete marker.warned;
   trace.disable();
+  propagation.disable();
   metrics.disable();
   logs.disable();
   jest.mocked(getOtel).mockReset();
@@ -510,6 +512,23 @@ describe('network', () => {
     for (const url of urls) await fetch(url);
     expect(spans.map(s => spanAttrs(s)['url.full'])).toEqual(urls.slice(2));
     expect(sent.map(({traceparent}) => traceparent !== null)).toEqual([false, false, true, false]);
+  });
+
+  test.each([
+    ['the default', undefined, `tenant=acme`, true],
+    ['none', [], null, false],
+    ['trace context only', [new W3CTraceContextPropagator()], null, true],
+  ])('propagators: %s', async (_, propagators, baggage, traced) => {
+    const headers: Headers[] = [];
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => (headers.push(new Headers(init?.headers)), new Response())) as typeof fetch;
+    fakeOtel({initialized: true, propagateTraceHeaderCorsUrls: [API]});
+    startReactNativeSdk({propagators});
+    await context.with(propagation.setBaggage(ROOT_CONTEXT, propagation.createBaggage({tenant: {value: 'acme'}})), async () => {
+      await fetch(API);
+      await fetch('https://third-party.example.com');
+    });
+    expect(headers.map(h => h.get('baggage'))).toEqual([baggage, null]);
+    expect(headers.map(h => h.has('traceparent'))).toEqual([traced, false]);
   });
 
   test('every React Native XMLHttpRequest is labelled, so native can tell it from its own', () => {

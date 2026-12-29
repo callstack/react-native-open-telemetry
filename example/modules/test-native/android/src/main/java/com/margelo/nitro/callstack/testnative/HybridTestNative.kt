@@ -8,6 +8,7 @@ import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.ReactApplication
 import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Promise
+import io.opentelemetry.api.baggage.Baggage
 import io.opentelemetry.api.common.Attributes
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -38,7 +39,7 @@ class HybridTestNative : HybridTestNativeSpec() {
   override fun request(url: String, traceparent: String): Promise<String> {
     val promise = Promise<String>()
     val request = Request.Builder().url(url).post(ByteArray(0).toRequestBody()).build()
-    RNOtel.contextFrom(traceparent).makeCurrent().use {
+    RNOtel.contextFrom(traceparent).with(Baggage.builder().put("tenant", "acme").build()).makeCurrent().use {
       http.newCall(request).enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) = promise.reject(e)
 

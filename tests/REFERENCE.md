@@ -401,10 +401,10 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `network-fetch-js` | a JS `fetch` is one client span under the active span, and the server receives its `traceparent` |
 | `network-no-double-span` | one `fetch` and one `XMLHttpRequest` are exactly one client span each |
 | `network-ignored-url` | a JS request to an ignored URL creates no span and carries no `traceparent` |
-| `network-propagation-target` | `traceparent` reaches only the URLs in `propagateTraceHeaderCorsUrls` |
+| `network-propagation-target` | `traceparent` and `baggage` reach only the URLs in `propagateTraceHeaderCorsUrls` |
 | `network-native` | a native request is one client span under the native span, and the server receives its `traceparent` |
 | `network-native-ignored-url` | a native request to an ignored URL creates no span and carries no `traceparent` |
-| `network-native-propagation-target` | native requests send `traceparent` only to the URLs in `propagateTraceHeaderCorsUrls` |
+| `network-native-propagation-target` | native requests send `traceparent` and `baggage` only to the URLs in `propagateTraceHeaderCorsUrls` |
 | `network-native-error` | a failed native request ends its span with an error and an `error.type` |
 | `network-export-not-traced` | OTLP exports create no spans |
 | `sampling-off` | a ratio of 0, by session or by trace, exports no JS or native span |

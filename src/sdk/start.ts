@@ -109,7 +109,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     AppState.addEventListener('change', state => {
       if (state === 'background') void meterProvider.forceFlush();
     });
-  return register(provider, result, config?.instrumentations, loggerProvider, meterProvider, () => native.shutdown());
+  return register(provider, {...result, propagators: config?.propagators}, config?.instrumentations, loggerProvider, meterProvider, () => native.shutdown());
 }
 
 export const startReactNativeSdk = (config?: SdkConfig): SdkHandle => startOnce(start, config);

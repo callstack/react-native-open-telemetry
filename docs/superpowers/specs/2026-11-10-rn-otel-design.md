@@ -466,7 +466,11 @@ OTel data model.
   `InstrumentationBase`. `@opentelemetry/instrumentation` was not used: it is the Node contract and brings module-loading hooks.
 - **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
   match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
-  `initialize` returns them to JS. Unset, `traceparent` goes to every URL on mobile and to the own origin on web.
+  `initialize` returns them to JS. Unset, trace headers go to every URL on mobile and to the own origin on web.
+- **`propagators`** takes OpenTelemetry's propagators, with the name and default (Trace Context, Baggage) of `startBrowserSdk`,
+  as [the specification asks](https://opentelemetry.io/docs/specs/otel/context/api-propagators/#global-propagators). The core
+  registers them, so they are there without the network instrumentation. Native requests send both headers; choosing
+  others there is #146.
 - **Disk buffering** is on by default and has one option, `enabled`, named as in opentelemetry-android's DSL. The limits
   (10 MB per signal, 18 h) are fixed until someone needs others.
 - **Native requests on iOS are traced automatically** by upstream's `URLSessionInstrumentation`, which swizzles `URLSession`.
