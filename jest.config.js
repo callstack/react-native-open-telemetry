@@ -21,5 +21,15 @@ module.exports = {
       setupFiles: ['<rootDir>/src/setup.ts'],
       testMatch: ['<rootDir>/tests/scenarios.test.ts'],
     },
+    {
+      ...project,
+      displayName: 'backends',
+      testMatch: ['<rootDir>/tests/backends.test.ts'],
+    },
+    {
+      ...project,
+      displayName: 'otlp',
+      testMatch: ['<rootDir>/tests/otlp.test.ts'],
+    },
   ],
 };
