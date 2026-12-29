@@ -56,6 +56,8 @@ namespace margelo::nitro::callstack::otel {
       jboolean isLong = this->getFieldValue(fieldIsLong);
       static const auto fieldIsMonotonic = clazz->getField<jboolean>("isMonotonic");
       jboolean isMonotonic = this->getFieldValue(fieldIsMonotonic);
+      static const auto fieldIsDelta = clazz->getField<jboolean>("isDelta");
+      jboolean isDelta = this->getFieldValue(fieldIsDelta);
       static const auto fieldPoints = clazz->getField<jni::JArrayClass<JSeamPoint>>("points");
       jni::local_ref<jni::JArrayClass<JSeamPoint>> points = this->getFieldValue(fieldPoints);
       return SeamMetric(
@@ -65,6 +67,7 @@ namespace margelo::nitro::callstack::otel {
         kind->toCpp(),
         static_cast<bool>(isLong),
         static_cast<bool>(isMonotonic),
+        static_cast<bool>(isDelta),
         [&](auto&& __input) {
           size_t __size = __input->size();
           std::vector<SeamPoint> __vector;
@@ -84,7 +87,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamMetric::javaobject> fromCpp(const SeamMetric& value) {
-      using JSignature = JSeamMetric(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<JSeamMetricKind>, jboolean, jboolean, jni::alias_ref<jni::JArrayClass<JSeamPoint>>);
+      using JSignature = JSeamMetric(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<JSeamMetricKind>, jboolean, jboolean, jboolean, jni::alias_ref<jni::JArrayClass<JSeamPoint>>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -95,6 +98,7 @@ namespace margelo::nitro::callstack::otel {
         JSeamMetricKind::fromCpp(value.kind),
         value.isLong,
         value.isMonotonic,
+        value.isDelta,
         [&](auto&& __input) {
           size_t __size = __input.size();
           jni::local_ref<jni::JArrayClass<JSeamPoint>> __array = jni::JArrayClass<JSeamPoint>::newArray(__size);

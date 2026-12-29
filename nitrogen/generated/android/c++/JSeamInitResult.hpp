@@ -47,6 +47,8 @@ namespace margelo::nitro::callstack::otel {
       jboolean logs = this->getFieldValue(fieldLogs);
       static const auto fieldMetrics = clazz->getField<jboolean>("metrics");
       jboolean metrics = this->getFieldValue(fieldMetrics);
+      static const auto fieldDeltaMetrics = clazz->getField<jboolean>("deltaMetrics");
+      jboolean deltaMetrics = this->getFieldValue(fieldDeltaMetrics);
       static const auto fieldError = clazz->getField<jni::JString>("error");
       jni::local_ref<jni::JString> error = this->getFieldValue(fieldError);
       return SeamInitResult(
@@ -75,6 +77,7 @@ namespace margelo::nitro::callstack::otel {
         }(propagateTraceHeaderCorsUrls),
         static_cast<bool>(logs),
         static_cast<bool>(metrics),
+        static_cast<bool>(deltaMetrics),
         error != nullptr ? std::make_optional(error->toStdString()) : std::nullopt
       );
     }
@@ -85,7 +88,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamInitResult::javaobject> fromCpp(const SeamInitResult& value) {
-      using JSignature = JSeamInitResult(jboolean, jboolean, double, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jboolean, jboolean, jni::alias_ref<jni::JString>);
+      using JSignature = JSeamInitResult(jboolean, jboolean, double, jni::alias_ref<jni::JArrayClass<jni::JString>>, jni::alias_ref<jni::JArrayClass<jni::JString>>, jboolean, jboolean, jboolean, jni::alias_ref<jni::JString>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -115,6 +118,7 @@ namespace margelo::nitro::callstack::otel {
         }(value.propagateTraceHeaderCorsUrls),
         value.logs,
         value.metrics,
+        value.deltaMetrics,
         value.error.has_value() ? jni::make_jstring(value.error.value()) : nullptr
       );
     }

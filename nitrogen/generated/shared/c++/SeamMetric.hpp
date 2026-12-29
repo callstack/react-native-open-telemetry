@@ -51,11 +51,12 @@ namespace margelo::nitro::callstack::otel {
     SeamMetricKind kind     SWIFT_PRIVATE;
     bool isLong     SWIFT_PRIVATE;
     bool isMonotonic     SWIFT_PRIVATE;
+    bool isDelta     SWIFT_PRIVATE;
     std::vector<SeamPoint> points     SWIFT_PRIVATE;
 
   public:
     SeamMetric() = default;
-    explicit SeamMetric(std::string name, std::string description, std::string unit, SeamMetricKind kind, bool isLong, bool isMonotonic, std::vector<SeamPoint> points): name(name), description(description), unit(unit), kind(kind), isLong(isLong), isMonotonic(isMonotonic), points(points) {}
+    explicit SeamMetric(std::string name, std::string description, std::string unit, SeamMetricKind kind, bool isLong, bool isMonotonic, bool isDelta, std::vector<SeamPoint> points): name(name), description(description), unit(unit), kind(kind), isLong(isLong), isMonotonic(isMonotonic), isDelta(isDelta), points(points) {}
 
   public:
     friend bool operator==(const SeamMetric& lhs, const SeamMetric& rhs) = default;
@@ -77,6 +78,7 @@ namespace margelo::nitro {
         JSIConverter<margelo::nitro::callstack::otel::SeamMetricKind>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "kind"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "isLong"))),
         JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "isMonotonic"))),
+        JSIConverter<bool>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "isDelta"))),
         JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamPoint>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "points")))
       );
     }
@@ -88,6 +90,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "kind"), JSIConverter<margelo::nitro::callstack::otel::SeamMetricKind>::toJSI(runtime, arg.kind));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "isLong"), JSIConverter<bool>::toJSI(runtime, arg.isLong));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "isMonotonic"), JSIConverter<bool>::toJSI(runtime, arg.isMonotonic));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "isDelta"), JSIConverter<bool>::toJSI(runtime, arg.isDelta));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "points"), JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamPoint>>::toJSI(runtime, arg.points));
       return obj;
     }
@@ -105,6 +108,7 @@ namespace margelo::nitro {
       if (!JSIConverter<margelo::nitro::callstack::otel::SeamMetricKind>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "kind")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "isLong")))) return false;
       if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "isMonotonic")))) return false;
+      if (!JSIConverter<bool>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "isDelta")))) return false;
       if (!JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamPoint>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "points")))) return false;
       return true;
     }

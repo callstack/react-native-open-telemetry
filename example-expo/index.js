@@ -1,3 +1,4 @@
+import {AggregationTemporality} from '@opentelemetry/sdk-metrics';
 import {Platform} from 'react-native';
 import {exportConfig, startSdk} from '../example/src/instrumentations';
 
@@ -9,6 +10,7 @@ if (webOption('start') !== 'later') startSdk({
     ...exportConfig,
     ...(webOption('logs') === 'off' && {logs: undefined}),
     ...(webOption('metrics') === 'off' && {metrics: undefined}),
+    ...(webOption('temporality') === 'delta' && {metrics: {...exportConfig.metrics, temporalityPreference: AggregationTemporality.DELTA}}),
   },
   session: {sampleRatio: Number(webOption('session-sample-ratio') ?? 1)},
   traceRatio: Number(webOption('trace-ratio') ?? 1),

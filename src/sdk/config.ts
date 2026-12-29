@@ -1,7 +1,7 @@
 import type {Attributes, LoggerProvider, MeterProvider, TextMapPropagator, TracerProvider} from '@opentelemetry/api';
 import type {Instrumentation} from '@opentelemetry/browser-api';
 import type {LogRecordLimits, LogRecordProcessor} from '@opentelemetry/sdk-logs';
-import type {ViewOptions} from '@opentelemetry/sdk-metrics';
+import type {AggregationTemporality, ViewOptions} from '@opentelemetry/sdk-metrics';
 import type {Sampler, SpanLimits, SpanProcessor} from '@opentelemetry/sdk-trace';
 
 export interface ExportOptions {
@@ -14,14 +14,18 @@ export interface SignalExport extends ExportOptions {
   url: string;
 }
 
+export interface MetricExport extends SignalExport {
+  temporalityPreference?: AggregationTemporality;
+}
+
 export interface ExportConfig extends ExportOptions {
   traces?: SignalExport;
   logs?: SignalExport;
-  metrics?: SignalExport;
+  metrics?: MetricExport;
 }
 
 export function signals({traces, logs, metrics, ...shared}: ExportConfig = {}): Pick<ExportConfig, 'traces' | 'logs' | 'metrics'> {
-  const on = (signal?: SignalExport) =>
+  const on = <T extends SignalExport>(signal?: T) =>
     signal?.url ? {...shared, ...signal, headers: {...shared.headers, ...signal.headers}} : undefined;
   return {traces: on(traces), logs: on(logs), metrics: on(metrics)};
 }

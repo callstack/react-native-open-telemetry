@@ -18,6 +18,7 @@ data class CoreConfig(
   val traces: SignalExport? = null,
   val logs: SignalExport? = null,
   val metrics: SignalExport? = null,
+  val deltaMetrics: Boolean = false,
   val backgroundInactivityTimeout: Duration? = null,
   val maxLifetime: Duration? = null,
   val sampleRatio: Double = 1.0,
@@ -36,6 +37,7 @@ data class InitResult(
   val propagateTraceHeaderCorsUrls: List<String> = EVERY_URL,
   val logs: Boolean = false,
   val metrics: Boolean = false,
+  val deltaMetrics: Boolean = false,
 )
 
 fun validateTraceRatio(ratio: Double): String? =

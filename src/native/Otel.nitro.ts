@@ -22,14 +22,14 @@ export interface SeamHistogram { count: number; sum?: number; min?: number; max?
 export interface SeamPoint { start: HrTime; end: HrTime; attributes: SeamAttribute[]; value: number | SeamHistogram }
 export type SeamMetricKind = 'sum' | 'gauge' | 'histogram';
 export interface SeamMetric {
-  name: string; description: string; unit: string; kind: SeamMetricKind; isLong: boolean; isMonotonic: boolean;
+  name: string; description: string; unit: string; kind: SeamMetricKind; isLong: boolean; isMonotonic: boolean; isDelta: boolean;
   points: SeamPoint[];
 }
 export interface SeamScopeMetrics { scope: SeamScope; metrics: SeamMetric[] }
 export interface SeamSignal { url: string; headers: SeamAttribute[]; timeoutMillis?: number; compression?: string }
 export interface SeamConfig {
   serviceName: string; serviceVersion?: string; resourceAttributes: SeamAttribute[];
-  traces?: SeamSignal; logs?: SeamSignal; metrics?: SeamSignal;
+  traces?: SeamSignal; logs?: SeamSignal; metrics?: SeamSignal; deltaMetrics?: boolean;
   backgroundInactivityTimeout?: number; maxLifetime?: number;
   sampleRatio?: number; traceRatio?: number;
   ignoreUrls?: string[]; propagateTraceHeaderCorsUrls?: string[];
@@ -39,7 +39,7 @@ export interface SeamSession { id: string; previousId?: string; startTime: numbe
 export interface SeamAppStart { startTime: number; spanContext?: SeamSpanContext }
 export interface SeamInitResult {
   alreadyInitialized: boolean; testMode: boolean; traceRatio: number;
-  ignoreUrls: string[]; propagateTraceHeaderCorsUrls: string[]; logs: boolean; metrics: boolean; error?: string;
+  ignoreUrls: string[]; propagateTraceHeaderCorsUrls: string[]; logs: boolean; metrics: boolean; deltaMetrics: boolean; error?: string;
 }
 export interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
   initialize(config?: SeamConfig): SeamInitResult;

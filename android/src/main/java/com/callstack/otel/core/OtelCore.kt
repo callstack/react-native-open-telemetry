@@ -67,8 +67,8 @@ private class LazyLogExporter(private val build: () -> LogRecordExporter) : LogR
   override fun shutdown(): CompletableResultCode = d.shutdown()
 }
 
-private class LazyMetricExporter(private val build: () -> MetricExporter) :
-  MetricExporter, AggregationTemporalitySelector by AggregationTemporalitySelector.alwaysCumulative() {
+private class LazyMetricExporter(temporality: AggregationTemporalitySelector, private val build: () -> MetricExporter) :
+  MetricExporter, AggregationTemporalitySelector by temporality {
   private val d by lazy(build)
   override fun export(metrics: Collection<MetricData>) = d.export(metrics)
   override fun flush(): CompletableResultCode = d.flush()
@@ -119,7 +119,10 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
   }
 
   private val metricExporter = config.metrics?.let { metrics ->
-    val http = LazyMetricExporter {
+    val temporality =
+      if (config.deltaMetrics) AggregationTemporalitySelector.deltaPreferred()
+      else AggregationTemporalitySelector.alwaysCumulative()
+    val http = LazyMetricExporter(temporality) {
       OtlpHttpMetricExporter.builder().setEndpoint(metrics.url).setHeaders { metrics.headers }
         .setTimeout(metrics.timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS).setCompression(metrics.compression).build()
     }
@@ -251,7 +254,7 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
       else if (err == null) deleteSignalBuffers(cacheDir, config)
       val result = InitResult(
         false, testMode, err, config.traceRatio, config.ignoreUrls, config.propagateTraceHeaderCorsUrls,
-        config.logs != null, config.metrics != null,
+        config.logs != null, config.metrics != null, config.deltaMetrics,
       )
       if (err == null) {
         try { instance = OtelCore(config, cacheDir, testMode, distroVersion) } catch (e: Exception) {

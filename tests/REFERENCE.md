@@ -453,6 +453,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `consent-shutdown-native` | the same for spans and counts from native code |
 | `consent-crash-while-off` | a crash after `shutdown()` is not stored or reported |
 | `consent-shutdown-offline-restart` | what `shutdown()` could not send is deleted and never sent |
+| `metrics-delta` | with delta, a JS and a native counter and a JS histogram export what was added since the last export; on devices while offline, sent once after a relaunch |
 | `metrics-off` | without a metrics url nothing is exported and nothing fails |
 | `logs-js` | records from the global logging API are exported with their body, severity, attributes, event name, scope and the trace ID of the active span |
 | `logs-native` | a record from native code (`RNOtel.logger`) is exported under one resource with `session.id` and the global attributes it doesn't set itself, and inside a span it carries that span's trace ID |

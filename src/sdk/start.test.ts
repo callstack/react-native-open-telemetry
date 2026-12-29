@@ -2,7 +2,7 @@ import {context, logs, metrics, propagation, ROOT_CONTEXT, SeverityNumber, trace
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {W3CTraceContextPropagator} from '@opentelemetry/core';
 import {BatchLogRecordProcessor, InMemoryLogRecordExporter} from '@opentelemetry/sdk-logs';
-import {AggregationType, type ViewOptions} from '@opentelemetry/sdk-metrics';
+import {AggregationTemporality, AggregationType, type ViewOptions} from '@opentelemetry/sdk-metrics';
 import {AlwaysOnSampler, InMemorySpanExporter, SamplingDecision, SimpleSpanProcessor, type Sampler} from '@opentelemetry/sdk-trace';
 import {AppState} from 'react-native';
 import type {Otel, SeamAttribute, SeamConfig, SeamInitResult, SeamLog, SeamScopeMetrics, SeamSession, SeamSpan} from '../native/Otel.nitro';
@@ -37,8 +37,9 @@ function fakeOtel({
   propagateTraceHeaderCorsUrls = ['*'],
   logs = true,
   metrics: metricsOn = false,
+  deltaMetrics = false,
 }: Partial<SeamInitResult> & {initialized?: boolean; globals?: Record<string, SeamAttribute['value']>} = {}) {
-  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs, metrics: metricsOn};
+  const resolved = {testMode, traceRatio, ignoreUrls, propagateTraceHeaderCorsUrls, logs, metrics: metricsOn, deltaMetrics};
   const calls: (SeamConfig | undefined)[] = [];
   const spans: SeamSpan[] = [];
   const records: SeamLog[] = [];
@@ -156,6 +157,7 @@ test('initializes native when it is not', () => {
         timeoutMillis: 5_000,
         compression: 'none',
       },
+      deltaMetrics: false,
       diskBuffering: false,
     },
   ]);
@@ -257,6 +259,23 @@ test('a filtered log record never reaches native, and your own exporter still ge
   await h.forceFlush();
   expect(records.map(r => r.body)).toEqual([{value: 'kept'}]);
   expect(exporter.getFinishedLogRecords()).toHaveLength(2);
+});
+
+test('with delta, native gets what was added since the last export, and up-down counters as totals', async () => {
+  const {calls, handedMetrics} = fakeOtel({metrics: true, deltaMetrics: true});
+  const metricExport = {url: 'https://c.example.com/v1/metrics', temporalityPreference: AggregationTemporality.DELTA};
+  const h = startReactNativeSdk({serviceName: 'shop', exportConfig: {metrics: metricExport}});
+  expect(calls[0]).toMatchObject({deltaMetrics: true});
+  const meter = h.meterProvider.getMeter('cart');
+  const [adds, size] = [meter.createCounter('adds'), meter.createUpDownCounter('size')];
+  for (const count of [2, 3]) {
+    adds.add(count);
+    size.add(count);
+    await h.forceFlush();
+  }
+  const exported = handedMetrics.flatMap(m => m.metrics).map(({name, isDelta, points}) => [name, isDelta, points[0]!.value]);
+  expect(exported).toEqual([['adds', true, 2], ['size', false, 2], ['adds', true, 3], ['size', false, 5]]);
+  await h.shutdown();
 });
 
 test('views change the metrics native gets', async () => {

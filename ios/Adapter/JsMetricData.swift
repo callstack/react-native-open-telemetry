@@ -9,16 +9,17 @@ func metricData(of handedOff: [SeamScopeMetrics], resource: Resource) -> [Metric
 }
 
 private func metricData(_ m: SeamMetric, scope: InstrumentationScopeInfo, resource: Resource) -> MetricData {
+  let temporality: AggregationTemporality = m.isDelta ? .delta : .cumulative
   switch m.kind {
   case .histogram:
     return .createHistogram(resource: resource, instrumentationScopeInfo: scope, name: m.name, description: m.description, unit: m.unit,
-                            aggregationTemporality: .cumulative, points: m.points.compactMap(histogramPoint))
+                            aggregationTemporality: temporality, points: m.points.compactMap(histogramPoint))
   case .sum where m.isLong:
     return .createLongSum(resource: resource, instrumentationScopeInfo: scope, name: m.name, description: m.description, unit: m.unit,
-                          isMonotonic: m.isMonotonic, aggregationTemporality: .cumulative, points: m.points.compactMap(longPoint))
+                          isMonotonic: m.isMonotonic, aggregationTemporality: temporality, points: m.points.compactMap(longPoint))
   case .sum:
     return .createDoubleSum(resource: resource, instrumentationScopeInfo: scope, name: m.name, description: m.description, unit: m.unit,
-                            isMonotonic: m.isMonotonic, aggregationTemporality: .cumulative, points: m.points.compactMap(doublePoint))
+                            isMonotonic: m.isMonotonic, aggregationTemporality: temporality, points: m.points.compactMap(doublePoint))
   case .gauge where m.isLong:
     return .createLongGauge(resource: resource, instrumentationScopeInfo: scope, name: m.name, description: m.description, unit: m.unit,
                             points: m.points.compactMap(longPoint))

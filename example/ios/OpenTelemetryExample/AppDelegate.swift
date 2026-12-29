@@ -29,7 +29,8 @@ func startOtel() {
                      logs: testOption("logs") == "off" ? nil : .init(url: "http://localhost:4318/v1/logs"),
                      metrics: testOption("metrics") == "off"
                        ? nil : .init(url: "http://localhost:4318/v1/metrics", headers: ["x-dataset": "test"],
-                                      compression: testOption("metrics-compression")))
+                                      compression: testOption("metrics-compression"),
+                                      temporalityPreference: testOption("temporality") == "delta" ? .delta : .cumulative))
   }
   _ = RNOtel.tracer("opentelemetry.example")
 }

@@ -1,7 +1,7 @@
 import {SeverityNumber, ValueType, type Attributes, type SpanContext} from '@opentelemetry/api';
 import type {InstrumentationScope} from '@opentelemetry/core';
 import type {ReadableLogRecord} from '@opentelemetry/sdk-logs';
-import {DataPointType, type Histogram, type ResourceMetrics} from '@opentelemetry/sdk-metrics';
+import {AggregationTemporality, DataPointType, type Histogram, type ResourceMetrics} from '@opentelemetry/sdk-metrics';
 import type {ReadableSpan} from '@opentelemetry/sdk-trace';
 import type {AttrValue, SeamAttribute, SeamHistogram, SeamLog, SeamScope, SeamScopeMetrics, SeamSpan, SeamSpanContext} from '../native/Otel.nitro';
 
@@ -65,6 +65,7 @@ export const toSeamMetrics = ({scopeMetrics}: ResourceMetrics): SeamScopeMetrics
         kind: METRIC_KINDS[metric.dataPointType],
         isLong: valueType === ValueType.INT,
         isMonotonic: metric.dataPointType === DataPointType.SUM && metric.isMonotonic,
+        isDelta: metric.aggregationTemporality === AggregationTemporality.DELTA,
         points: metric.dataPoints.map(({startTime, endTime, attributes, value}) => ({
           start: startTime,
           end: endTime,

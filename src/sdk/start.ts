@@ -1,6 +1,7 @@
 import {emptyResource} from '@opentelemetry/resources';
 import {AppState} from 'react-native';
 import {LoggerProvider} from '@opentelemetry/sdk-logs';
+import {AggregationTemporality} from '@opentelemetry/sdk-metrics';
 import {TracerProvider} from '@opentelemetry/sdk-trace';
 import '../setup';
 import {NativeHandOffProcessor} from '../handoff/NativeHandOffProcessor';
@@ -33,7 +34,7 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
     resourceAttributes: attrs(c.resourceAttributes),
     ...(traces ? {traces: toSeamSignal(traces)} : {}),
     ...(logs ? {logs: toSeamSignal(logs)} : {}),
-    ...(metrics ? {metrics: toSeamSignal(metrics)} : {}),
+    ...(metrics ? {metrics: toSeamSignal(metrics), deltaMetrics: metrics.temporalityPreference === AggregationTemporality.DELTA} : {}),
     ...c.session,
     ...(c.traceRatio !== undefined ? {traceRatio: c.traceRatio} : {}),
     ...(c.ignoreUrls ? {ignoreUrls: c.ignoreUrls} : {}),
@@ -88,7 +89,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   attachAppStart(native);
   const session = nativeSession(native);
   const stampSession = sessionProcessor(session);
-  const handOff = new NativeHandOffProcessor(native);
+  const handOff = new NativeHandOffProcessor(native, result.deltaMetrics);
   const provider = new TracerProvider({
     resource: emptyResource(),
     sampler: sessionSampler(session, result.traceRatio, config?.sampler),

@@ -32,6 +32,7 @@ class HybridOtel : HybridOtelSpec() {
         traces = it.traces?.let(::signalExport),
         logs = it.logs?.let(::signalExport),
         metrics = it.metrics?.let(::signalExport),
+        deltaMetrics = it.deltaMetrics ?: false,
         backgroundInactivityTimeout = it.backgroundInactivityTimeout?.milliseconds,
         maxLifetime = it.maxLifetime?.milliseconds,
         sampleRatio = it.sampleRatio ?: 1.0,
@@ -49,6 +50,7 @@ class HybridOtel : HybridOtelSpec() {
       r.propagateTraceHeaderCorsUrls.toTypedArray(),
       r.logs,
       r.metrics,
+      r.deltaMetrics,
       r.error,
     )
   }

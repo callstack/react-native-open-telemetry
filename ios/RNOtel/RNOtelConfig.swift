@@ -1,4 +1,5 @@
 import OpenTelemetryApi
+import OpenTelemetrySdk
 
 public final class RNOtelConfig {
   public var serviceName = ""
@@ -17,9 +18,9 @@ public final class RNOtelConfig {
     public var compression: String?
     public var traces: Signal?
     public var logs: Signal?
-    public var metrics: Signal?
+    public var metrics: Metrics?
     public init(headers: [String: String] = [:], timeout: TimeInterval? = nil, compression: String? = nil,
-                traces: Signal? = nil, logs: Signal? = nil, metrics: Signal? = nil) {
+                traces: Signal? = nil, logs: Signal? = nil, metrics: Metrics? = nil) {
       self.headers = headers; self.timeout = timeout; self.compression = compression
       self.traces = traces; self.logs = logs; self.metrics = metrics
     }
@@ -37,6 +38,22 @@ public final class RNOtelConfig {
     func toCore(shared: Export) -> SignalExport? {
       url.isEmpty ? nil : SignalExport(url: url, headers: shared.headers.merging(headers) { _, own in own },
                                        timeout: timeout ?? shared.timeout, compression: compression ?? shared.compression)
+    }
+  }
+
+  @dynamicMemberLookup
+  public struct Metrics {
+    var signal: Signal
+    public var temporalityPreference: AggregationTemporality
+    public init(url: String, headers: [String: String] = [:], timeout: TimeInterval? = nil, compression: String? = nil,
+                temporalityPreference: AggregationTemporality = .cumulative) {
+      signal = Signal(url: url, headers: headers, timeout: timeout, compression: compression)
+      self.temporalityPreference = temporalityPreference
+    }
+
+    public subscript<Value>(dynamicMember setting: WritableKeyPath<Signal, Value>) -> Value {
+      get { signal[keyPath: setting] }
+      set { signal[keyPath: setting] = newValue }
     }
   }
 
@@ -61,7 +78,8 @@ public final class RNOtelConfig {
     CoreConfig(serviceName: serviceName, serviceVersion: serviceVersion,
                resourceAttributes: resourceAttributes.mapValues { .string($0) },
                traces: export.traces?.toCore(shared: export), logs: export.logs?.toCore(shared: export),
-               metrics: export.metrics?.toCore(shared: export),
+               metrics: export.metrics?.signal.toCore(shared: export),
+               deltaMetrics: export.metrics?.temporalityPreference == .delta,
                backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime,
                sampleRatio: session.sampleRatio, traceRatio: traceRatio,
                ignoreUrls: ignoreUrls, propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls,

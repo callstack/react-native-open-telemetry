@@ -305,7 +305,7 @@ startReactNativeSdk({
 });
 ```
 
-The value length has no limit by default. `session.id` and the [global attributes](#global-attributes) count towards the limits.
+The value length has no limit by default. `session.id` and the [global attributes](#global-attributes) count towards the limits, and a log that is over its limit loses them first.
 
 ### Metrics
 
@@ -327,7 +327,7 @@ var taps = RNOtel.meter("shop.native").counterBuilder(name: "native.taps").build
 taps.add(value: 1)
 ```
 
-Metrics are exported every 60 seconds and when the app goes to the background (web: when the page is hidden), as running totals (cumulative temporality). Totals start from zero on each launch, and JS ones also on each JS reload. What was recorded since the last export is lost if the app is killed. On iOS that can include JS metrics recorded just before the app went to the background, because iOS may suspend JS before it hands them over.
+Metrics are exported every 60 seconds and when the app goes to the background (web: when the page is hidden), as running totals (cumulative temporality) unless you [choose delta](#delta-or-cumulative). Totals start from zero on each launch, and JS ones also on each JS reload. What was recorded since the last export is lost if the app is killed. On iOS that can include JS metrics recorded just before the app went to the background, because iOS may suspend JS before it hands them over.
 
 * **Start the SDK first.** A meter requested before `startReactNativeSdk()` or `RNOtel.start` never records.
 * **Name a metric in one place.** Don't create the same metric name in the same meter from both JS and native code: they would overwrite each other.
@@ -335,6 +335,28 @@ Metrics are exported every 60 seconds and when the app goes to the background (w
 * **Keep attribute values few.** A metric holds 2,000 combinations of attributes per launch. JS and Android add the rest up in one series marked `otel.metric.overflow`; metrics recorded in Swift drop them.
 * **[Sampling](#sampling) doesn't apply to metrics**: every session exports them, so totals stay complete.
 * **Prometheus mixes up the totals of different devices**, whatever their model, because it tells senders apart only by `service.name`, `service.namespace` and `service.instance.id`. If your backend does the same, set a `service.instance.id` that is unique per launch in `resourceAttributes`, at the cost of one series per launch, or remove it by aggregating in your Collector.
+
+#### Delta or cumulative
+
+By default a counter exports its total since launch. With delta, it exports what was added since the last export. Choose delta when your backend supports it: totals of many devices can't be added up unless each device is a separate series, and deltas can.
+
+```js
+import { AggregationTemporality } from '@opentelemetry/sdk-metrics';
+
+metrics: { url, temporalityPreference: AggregationTemporality.DELTA }
+```
+
+```kt
+import io.opentelemetry.sdk.metrics.data.AggregationTemporality
+
+metrics { url = URL; temporalityPreference = AggregationTemporality.DELTA }
+```
+
+```swift
+metrics: .init(url: url, temporalityPreference: .delta)
+```
+
+Set it where you set the `url`. It covers counters and histograms; up-down counters stay totals, as [OpenTelemetry defines](https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/#additional-environment-variable-configuration). Deltas recorded offline are stored and sent later. With [offline storage](#offline) off, and on web, an export that fails is lost for good, while a total is corrected by the next one.
 
 ### Logs
 

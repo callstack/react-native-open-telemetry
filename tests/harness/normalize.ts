@@ -158,6 +158,8 @@ const pinPoint = (p: any) => ({
   ...(p.attributes ? {attributes: [...p.attributes].sort(by(a => [a.key]))} : {}),
 });
 
+const DELTA = 1;
+
 const latestPerSeries = (points: any[]) => {
   const seriesOf = (p: any) => canon({attributes: p.attributes ?? [], start: p.startTimeUnixNano});
   return points.filter(p => !points.some(other => seriesOf(other) === seriesOf(p) && nano(other) > nano(p)));
@@ -178,7 +180,7 @@ const tidyMetric = (metric: any) =>
   Object.fromEntries(
     Object.entries<any>(metric).map(([key, value]) => [
       key,
-      value?.dataPoints ? {...value, dataPoints: latestPerSeries(value.dataPoints).map(pinPoint).sort(byAttributes)} : value,
+      value?.dataPoints ? {...value, dataPoints: (value.aggregationTemporality === DELTA ? value.dataPoints : latestPerSeries(value.dataPoints)).map(pinPoint).sort(byAttributes)} : value,
     ]),
   );
 

@@ -2,6 +2,7 @@ package opentelemetry.example
 
 import android.app.Application
 import com.callstack.otel.RNOtel
+import io.opentelemetry.sdk.metrics.data.AggregationTemporality
 import java.io.File
 import kotlin.time.Duration
 
@@ -24,6 +25,7 @@ internal fun Application.startOtel() {
         url = "http://10.0.2.2:4318/v1/metrics"
         headers = mapOf("x-dataset" to "test")
         compression = testOption("metrics-compression")
+        if (testOption("temporality") == "delta") temporalityPreference = AggregationTemporality.DELTA
       }
     }
   }

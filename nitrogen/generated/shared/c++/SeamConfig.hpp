@@ -52,6 +52,7 @@ namespace margelo::nitro::callstack::otel {
     std::optional<SeamSignal> traces     SWIFT_PRIVATE;
     std::optional<SeamSignal> logs     SWIFT_PRIVATE;
     std::optional<SeamSignal> metrics     SWIFT_PRIVATE;
+    std::optional<bool> deltaMetrics     SWIFT_PRIVATE;
     std::optional<double> backgroundInactivityTimeout     SWIFT_PRIVATE;
     std::optional<double> maxLifetime     SWIFT_PRIVATE;
     std::optional<double> sampleRatio     SWIFT_PRIVATE;
@@ -62,7 +63,7 @@ namespace margelo::nitro::callstack::otel {
 
   public:
     SeamConfig() = default;
-    explicit SeamConfig(std::string serviceName, std::optional<std::string> serviceVersion, std::vector<SeamAttribute> resourceAttributes, std::optional<SeamSignal> traces, std::optional<SeamSignal> logs, std::optional<SeamSignal> metrics, std::optional<double> backgroundInactivityTimeout, std::optional<double> maxLifetime, std::optional<double> sampleRatio, std::optional<double> traceRatio, std::optional<std::vector<std::string>> ignoreUrls, std::optional<std::vector<std::string>> propagateTraceHeaderCorsUrls, std::optional<bool> diskBuffering): serviceName(serviceName), serviceVersion(serviceVersion), resourceAttributes(resourceAttributes), traces(traces), logs(logs), metrics(metrics), backgroundInactivityTimeout(backgroundInactivityTimeout), maxLifetime(maxLifetime), sampleRatio(sampleRatio), traceRatio(traceRatio), ignoreUrls(ignoreUrls), propagateTraceHeaderCorsUrls(propagateTraceHeaderCorsUrls), diskBuffering(diskBuffering) {}
+    explicit SeamConfig(std::string serviceName, std::optional<std::string> serviceVersion, std::vector<SeamAttribute> resourceAttributes, std::optional<SeamSignal> traces, std::optional<SeamSignal> logs, std::optional<SeamSignal> metrics, std::optional<bool> deltaMetrics, std::optional<double> backgroundInactivityTimeout, std::optional<double> maxLifetime, std::optional<double> sampleRatio, std::optional<double> traceRatio, std::optional<std::vector<std::string>> ignoreUrls, std::optional<std::vector<std::string>> propagateTraceHeaderCorsUrls, std::optional<bool> diskBuffering): serviceName(serviceName), serviceVersion(serviceVersion), resourceAttributes(resourceAttributes), traces(traces), logs(logs), metrics(metrics), deltaMetrics(deltaMetrics), backgroundInactivityTimeout(backgroundInactivityTimeout), maxLifetime(maxLifetime), sampleRatio(sampleRatio), traceRatio(traceRatio), ignoreUrls(ignoreUrls), propagateTraceHeaderCorsUrls(propagateTraceHeaderCorsUrls), diskBuffering(diskBuffering) {}
 
   public:
     friend bool operator==(const SeamConfig& lhs, const SeamConfig& rhs) = default;
@@ -84,6 +85,7 @@ namespace margelo::nitro {
         JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "traces"))),
         JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "logs"))),
         JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "metrics"))),
+        JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "deltaMetrics"))),
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "backgroundInactivityTimeout"))),
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime"))),
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sampleRatio"))),
@@ -101,6 +103,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "traces"), JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::toJSI(runtime, arg.traces));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "logs"), JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::toJSI(runtime, arg.logs));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "metrics"), JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::toJSI(runtime, arg.metrics));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "deltaMetrics"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.deltaMetrics));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "backgroundInactivityTimeout"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.backgroundInactivityTimeout));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.maxLifetime));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "sampleRatio"), JSIConverter<std::optional<double>>::toJSI(runtime, arg.sampleRatio));
@@ -124,6 +127,7 @@ namespace margelo::nitro {
       if (!JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "traces")))) return false;
       if (!JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "logs")))) return false;
       if (!JSIConverter<std::optional<margelo::nitro::callstack::otel::SeamSignal>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "metrics")))) return false;
+      if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "deltaMetrics")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "backgroundInactivityTimeout")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "maxLifetime")))) return false;
       if (!JSIConverter<std::optional<double>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "sampleRatio")))) return false;
