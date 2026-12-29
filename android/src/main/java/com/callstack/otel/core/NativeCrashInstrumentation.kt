@@ -1,6 +1,5 @@
 package com.callstack.otel.core
 
-import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
@@ -14,7 +13,6 @@ import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.api.logs.Severity
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
 private val SIGNAL_NAMES = mapOf(4 to "SIGILL", 5 to "SIGTRAP", 6 to "SIGABRT", 7 to "SIGBUS", 8 to "SIGFPE", 11 to "SIGSEGV", 31 to "SIGSYS")
 private const val NDK_STACK_HEADER = "*** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***"
@@ -24,21 +22,11 @@ internal class NativeCrashInstrumentation : AndroidInstrumentation {
   override val name = "native-crash"
 
   override fun install(context: Context, openTelemetryRum: OpenTelemetryRum) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
     val logger = openTelemetryRum.openTelemetry.logsBridge.get("$DISTRO_NAME/$name")
-    thread(name = "RNOtel native crashes") {
-      try {
-        nativeCrashes(context).forEach { report(it, logger) }
-      } catch (e: Exception) {
-        Log.w("RNOtel", "native crashes could not be read", e)
-      }
+    readProcessExits(context, name) {
+      if (it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && it.description != APP_SURVIVED) report(it, logger)
     }
   }
-
-  @RequiresApi(Build.VERSION_CODES.R)
-  private fun nativeCrashes(context: Context) =
-    context.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 0)
-      .filter { it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE && it.description != APP_SURVIVED }
 
   @RequiresApi(Build.VERSION_CODES.R)
   private fun report(crash: ApplicationExitInfo, logger: Logger) {

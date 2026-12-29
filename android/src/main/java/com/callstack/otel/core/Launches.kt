@@ -28,12 +28,12 @@ internal class Launches(bufferDir: File, private val resource: Resource) {
       .emit()
   }
 
-  fun crashLogs(logs: LogRecordExporter): SdkLoggerProvider = SdkLoggerProvider.builder()
+  fun previousLaunchLogs(logs: LogRecordExporter): SdkLoggerProvider = SdkLoggerProvider.builder()
     .addLogRecordProcessor { _, record ->
       val pid = record.getAttribute(PROCESS_PID)
       val launch = find(pid, record.timestampEpochNanos) ?: return@addLogRecordProcessor
       record.setAllAttributes(launch.attributes)
-      val stored = logs.export(listOf(CrashOfLaunch(record.toLogRecordData(), launch.resource)))
+      val stored = logs.export(listOf(LogOfLaunch(record.toLogRecordData(), launch.resource)))
       if (stored.join(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS).isSuccess) forget(pid, record.timestampEpochNanos)
     }.build()
 
@@ -41,21 +41,21 @@ internal class Launches(bufferDir: File, private val resource: Resource) {
     try {
       storage().use { it.write(listOf(launch)) }
     } catch (e: Exception) {
-      Log.w("RNOtel", "native crashes of this launch cannot be reported", e)
+      Log.w("RNOtel", "native crashes and freezes of this launch cannot be reported", e)
     }
   }
 
-  @Synchronized private fun find(pid: Long?, crashedAtNanos: Long) =
-    storage().use { it.flatten() }.lastOrNull { it.isLaunchOf(pid, crashedAtNanos) }
+  @Synchronized private fun find(pid: Long?, atNanos: Long) =
+    storage().use { it.flatten() }.lastOrNull { it.isLaunchOf(pid, atNanos) }
 
-  @Synchronized private fun forget(pid: Long?, crashedAtNanos: Long) =
-    storage().use { stored -> stored.removeAll { it.first().isLaunchOf(pid, crashedAtNanos) } }
+  @Synchronized private fun forget(pid: Long?, atNanos: Long) =
+    storage().use { stored -> stored.removeAll { it.first().isLaunchOf(pid, atNanos) } }
 }
 
-private fun LogRecordData.isLaunchOf(pid: Long?, crashedAtNanos: Long) =
-  attributes.get(PROCESS_PID) == pid && timestampEpochNanos <= crashedAtNanos
+private fun LogRecordData.isLaunchOf(pid: Long?, atNanos: Long) =
+  attributes.get(PROCESS_PID) == pid && timestampEpochNanos <= atNanos
 
-private class CrashOfLaunch(private val crash: LogRecordData, private val resource: Resource) : LogRecordData by crash {
+private class LogOfLaunch(private val log: LogRecordData, private val resource: Resource) : LogRecordData by log {
   override fun getResource() = resource
-  override fun getEventName() = crash.eventName
+  override fun getEventName() = log.eventName
 }

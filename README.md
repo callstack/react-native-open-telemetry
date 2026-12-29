@@ -238,7 +238,7 @@ RNOtel.removeGlobalAttributes("user.id")
 
 * **Set them on every launch.** They are kept in memory only. On Android and iOS they survive a JS reload.
 * **Once the JS SDK has started, set them from JS.** JS doesn't see a later change made in native code until it calls `setGlobalAttributes` itself or reloads.
-* **[Native crashes](#native-crashes) and [metrics](#metrics) don't carry them.** To find the user of a crash, look up its `session.id` in your other records.
+* **[Native crashes](#native-crashes), [app freezes](#app-freezes) on Android and [metrics](#metrics) don't carry them.** To find the user of a crash or freeze, look up its `session.id` in your other records.
 
 ### Processors and views (optional)
 
@@ -492,17 +492,21 @@ Keep that folder for every version you release; the `ABI` line in the stack says
 
 ### App freezes
 
-On iOS, when the main thread is stuck for 5 seconds, so the app doesn't react to touches, one `device.anr` log record with the severity `ERROR` is exported. Like crashes, it needs a `logs` url and `diskBuffering`, and there is nothing to turn on.
+When the main thread is stuck for 5 seconds, one `device.anr` log record with the severity `ERROR` is exported. Like crashes, it needs a `logs` url and `diskBuffering`, and there is nothing to turn on. It has the session and resource of the launch that froze.
 
-| | |
-| --- | --- |
-| `exception.type` | `anr` |
-| `exception.message` | `Hang detected at MyApp + 3950136`: the first frame that isn't in an iOS library, so it can also name a framework inside your app, such as `React` |
-| `exception.stacktrace` | what the main thread was doing after 5 seconds; its frames are addresses, so symbolicate it with your app's dSYMs, whose UUIDs are listed under `Binary Images` |
+| | Android 11 and later | iOS |
+| --- | --- | --- |
+| Reported when | Android gets no answer to input for 5 seconds, such as a touch, a key press or a window that gains focus, and says that the app isn't responding. Android 11 to 13 don't tell why, so a visible app whose service or broadcast receiver takes too long is reported there too | the main thread is stuck for 5 seconds, touched or not |
+| Exported | the next time the app starts | right away, or on the next start if the app is closed first |
+| `exception.type` | `anr` | `anr` |
+| `exception.message` | Android's reason: `Input dispatching timed out (… Waited 5001ms for MotionEvent)`. Android 11 to 13 don't pass it on, so it is missing there | `Hang detected at MyApp + 3950136`: the first frame that isn't in an iOS library, so it can also name a framework inside your app, such as `React` |
+| `exception.stacktrace` | what the main thread was doing after 5 seconds, as Android writes it; if you shrink your app with R8, retrace it with your `mapping.txt` | what the main thread was doing after 5 seconds; its frames are addresses, so symbolicate it with your app's dSYMs, whose UUIDs are listed under `Binary Images` |
+| Time of the record | when Android saved the stack | when the freeze began |
+| `process.pid` | the process that froze | |
 
-The record is stored while the app is still frozen, so it survives if the user or the system then closes the app. A freeze that lasts longer is still one record, and its time is when the freeze began.
+A freeze that lasts longer is still one record, and it is reported whether the app recovers or is closed. On Android, a launch that freezes more than once gives one record, because Android keeps one stack per launch, and a launch that later ends with a [C or C++ crash](#c-and-c-crashes-on-android) gives only the crash.
 
-Not reported: freezes in the background, freezes while a debugger is attached, and a busy JS thread, because the main thread still reacts. Android freezes are not reported yet.
+Not reported: freezes in the background, freezes while a debugger is attached (on Android, in any debuggable build), and a busy JS thread, because the main thread still reacts.
 
 ### App start
 
@@ -644,7 +648,7 @@ const onWithdraw = () => sdk?.shutdown();
 
 * how long the app took to start, and when it goes to the background and comes back
 * requests made by native code: all `URLSession` requests on iOS, only the clients you wrapped on Android
-* native crashes, and app freezes on iOS
+* native crashes and app freezes
 * the spans, logs and metrics you record in native code yourself
 * with each of them, a random `session.id`, and the device model, OS and app version
 

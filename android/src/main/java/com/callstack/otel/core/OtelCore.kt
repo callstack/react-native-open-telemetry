@@ -220,7 +220,9 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
     CrashReporting.install(context, crashes, sessions)
     val launches = Launches(bufferDir, resource)
     sessions.observe { if (instance === this) launches.remember(it) }
-    NativeCrashInstrumentation().install(context, Rum(logsOnly(launches.crashLogs(logs)), sessions))
+    val previousLaunches = Rum(logsOnly(launches.previousLaunchLogs(logs)), sessions)
+    NativeCrashInstrumentation().install(context, previousLaunches)
+    AnrInstrumentation().install(context, previousLaunches)
   }
 
   fun emitAppState(state: String) {

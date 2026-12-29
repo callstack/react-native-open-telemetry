@@ -44,8 +44,11 @@ export async function withLaunchOptions(
 
 export const bundleIdOf = (targetName: string) => (targetName.endsWith('-expo') ? 'opentelemetry.example.expo' : 'opentelemetry.example');
 
+export const adbShell = (device: Device, command: string) =>
+  execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', command], {encoding: 'utf8'});
+
 export const inStorage = (device: Device, target: string, command: string) =>
-  execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `su 0 sh -c 'cd /data/data/${bundleIdOf(target)}/cache/opentelemetry && ${command}'`], {encoding: 'utf8'});
+  adbShell(device, `su 0 sh -c 'cd /data/data/${bundleIdOf(target)}/cache/opentelemetry && ${command}'`);
 
 export const platformOf = (targetName: string) => targetName.split('-')[0] as 'android' | 'ios' | 'web';
 
@@ -60,7 +63,7 @@ export const test = base.extend<{target: string}, {collector: Collector; install
       if (!device) return use();
       const {app} = await device.installApp();
       if (device.unstable_raw.session.includes('android'))
-        execFileSync('adb', ['-s', device.unstable_raw.deviceId, 'shell', `rm -f ${ANDROID_OPTION_FILES}*`]);
+        adbShell(device, `rm -f ${ANDROID_OPTION_FILES}*`);
       await device.openApp(app);
       await device.closeApp();
       await use();
@@ -156,7 +159,7 @@ export async function appExit(device: Device, target: string) {
   const {deviceId} = device.unstable_raw;
   const processes = () =>
     platformOf(target) === 'android'
-      ? execFileSync('adb', ['-s', deviceId, 'shell', 'ps -A -o NAME'], {encoding: 'utf8'})
+      ? adbShell(device, 'ps -A -o NAME')
       : execFileSync('xcrun', ['simctl', 'spawn', deviceId, 'launchctl', 'list'], {encoding: 'utf8'});
   await expect.poll(() => processes().split(/[\s:[]+/), {timeout: 0}).not.toContain(bundleIdOf(target));
 }

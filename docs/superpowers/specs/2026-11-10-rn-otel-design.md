@@ -313,7 +313,7 @@ OTel data model.
   - **Fatal JS errors:** React Native throws a `JavascriptException` for them, which is left out once JS has reported the error. Other
     exceptions are still reported: an app that handles its fatal errors itself stays open and can crash later.
 - **C and C++ crashes on Android** (#135) come from the system's `ApplicationExitInfo`, read on the next launch. There is no signal handler, so
-  nothing competes with other crash reporters. Android app freezes (#136) can use the same source.
+  nothing competes with other crash reporters.
   - **Upstream's `native-crash` rejected:** its record is only `SIGSEGV` and `Native crash signal SIGSEGV (11)`, without a stack, and it deletes the
     crash before it is exported. It would cover Android 8 to 10. Look again when it captures stacks.
   - **Two parts, so upstream can replace one:** `NativeCrashInstrumentation` is an upstream `AndroidInstrumentation` that reads the exits. `Launches` is
@@ -326,6 +326,18 @@ OTel data model.
   - **The stack** is the crashed thread's, as text that `ndk-stack` reads.
   - **Memory errors the app survives are left out.** Since Android 14, GWP-ASan reports some and lets the app run on. Android lists them as native
     crashes too, and only the description `recoverable_crash` tells them apart.
+- **Android app freezes** (#136) are `device.anr` log records, read from the same source on the next launch and matched by the same `Launches`.
+  - **Upstream's `anr` rejected:** in a release app it missed a 9 s freeze, sent 3 records for one of 33 s, and reported one while a crash
+    dialog was open. It watches the running app, so to replace `AnrInstrumentation` it needs a logger that adds the current session, time and
+    severity, as `CrashReporting` has, instead of `Launches`.
+  - **Every exit is read, not only `REASON_ANR`:** when the app recovers, Android keeps the stack until the process ends for any other reason. The time
+    comes from the stack's header, because the exit can be much later, in another session.
+  - **Which freezes:** unanswered input, by the `Subject` line. Android 11 to 13 leave it out of what the app can read. There, every freeze counts except
+    those with the description `bg anr`, which is how Android marks an app it closed for a freeze the user couldn't see.
+  - **Android 11 writes the time without its offset,** so it is read in the current time zone. If that changed since, the freeze can be lost.
+  - **C and C++ crashes are skipped:** on Android 11 such an exit can still carry the stack of an earlier freeze, and reporting it would delete the stored
+    launch that the crash needs. That freeze is lost.
+  - **Debuggable builds are skipped,** because Android also records a freeze while a debugger holds the main thread.
 - `flush()` — Promise; flushes JS processors, then native export, with a timeout. Must never
   block the main thread; must resolve safely after a JS runtime reload.
 - **Background flush:** native flushes when the app goes to background, without blocking:
@@ -1129,7 +1141,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
 - Opt-in "swap" Babel plugin for apps that can't downlevel async.
 - Links from interval ticks to the context that registered them; webpack helper.
 - Native in-memory exporter readable from JS for app teams' tests.
-- Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3), app freezes (iOS done: 4.3; Android is open), logs beyond errors (done: 4.8).
+- Expo config plugin (optional, thin, for native-first init), crashes (done: 4.3), app freezes (done: 4.3), logs beyond errors (done: 4.8).
 - Metrics (built, §4.6), follow-ups in #62: a temporality option, exponential histograms on mobile, native views and
   exemplars, a configurable export interval and cardinality limit.
 - Native → JS callbacks (avoided in v0 because of Nitro reload hazards).

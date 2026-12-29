@@ -19,6 +19,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
 private const val UNTIL_TAP_IS_CONFIRMED_MS = 1_000L
+private const val UNTIL_IN_BACKGROUND_MS = 4_000L
 
 @DoNotStrip
 @Keep
@@ -67,10 +68,18 @@ class HybridTestNative : HybridTestNativeSpec() {
   }
 
   override fun crash(kind: String) {
-    val error = if (kind != "unreportable") IllegalStateException(kind) else object : RuntimeException() {
-      override val message get() = throw IllegalStateException("no message")
-    }
-    Handler(Looper.getMainLooper()).postDelayed({ if (kind == "cpp") crashInCpp() else throw error }, UNTIL_TAP_IS_CONFIRMED_MS)
+    val delay = if (kind == "freeze in background") UNTIL_IN_BACKGROUND_MS else UNTIL_TAP_IS_CONFIRMED_MS
+    Handler(Looper.getMainLooper()).postDelayed({
+      when (kind) {
+        "freeze" -> Thread.sleep(9_000)
+        "freeze in background" -> Thread.sleep(25_000)
+        "cpp" -> crashInCpp()
+        "unreportable" -> throw object : RuntimeException() {
+          override val message get() = throw IllegalStateException("no message")
+        }
+        else -> throw IllegalStateException(kind)
+      }
+    }, delay)
   }
 
   private external fun crashInCpp()

@@ -1,5 +1,5 @@
 import {expect} from 'e2e';
-import {appExit, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
+import {adbShell, appExit, bundleIdOf, DUPLICATE_OR_LEFTOVER_MS, expectScenario, goAwayAndBack, inStorage, MOBILE, platformOf, relaunchAsNewVersion, test, wait, withLaunchOptions} from './fixtures';
 
 const STORED_IN_1970 = '1000';
 const FREEZE_REPORTED_MS = 8_000;
@@ -51,6 +51,45 @@ test('crash-ios-at-launch', {platforms: ['ios']}, async ({app, screen, collector
       await expect.poll(() => collector.received(), {timeout: 15_000}).toBeGreaterThan(1);
       await wait(DUPLICATE_OR_LEFTOVER_MS);
     },
+  });
+});
+
+test('freeze-android', {platforms: ['android']}, async ({app, screen, collector, device, target}) => {
+  const dialogsHidden = adbShell(device, 'settings get global hide_error_dialogs').trim();
+  adbShell(device, 'settings put global hide_error_dialogs 0');
+  try {
+    await expectScenario('freeze-android', target, {app, screen, collector}, {
+      afterTap: async () => {
+        await wait(1_500);
+        adbShell(device, 'input keyevent KEYCODE_TAB');
+        await wait(9_500);
+        await goAwayAndBack(device, screen, target);
+        await relaunchAsNewVersion(app, device, target);
+      },
+      crashes: true,
+      afterDone: async () => {
+        await wait(DUPLICATE_OR_LEFTOVER_MS);
+        await app.restart();
+        await wait(DUPLICATE_OR_LEFTOVER_MS);
+      },
+    });
+  } finally {
+    adbShell(device, `settings put global hide_error_dialogs ${dialogsHidden}`);
+  }
+});
+
+test('freeze-android-ignored', {platforms: ['android']}, async ({app, screen, collector, device, target}) => {
+  await expectScenario('freeze-android-ignored', target, {app, screen, collector}, {
+    afterTap: async () => {
+      await device.home();
+      await wait(5_000);
+      adbShell(device, `am broadcast -f 0x10000000 -n ${bundleIdOf(target)}/androidx.profileinstaller.ProfileInstallReceiver -a androidx.profileinstaller.action.SKIP_FILE > /dev/null 2>&1 &`);
+      await appExit(device, target);
+      await app.restart();
+      await screen.scrollUntilVisible(screen.getByTestId('scenario-handoff-basic'));
+      await screen.getByTestId('scenario-handoff-basic').tap();
+    },
+    afterDone: () => wait(DUPLICATE_OR_LEFTOVER_MS),
   });
 });
 
