@@ -24,6 +24,8 @@ export const exportConfig = {
 export const startSdk = (config?: SdkConfig) =>
   startReactNativeSdk({
     ...config,
+    spanLimits: {attributeCountLimit: 10, eventCountLimit: 2, linkCountLimit: 1, attributePerEventCountLimit: 3, attributePerLinkCountLimit: 2},
+    logRecordLimits: {attributeCountLimit: 8},
     instrumentations: [navigationInstrumentation, renderInstrumentation],
     sampler: {shouldSample: (_context, _traceId, name) => ({decision: name === 'noise' ? SamplingDecision.NOT_RECORD : SamplingDecision.RECORD_AND_SAMPLED})},
     logRecordProcessors: sdkProcessor => [

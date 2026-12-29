@@ -18,7 +18,7 @@ public extension SeamLog {
   /**
    * Create a new instance of `SeamLog`.
    */
-  init(context: SeamSpanContext?, eventName: String?, severity: Double, severityText: String?, body: AnyMap?, time: [Double], observedTime: [Double], attributes: [SeamAttribute], scope: SeamScope) {
+  init(context: SeamSpanContext?, eventName: String?, severity: Double, severityText: String?, body: AnyMap?, time: [Double], observedTime: [Double], attributes: [SeamAttribute], droppedAttributesCount: Double, scope: SeamScope) {
     self.init({ () -> bridge.std__optional_SeamSpanContext_ in
       if let __unwrappedValue = context {
         return bridge.create_std__optional_SeamSpanContext_(__unwrappedValue)
@@ -61,7 +61,7 @@ public extension SeamLog {
         __vector.push_back(__item)
       }
       return __vector
-    }(), scope)
+    }(), droppedAttributesCount, scope)
   }
 
   @inline(__always)
@@ -123,6 +123,11 @@ public extension SeamLog {
   @inline(__always)
   var attributes: [SeamAttribute] {
     return self.__attributes.map({ __item in __item })
+  }
+  
+  @inline(__always)
+  var droppedAttributesCount: Double {
+    return self.__droppedAttributesCount
   }
   
   @inline(__always)

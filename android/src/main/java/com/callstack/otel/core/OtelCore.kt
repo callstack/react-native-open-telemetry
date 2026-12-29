@@ -7,8 +7,6 @@ import com.margelo.nitro.callstack.otel.SeamLog
 import com.margelo.nitro.callstack.otel.SeamScopeMetrics
 import com.margelo.nitro.callstack.otel.SeamSpan
 import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.api.logs.Severity
-import io.opentelemetry.api.trace.Span
 import io.opentelemetry.context.Context
 import io.opentelemetry.exporter.otlp.http.logs.OtlpHttpLogRecordExporter
 import io.opentelemetry.exporter.otlp.http.metrics.OtlpHttpMetricExporter
@@ -135,10 +133,6 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
   }
 
-  private val jsLoggerProvider = logProcessor?.let {
-    SdkLoggerProvider.builder().setResource(resource).addLogRecordProcessor(it).build()
-  }
-
   private val jsMetrics = JsMetrics()
 
   val meterProvider: SdkMeterProvider? = metricExporter?.let {
@@ -189,23 +183,7 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
   }
 
   fun handOffLogs(logs: Array<SeamLog>) {
-    val provider = jsLoggerProvider ?: return
-    for (log in logs) {
-      val scope = log.scope
-      provider.loggerBuilder(scope.name)
-        .apply { scope.version?.let(::setInstrumentationVersion) }
-        .apply { scope.schemaUrl?.let(::setSchemaUrl) }
-        .build().logRecordBuilder()
-        .setContext(log.context?.let { Context.root().with(Span.wrap(contextOf(it))) } ?: Context.root())
-        .setTimestamp(epochNanos(log.time), TimeUnit.NANOSECONDS)
-        .setObservedTimestamp(epochNanos(log.observedTime), TimeUnit.NANOSECONDS)
-        .setSeverity(severityOf(log.severity.toInt()))
-        .apply { log.eventName?.let(::setEventName) }
-        .apply { log.severityText?.let(::setSeverityText) }
-        .apply { log.body?.let { setBody(bodyOf(it.getAny("value"))) } }
-        .setAllAttributes(attributesOf(log.attributes))
-        .emit()
-    }
+    logProcessor?.let { for (log in logs) it.onEmit(Context.root(), JsLogRecord(log, resource)) }
   }
 
   fun handOffMetrics(metrics: Array<SeamScopeMetrics>) {
@@ -234,9 +212,6 @@ class OtelCore(config: CoreConfig, private val cacheDir: File, testMode: Boolean
       .setAttribute("android.app.state", state)
       .emit()
   }
-
-  private fun severityOf(number: Int) =
-    Severity.entries.firstOrNull { it.severityNumber == number } ?: Severity.UNDEFINED_SEVERITY_NUMBER
 
   fun forceFlush(): CompletableResultCode =
     CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), loggerProvider?.forceFlush(), meterProvider?.forceFlush()))

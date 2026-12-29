@@ -26,7 +26,10 @@ data class SeamEvent(
   val time: DoubleArray,
   @DoNotStrip
   @Keep
-  val attributes: Array<SeamAttribute>
+  val attributes: Array<SeamAttribute>,
+  @DoNotStrip
+  @Keep
+  val droppedAttributesCount: Double
 ) {
   /* primary constructor */
 
@@ -36,13 +39,15 @@ data class SeamEvent(
     return Objects.deepEquals(this.name, other.name)
       && Objects.deepEquals(this.time, other.time)
       && Objects.deepEquals(this.attributes, other.attributes)
+      && Objects.deepEquals(this.droppedAttributesCount, other.droppedAttributesCount)
   }
 
   override fun hashCode(): Int {
     return arrayOf<Any?>(
       name,
       time,
-      attributes
+      attributes,
+      droppedAttributesCount
     ).contentDeepHashCode()
   }
 
@@ -54,8 +59,8 @@ data class SeamEvent(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(name: String, time: DoubleArray, attributes: Array<SeamAttribute>): SeamEvent {
-      return SeamEvent(name, time, attributes)
+    private fun fromCpp(name: String, time: DoubleArray, attributes: Array<SeamAttribute>, droppedAttributesCount: Double): SeamEvent {
+      return SeamEvent(name, time, attributes, droppedAttributesCount)
     }
   }
 }

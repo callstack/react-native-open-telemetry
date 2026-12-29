@@ -60,6 +60,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   const logBatch = logs && new BatchLogRecordProcessor({exporter: new OTLPLogExporter(logs)});
   const loggerProvider = logBatch && new LoggerProvider({
     resource,
+    logRecordLimits: config.logRecordLimits,
     processors: [stampSession, globalAttributesProcessor, ...(typeof logRecordProcessors === 'function' ? logRecordProcessors(logBatch) : [...logRecordProcessors, logBatch])],
   });
   const meterProvider = metrics && createMeterProvider(new OTLPMetricExporter(metrics), resource, testMode, views);
@@ -71,6 +72,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     new TracerProvider({
       resource,
       sampler: sessionSampler(current, traceRatio, config.sampler),
+      spanLimits: config.spanLimits,
       ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
       spanProcessors: [
         globalAttributesProcessor,

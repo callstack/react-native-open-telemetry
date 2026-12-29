@@ -17,6 +17,7 @@ import io.opentelemetry.sdk.trace.data.EventData
 import io.opentelemetry.sdk.trace.data.LinkData
 import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.data.StatusData
+import java.util.concurrent.ConcurrentHashMap
 
 private fun traceState(s: String?): TraceState {
   if (s.isNullOrEmpty()) return TraceState.getDefault()
@@ -31,11 +32,14 @@ private fun traceState(s: String?): TraceState {
 internal fun contextOf(c: SeamSpanContext): SpanContext =
   SpanContext.create(c.traceId, c.spanId, TraceFlags.fromByte(c.traceFlags.toInt().toByte()), traceState(c.traceState))
 
+private val sharedScopes = ConcurrentHashMap<InstrumentationScopeInfo, InstrumentationScopeInfo>()
+
 internal fun scopeInfoOf(scope: SeamScope): InstrumentationScopeInfo =
   InstrumentationScopeInfo.builder(scope.name)
     .apply { scope.version?.let(::setVersion); scope.schemaUrl?.let(::setSchemaUrl) }
     .setAttributes(attributesOf(scope.attributes))
     .build()
+    .let { sharedScopes.putIfAbsent(it, it) ?: it }
 
 class JsSpanData(private val span: SeamSpan, private val resource: Resource) : ReadableSpan, SpanData {
   private val context by lazy { contextOf(span.context) }
@@ -45,8 +49,8 @@ class JsSpanData(private val span: SeamSpan, private val resource: Resource) : R
   }
   private val spanKind by lazy { SpanKind.values().getOrElse(span.kind.toInt()) { SpanKind.INTERNAL } }
   private val attrs by lazy { attributesOf(span.attributes) }
-  private val eventList by lazy { span.events.map { EventData.create(epochNanos(it.time), it.name, attributesOf(it.attributes)) } }
-  private val linkList by lazy { span.links.map { LinkData.create(contextOf(it.context), attributesOf(it.attributes)) } }
+  private val eventList by lazy { span.events.map { EventData.create(epochNanos(it.time), it.name, attributesOf(it.attributes), it.attributes.size + it.droppedAttributesCount.toInt()) } }
+  private val linkList by lazy { span.links.map { LinkData.create(contextOf(it.context), attributesOf(it.attributes), it.attributes.size + it.droppedAttributesCount.toInt()) } }
   private val statusData by lazy {
     StatusData.create(StatusCode.values().getOrElse(span.status.code.toInt()) { StatusCode.UNSET }, span.status.message.orEmpty())
   }
@@ -63,9 +67,9 @@ class JsSpanData(private val span: SeamSpan, private val resource: Resource) : R
   override fun getEvents() = eventList
   override fun getLinks() = linkList
   override fun hasEnded() = true
-  override fun getTotalRecordedEvents() = span.events.size
-  override fun getTotalRecordedLinks() = span.links.size
-  override fun getTotalAttributeCount() = span.attributes.size
+  override fun getTotalRecordedEvents() = span.events.size + span.droppedEventsCount.toInt()
+  override fun getTotalRecordedLinks() = span.links.size + span.droppedLinksCount.toInt()
+  override fun getTotalAttributeCount() = span.attributes.size + span.droppedAttributesCount.toInt()
   override fun getInstrumentationScopeInfo() = scope
   @Deprecated("otel-java deprecated API; still abstract on both interfaces")
   override fun getInstrumentationLibraryInfo(): InstrumentationLibraryInfo =

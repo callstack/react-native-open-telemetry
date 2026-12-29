@@ -44,6 +44,9 @@ data class SeamLog(
   val attributes: Array<SeamAttribute>,
   @DoNotStrip
   @Keep
+  val droppedAttributesCount: Double,
+  @DoNotStrip
+  @Keep
   val scope: SeamScope
 ) {
   /* primary constructor */
@@ -59,6 +62,7 @@ data class SeamLog(
       && Objects.deepEquals(this.time, other.time)
       && Objects.deepEquals(this.observedTime, other.observedTime)
       && Objects.deepEquals(this.attributes, other.attributes)
+      && Objects.deepEquals(this.droppedAttributesCount, other.droppedAttributesCount)
       && Objects.deepEquals(this.scope, other.scope)
   }
 
@@ -72,6 +76,7 @@ data class SeamLog(
       time,
       observedTime,
       attributes,
+      droppedAttributesCount,
       scope
     ).contentDeepHashCode()
   }
@@ -84,8 +89,8 @@ data class SeamLog(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(context: SeamSpanContext?, eventName: String?, severity: Double, severityText: String?, body: AnyMap?, time: DoubleArray, observedTime: DoubleArray, attributes: Array<SeamAttribute>, scope: SeamScope): SeamLog {
-      return SeamLog(context, eventName, severity, severityText, body, time, observedTime, attributes, scope)
+    private fun fromCpp(context: SeamSpanContext?, eventName: String?, severity: Double, severityText: String?, body: AnyMap?, time: DoubleArray, observedTime: DoubleArray, attributes: Array<SeamAttribute>, droppedAttributesCount: Double, scope: SeamScope): SeamLog {
+      return SeamLog(context, eventName, severity, severityText, body, time, observedTime, attributes, droppedAttributesCount, scope)
     }
   }
 }

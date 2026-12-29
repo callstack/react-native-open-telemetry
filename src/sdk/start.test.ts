@@ -539,6 +539,28 @@ describe('network', () => {
   });
 });
 
+test('spanLimits and logRecordLimits cut what JS records, and native gets the dropped counts', () => {
+  const {spans, records} = fakeOtel({initialized: true});
+  startReactNativeSdk({
+    spanLimits: {attributeCountLimit: 2, attributeValueLengthLimit: 3, eventCountLimit: 1, linkCountLimit: 1, attributePerEventCountLimit: 1, attributePerLinkCountLimit: 1},
+    logRecordLimits: {attributeCountLimit: 1},
+  });
+  const link = {context: {traceId: '0f'.repeat(16), spanId: '0f'.repeat(8), traceFlags: 1}, attributes: {a: 1, b: 2}};
+  const span = trace.getTracer('t').startSpan('s', {links: [link, link]});
+  span.setAttributes({a: 'long', b: 2, c: 3}).addEvent('first').addEvent('last', {a: 1, b: 2, c: 3});
+  span.end();
+  logs.getLogger('t').emit({attributes: {a: 1, b: 2}});
+  expect(spans[0]).toMatchObject({
+    droppedAttributesCount: 2,
+    droppedEventsCount: 1,
+    droppedLinksCount: 1,
+    attributes: [{key: 'session.id'}, {key: 'a', value: 'lon'}],
+    events: [{name: 'last', attributes: [{key: 'a'}], droppedAttributesCount: 2}],
+    links: [{attributes: [{key: 'a'}], droppedAttributesCount: 1}],
+  });
+  expect(records[0]).toMatchObject({attributes: [{key: 'a'}], droppedAttributesCount: 2});
+});
+
 test('the sampling ratios and URL lists reach native', () => {
   const {calls} = fakeOtel();
   const lists = {ignoreUrls: ['*/health'], propagateTraceHeaderCorsUrls: []};

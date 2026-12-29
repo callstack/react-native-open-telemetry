@@ -23,7 +23,10 @@ data class SeamLink(
   val context: SeamSpanContext,
   @DoNotStrip
   @Keep
-  val attributes: Array<SeamAttribute>
+  val attributes: Array<SeamAttribute>,
+  @DoNotStrip
+  @Keep
+  val droppedAttributesCount: Double
 ) {
   /* primary constructor */
 
@@ -32,12 +35,14 @@ data class SeamLink(
     if (other !is SeamLink) return false
     return Objects.deepEquals(this.context, other.context)
       && Objects.deepEquals(this.attributes, other.attributes)
+      && Objects.deepEquals(this.droppedAttributesCount, other.droppedAttributesCount)
   }
 
   override fun hashCode(): Int {
     return arrayOf<Any?>(
       context,
-      attributes
+      attributes,
+      droppedAttributesCount
     ).contentDeepHashCode()
   }
 
@@ -49,8 +54,8 @@ data class SeamLink(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(context: SeamSpanContext, attributes: Array<SeamAttribute>): SeamLink {
-      return SeamLink(context, attributes)
+    private fun fromCpp(context: SeamSpanContext, attributes: Array<SeamAttribute>, droppedAttributesCount: Double): SeamLink {
+      return SeamLink(context, attributes, droppedAttributesCount)
     }
   }
 }

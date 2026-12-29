@@ -40,6 +40,7 @@ export const toSeamLog = (r: ReadableLogRecord): SeamLog => ({
   time: r.hrTime,
   observedTime: r.hrTimeObserved,
   attributes: attrs(r.attributes as Attributes),
+  droppedAttributesCount: r.droppedAttributesCount,
   scope: scopeOf(r.instrumentationScope),
 });
 
@@ -84,9 +85,12 @@ export function toSeamSpan(span: ReadableSpan): SeamSpan {
     start: span.startTime,
     end: span.endTime,
     attributes: attrs(span.attributes),
-    events: span.events.map(e => ({name: e.name, time: e.time, attributes: attrs(e.attributes)})),
-    links: span.links.map(l => ({context: ctxOf(l.context), attributes: attrs(l.attributes)})),
+    events: span.events.map(({name, time, attributes, droppedAttributesCount = 0}) => ({name, time, attributes: attrs(attributes), droppedAttributesCount})),
+    links: span.links.map(({context, attributes, droppedAttributesCount = 0}) => ({context: ctxOf(context), attributes: attrs(attributes), droppedAttributesCount})),
     status: {code: span.status.code, ...(span.status.message ? {message: span.status.message} : {})},
     scope: scopeOf(span.instrumentationScope),
+    droppedAttributesCount: span.droppedAttributesCount,
+    droppedEventsCount: span.droppedEventsCount,
+    droppedLinksCount: span.droppedLinksCount,
   };
 }

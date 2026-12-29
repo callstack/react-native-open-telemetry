@@ -42,6 +42,8 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<jni::JArrayDouble> time = this->getFieldValue(fieldTime);
       static const auto fieldAttributes = clazz->getField<jni::JArrayClass<JSeamAttribute>>("attributes");
       jni::local_ref<jni::JArrayClass<JSeamAttribute>> attributes = this->getFieldValue(fieldAttributes);
+      static const auto fieldDroppedAttributesCount = clazz->getField<double>("droppedAttributesCount");
+      double droppedAttributesCount = this->getFieldValue(fieldDroppedAttributesCount);
       return SeamEvent(
         name->toStdString(),
         [&]() {
@@ -59,7 +61,8 @@ namespace margelo::nitro::callstack::otel {
             __vector.push_back(__element->toCpp());
           }
           return __vector;
-        }(attributes)
+        }(attributes),
+        droppedAttributesCount
       );
     }
 
@@ -69,7 +72,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamEvent::javaobject> fromCpp(const SeamEvent& value) {
-      using JSignature = JSeamEvent(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>);
+      using JSignature = JSeamEvent(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, double);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -90,7 +93,8 @@ namespace margelo::nitro::callstack::otel {
             __array->setElement(__i, *__elementJni);
           }
           return __array;
-        }(value.attributes)
+        }(value.attributes),
+        value.droppedAttributesCount
       );
     }
   };

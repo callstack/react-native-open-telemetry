@@ -69,10 +69,13 @@ namespace margelo::nitro::callstack::otel {
     std::vector<SeamLink> links     SWIFT_PRIVATE;
     SeamStatus status     SWIFT_PRIVATE;
     SeamScope scope     SWIFT_PRIVATE;
+    double droppedAttributesCount     SWIFT_PRIVATE;
+    double droppedEventsCount     SWIFT_PRIVATE;
+    double droppedLinksCount     SWIFT_PRIVATE;
 
   public:
     SeamSpan() = default;
-    explicit SeamSpan(SeamSpanContext context, std::optional<std::string> parentSpanId, std::string name, double kind, std::vector<double> start, std::vector<double> end, std::vector<SeamAttribute> attributes, std::vector<SeamEvent> events, std::vector<SeamLink> links, SeamStatus status, SeamScope scope): context(context), parentSpanId(parentSpanId), name(name), kind(kind), start(start), end(end), attributes(attributes), events(events), links(links), status(status), scope(scope) {}
+    explicit SeamSpan(SeamSpanContext context, std::optional<std::string> parentSpanId, std::string name, double kind, std::vector<double> start, std::vector<double> end, std::vector<SeamAttribute> attributes, std::vector<SeamEvent> events, std::vector<SeamLink> links, SeamStatus status, SeamScope scope, double droppedAttributesCount, double droppedEventsCount, double droppedLinksCount): context(context), parentSpanId(parentSpanId), name(name), kind(kind), start(start), end(end), attributes(attributes), events(events), links(links), status(status), scope(scope), droppedAttributesCount(droppedAttributesCount), droppedEventsCount(droppedEventsCount), droppedLinksCount(droppedLinksCount) {}
 
   public:
     friend bool operator==(const SeamSpan& lhs, const SeamSpan& rhs) = default;
@@ -98,7 +101,10 @@ namespace margelo::nitro {
         JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamEvent>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "events"))),
         JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamLink>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "links"))),
         JSIConverter<margelo::nitro::callstack::otel::SeamStatus>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "status"))),
-        JSIConverter<margelo::nitro::callstack::otel::SeamScope>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "scope")))
+        JSIConverter<margelo::nitro::callstack::otel::SeamScope>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "scope"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedAttributesCount"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedEventsCount"))),
+        JSIConverter<double>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedLinksCount")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::callstack::otel::SeamSpan& arg) {
@@ -114,6 +120,9 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "links"), JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamLink>>::toJSI(runtime, arg.links));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "status"), JSIConverter<margelo::nitro::callstack::otel::SeamStatus>::toJSI(runtime, arg.status));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "scope"), JSIConverter<margelo::nitro::callstack::otel::SeamScope>::toJSI(runtime, arg.scope));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "droppedAttributesCount"), JSIConverter<double>::toJSI(runtime, arg.droppedAttributesCount));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "droppedEventsCount"), JSIConverter<double>::toJSI(runtime, arg.droppedEventsCount));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "droppedLinksCount"), JSIConverter<double>::toJSI(runtime, arg.droppedLinksCount));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -135,6 +144,9 @@ namespace margelo::nitro {
       if (!JSIConverter<std::vector<margelo::nitro::callstack::otel::SeamLink>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "links")))) return false;
       if (!JSIConverter<margelo::nitro::callstack::otel::SeamStatus>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "status")))) return false;
       if (!JSIConverter<margelo::nitro::callstack::otel::SeamScope>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "scope")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedAttributesCount")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedEventsCount")))) return false;
+      if (!JSIConverter<double>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "droppedLinksCount")))) return false;
       return true;
     }
   };

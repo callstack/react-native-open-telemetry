@@ -1,0 +1,256 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "name": "over_limits",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225600000020000",
+              "attributes": [
+                {
+                  "key": "key.0",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "key.1",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "key.2",
+                  "value": {
+                    "intValue": "2"
+                  }
+                },
+                {
+                  "key": "key.3",
+                  "value": {
+                    "intValue": "3"
+                  }
+                },
+                {
+                  "key": "key.4",
+                  "value": {
+                    "intValue": "4"
+                  }
+                },
+                {
+                  "key": "key.5",
+                  "value": {
+                    "intValue": "5"
+                  }
+                },
+                {
+                  "key": "key.6",
+                  "value": {
+                    "intValue": "6"
+                  }
+                },
+                {
+                  "key": "key.7",
+                  "value": {
+                    "intValue": "7"
+                  }
+                },
+                {
+                  "key": "key.8",
+                  "value": {
+                    "intValue": "8"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "droppedAttributesCount": 3,
+              "events": [
+                {
+                  "timeUnixNano": "1767225600000010000",
+                  "name": "second",
+                  "attributes": [
+                    {
+                      "key": "key.0",
+                      "value": {
+                        "intValue": "0"
+                      }
+                    },
+                    {
+                      "key": "key.1",
+                      "value": {
+                        "intValue": "1"
+                      }
+                    },
+                    {
+                      "key": "key.2",
+                      "value": {
+                        "intValue": "2"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 2
+                },
+                {
+                  "timeUnixNano": "1767225600000010000",
+                  "name": "third",
+                  "attributes": [
+                    {
+                      "key": "key.0",
+                      "value": {
+                        "intValue": "0"
+                      }
+                    },
+                    {
+                      "key": "key.1",
+                      "value": {
+                        "intValue": "1"
+                      }
+                    },
+                    {
+                      "key": "key.2",
+                      "value": {
+                        "intValue": "2"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 2
+                }
+              ],
+              "droppedEventsCount": 1,
+              "links": [
+                {
+                  "traceId": "0f333333333333333333333333333333",
+                  "spanId": "0f33333333333333",
+                  "attributes": [
+                    {
+                      "key": "key.0",
+                      "value": {
+                        "intValue": "0"
+                      }
+                    },
+                    {
+                      "key": "key.1",
+                      "value": {
+                        "intValue": "1"
+                      }
+                    }
+                  ],
+                  "droppedAttributesCount": 3,
+                  "flags": 257
+                }
+              ],
+              "droppedLinksCount": 2,
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "logRecords": [
+            {
+              "timeUnixNano": "now",
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "over limits"
+              },
+              "attributes": [
+                {
+                  "key": "key.0",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "key.1",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "key.2",
+                  "value": {
+                    "intValue": "2"
+                  }
+                },
+                {
+                  "key": "key.3",
+                  "value": {
+                    "intValue": "3"
+                  }
+                },
+                {
+                  "key": "key.4",
+                  "value": {
+                    "intValue": "4"
+                  }
+                },
+                {
+                  "key": "key.5",
+                  "value": {
+                    "intValue": "5"
+                  }
+                },
+                {
+                  "key": "key.6",
+                  "value": {
+                    "intValue": "6"
+                  }
+                },
+                {
+                  "key": "key.7",
+                  "value": {
+                    "intValue": "7"
+                  }
+                }
+              ],
+              "droppedAttributesCount": 5,
+              "observedTimeUnixNano": "now"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

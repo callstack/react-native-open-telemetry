@@ -467,6 +467,9 @@ OTel data model.
 - **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
   match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
   `initialize` returns them to JS. Unset, trace headers go to every URL on mobile and to the own origin on web.
+- **`spanLimits` and `logRecordLimits`** are the options of `TracerProvider` and `LoggerProvider`, passed on unchanged. They apply in
+  JS only, so each span, event, link and log crosses the seam with its dropped counts, and native adds no limit of its own.
+  opentelemetry-swift exports the counts of a span, but has no field for those of an event, a link or a log.
 - **`propagators`** takes OpenTelemetry's propagators, with the name and default (Trace Context, Baggage) of `startBrowserSdk`,
   as [the specification asks](https://opentelemetry.io/docs/specs/otel/context/api-propagators/#global-propagators). The core
   registers them, so they are there without the network instrumentation. Native requests send both headers; choosing
@@ -1138,7 +1141,7 @@ Not covered end to end: the JS `AppState` flush, and totals lost on a JS reload.
   (done: 4.3), propagation targets and
   ignored URLs (done for JS requests: 4.4), consent switch (done: 4.3), global attributes
   (incl. pushing `app.screen.name` to native), runtime export headers, diagnostics level,
-  span limits, disk buffering (done: 4.3).
+  span limits (done for JS: 4.4), disk buffering (done: 4.3).
 - Cross-platform data-shaping specs modelled on Collector processors: `attributes`,
   `filter`, `redaction` (data, not code; JS `SpanProcessor` + exporter wrapper on web, native
   exporter wrapper on mobile so it covers JS and native spans).

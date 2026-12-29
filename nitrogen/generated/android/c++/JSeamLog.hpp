@@ -59,6 +59,8 @@ namespace margelo::nitro::callstack::otel {
       jni::local_ref<jni::JArrayDouble> observedTime = this->getFieldValue(fieldObservedTime);
       static const auto fieldAttributes = clazz->getField<jni::JArrayClass<JSeamAttribute>>("attributes");
       jni::local_ref<jni::JArrayClass<JSeamAttribute>> attributes = this->getFieldValue(fieldAttributes);
+      static const auto fieldDroppedAttributesCount = clazz->getField<double>("droppedAttributesCount");
+      double droppedAttributesCount = this->getFieldValue(fieldDroppedAttributesCount);
       static const auto fieldScope = clazz->getField<JSeamScope>("scope");
       jni::local_ref<JSeamScope> scope = this->getFieldValue(fieldScope);
       return SeamLog(
@@ -89,6 +91,7 @@ namespace margelo::nitro::callstack::otel {
           }
           return __vector;
         }(attributes),
+        droppedAttributesCount,
         scope->toCpp()
       );
     }
@@ -99,7 +102,7 @@ namespace margelo::nitro::callstack::otel {
      */
     [[maybe_unused]]
     static jni::local_ref<JSeamLog::javaobject> fromCpp(const SeamLog& value) {
-      using JSignature = JSeamLog(jni::alias_ref<JSeamSpanContext>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, jni::alias_ref<JAnyMap::javaobject>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, jni::alias_ref<JSeamScope>);
+      using JSignature = JSeamLog(jni::alias_ref<JSeamSpanContext>, jni::alias_ref<jni::JString>, double, jni::alias_ref<jni::JString>, jni::alias_ref<JAnyMap::javaobject>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayDouble>, jni::alias_ref<jni::JArrayClass<JSeamAttribute>>, double, jni::alias_ref<JSeamScope>);
       static const auto clazz = javaClassStatic();
       static const auto create = clazz->getStaticMethod<JSignature>("fromCpp");
       return create(
@@ -131,6 +134,7 @@ namespace margelo::nitro::callstack::otel {
           }
           return __array;
         }(value.attributes),
+        value.droppedAttributesCount,
         JSeamScope::fromCpp(value.scope)
       );
     }

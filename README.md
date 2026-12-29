@@ -284,6 +284,19 @@ A filtered record is never stored or sent. The function returns the whole list: 
 * **`logRecordProcessors` need a `logs` url, and `views` a `metrics` url.** Without one they do nothing.
 * **Exponential histograms are exported on web only.** On Android and iOS, a metric whose view asks for one is lost.
 
+### Limits (optional)
+
+A span keeps 128 attributes, 128 events and 128 links, and each event and link 128 attributes. A log keeps 128 attributes. What is over the limit is dropped, and the span or log is exported with the number of dropped items. Change the limits of what JS records with `spanLimits` and `logRecordLimits`, OpenTelemetry's own [span limits](https://opentelemetry.io/docs/specs/otel/trace/sdk/#span-limits) and [log record limits](https://opentelemetry.io/docs/specs/otel/logs/sdk/#logrecord-limits):
+
+```js
+startReactNativeSdk({
+  spanLimits: { attributeCountLimit: 256, attributeValueLengthLimit: 4096 },
+  logRecordLimits: { attributeValueLengthLimit: 4096 },
+});
+```
+
+The value length has no limit by default. `session.id` and the [global attributes](#global-attributes) count towards the limits.
+
 ### Metrics
 
 With a `metrics` url set, every OpenTelemetry instrument works: counters, up-down counters, gauges, histograms and the observable ones. In Swift, build observable ones with `ofDoubles()`: with an `Int` they [export 0](#known-limitations).
@@ -881,7 +894,7 @@ Point `url` at `http://localhost:4318/v1/traces` (`10.0.2.2` on the Android emul
 * **User actions**: `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced.
 * **Errors**: on web, a render error caught by an error boundary is not reported, because React only prints it to the console. [Report it yourself](#errors) in your boundary's `componentDidCatch`, on web only: on Android and iOS it would be reported twice.
 * **Metrics**: on iOS, observable instruments created in native code export 0 when they record an `Int`; use `ofDoubles()`. On Android, a histogram whose `min` or `max` is 0 is exported without that field, unless `diskBuffering` is off, and one made by a view from an up-down counter or a gauge is exported with a `sum` of 0.
-* **iOS** doesn't export span/link `flags`, `traceState` and the scope `schemaUrl`, and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
+* **iOS** doesn't export span/link `flags`, `traceState`, the scope `schemaUrl` and how many attributes of an event, a link or a log were [dropped](#limits-optional), and times are rounded to ~240 ns. Both come from [opentelemetry-swift](https://github.com/open-telemetry/opentelemetry-swift).
 
 ## Contributing
 
