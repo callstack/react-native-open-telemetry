@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.callstack.otel.core.CoreRum
+import com.callstack.otel.core.SequentialIds
 import com.callstack.otel.core.core
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
@@ -60,7 +61,7 @@ class AppStartInstrumentation : AndroidInstrumentation {
 
   override fun install(context: Context, openTelemetryRum: OpenTelemetryRum) {
     val core = openTelemetryRum.core
-    val ids = ReservedIds(core.appStartIds)
+    val ids = ReservedIds(if (core.testMode) SequentialIds("0d") else IdGenerator.random())
     val sampler = ReservedDecision(core.sampler, ids.traceId)
     val tracerProvider = core.tracerProviderBuilder().setIdGenerator(ids).setSampler(sampler).build()
     val coldStartMissed = core.startedInBackground || ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)

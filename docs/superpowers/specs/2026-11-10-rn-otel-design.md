@@ -241,8 +241,8 @@ OTel data model.
   batch is deleted after the server's answer, so a kill in between sends it twice: a duplicate is better than a loss. Network
   errors and the statuses OTLP calls retryable (429, 502, 503, 504) keep it; any other status drops only that batch.
   A batch that cannot be stored is sent directly. With the option off, `initialize` deletes the buffers of earlier launches, also when the export config is invalid, and sends nothing:
-  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans`, `logs`, `metrics`,
-  `crashes` and `launches` are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
+  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans`, `logs`, `metrics`
+  and `instrumentation` are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
   - **Android:** `opentelemetry-disk-buffering` stores, and we send (upstream has no sender). Every batch gets its own storage
     instance, closed at once: an open file cannot be read until its 30 s write window ends. Its files are named by
     millisecond, so the writer waits 1 ms. Opening a storage promotes temporary files, so opening and writing share a lock.
@@ -270,7 +270,7 @@ OTel data model.
   - **The answer is not stored.** Turning telemetry back on in the same process is #129.
 - **Native crashes are `app.crash` log records, sent on the next launch** (#68, #69). `app.crash` is the semantic convention and
   what opentelemetry-android sends. The points below are about iOS; Android follows them.
-  - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. The core renames its
+  - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. `CrashInstrumentation` renames its
     `device.crash`, sets the severity and passes the record to the log pipeline, which has it on disk before KSCrash deletes the report.
   - **The global logger provider:** the module logs only through opentelemetry-swift's global one, so the core registers one that takes
     crashes, and session events when `SessionInstrumentation` is listed, and drops the rest. It replaces a provider the app registered
@@ -278,9 +278,9 @@ OTel data model.
   - **Its defaults don't fit.** They report a killed app as a crash, hence five monitors instead of all. They cut the report at 25 KB,
     which drops the image UUIDs a backend needs to symbolicate, hence compact images (282 KB became 9 KB) and 100 KB.
   - **Resource:** upstream uses the resource of the launch that reports. The convention wants the one that crashed, so each launch
-    adds its start time and resource to `opentelemetry/crashes/launches.json`, and a crash takes the last one that started before it.
+    adds its start time and resource to `opentelemetry/instrumentation/crashes/launches.json`, and a crash takes the last one that started before it.
     One stored resource is not enough: an app that crashes at every start has several launches' reports waiting.
-  - **Session:** upstream hands KSCrash the session later, on a background queue. The core sets it in the config, so a crash right after
+  - **Session:** upstream hands KSCrash the session later, on a background queue. `CrashInstrumentation` sets it in the config, so a crash right after
     `start` has one too. Without it upstream also gives the crash the time of the next launch.
   - **Fatal JS errors:** React Native raises an `NSException` for them, and while it closes the app another thread sometimes segfaults first.
     So once JS has reported a fatal error, through `flushSync`, nothing writes a crash report until JS starts again (an app can recover by
@@ -313,7 +313,7 @@ OTel data model.
 - **Android crashes** (#68) are uncaught JVM exceptions, caught by opentelemetry-android's `crash` instrumentation.
   - **What it leaves out:** the severity, the time and the session, so `CrashInstrumentation` hands it a logger that sets them. It writes from the dying
     process, so session and resource are those of the launch that crashed. Global attributes are left out, as on iOS.
-  - **Its own folder,** `opentelemetry/crashes`, read once per start and passed to the log pipeline. In the `logs` folder the dying process
+  - **Its own folder,** `opentelemetry/instrumentation/crashes`, read once per start and passed to the log pipeline. In the `logs` folder the dying process
     could send the crash and close before deleting it, which sends it twice, and a crash older than 18 hours would be dropped.
   - **Other crash handlers:** upstream calls the previous handler last, but not when it fails itself. With a full heap it did, and the app
     froze instead of closing. `CrashInstrumentation` wraps it, so the previous handler always runs. The record can still be lost then.
@@ -487,6 +487,7 @@ OTel data model.
   - **On iOS the crash reporter is installed once,** by whichever of `CrashInstrumentation` and `AnrInstrumentation` comes first, with the
     monitors both need. So the core keeps the list.
   - **Crash storage is deleted** when nothing listed reads it, as a signal's is without its URL. Otherwise it would stay on the device forever.
+  - **Instrumentations store log records in `opentelemetry/instrumentation`,** which the core deletes together with `logs`, without knowing which instrumentation wrote them.
   - **App start is native only:** from JS it is too late to measure.
 - **`instrumentations` in JS** takes the `Instrumentation` interface of `@opentelemetry/browser-api`, on every platform. The SDK calls
   `enable({tracerProvider, loggerProvider})`, and `disable()` on shutdown, as `startBrowserSdk` does. Ours extend its

@@ -70,8 +70,8 @@ object RNOtel {
       val reportsCrashes = instrumentations.any { it is CrashInstrumentation }
       val reportsFreezes = instrumentations.any { it is AnrInstrumentation }
       deleteFoldersInBackground(context.cacheDir, buildList {
-        if (!reportsCrashes) add("crashes")
-        if (!reportsCrashes && !reportsFreezes) add("launches")
+        if (!reportsCrashes) add("instrumentation/crashes")
+        if (!reportsCrashes && !reportsFreezes) add("instrumentation/launches")
       })
       val rum = CoreRum(core, core.openTelemetry)
       for (instrumentation in instrumentations) {

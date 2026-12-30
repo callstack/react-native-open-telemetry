@@ -75,7 +75,7 @@ public final class AppStartInstrumentation: RNOtelInstrumentation {
 
   public func install() {
     guard let core = OtelCore.instance else { return }
-    let ids = ReservedIds(core.appStartIds)
+    let ids = ReservedIds(core.testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator())
     let sampler = ReservedDecision(core.sampler, traceId: ids.traceId)
     let tracerProvider = core.tracerProviderBuilder.with(idGenerator: ids).with(sampler: sampler).build()
     guard OpenTelemetry.instance.tracerProvider as AnyObject === core.tracerProvider else { return }

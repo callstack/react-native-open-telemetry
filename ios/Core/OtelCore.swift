@@ -57,7 +57,7 @@ package final class OtelCore {
   let instrumentations: [any RNOtelInstrumentation]
   let sampler: any Sampler
   let tracerProviderBuilder: TracerProviderBuilder
-  let appStartIds: any IdGenerator
+  let testMode: Bool
   var logPipeline: LogPipeline? { logs?.pipeline }
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
@@ -71,6 +71,7 @@ package final class OtelCore {
   init(config: CoreConfig, instrumentations: [any RNOtelInstrumentation], testMode: Bool = false, distroVersion: String = "unknown") {
     self.config = config
     self.instrumentations = instrumentations
+    self.testMode = testMode
     var attrs = platformAttributes.merging(config.resourceAttributes) { $1 }
     attrs["service.name"] = .string(config.serviceName)
     if let v = config.serviceVersion { attrs["service.version"] = .string(v) }
@@ -128,7 +129,6 @@ package final class OtelCore {
     if let spans { b = b.add(spanProcessor: spans.processor) }
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
     tracerProviderBuilder = b
-    appStartIds = testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator()
   }
 
   func receiveUpstreamLogs(_ receiver: LogRecordProcessor) {

@@ -48,7 +48,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-private class SequentialIds(private val prefix: String) : IdGenerator {
+internal class SequentialIds(private val prefix: String) : IdGenerator {
   private val t = AtomicLong()
   private val s = AtomicLong()
   override fun generateTraceId() = prefix + t.incrementAndGet().toString().padStart(30, '0')
@@ -97,7 +97,7 @@ private val platformAttributes = Attributes.builder()
   .put("device.model.identifier", Build.MODEL)
   .build()
 
-class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
+class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val testMode: Boolean = false, distroVersion: String = "unknown") {
   val resource: Resource = Resource.getDefault().merge(
     Resource.create(
       platformAttributes.toBuilder()
@@ -110,7 +110,8 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
     ),
   )
 
-  val bufferDir = File(cacheDir, "opentelemetry")
+  private val bufferDir = File(cacheDir, "opentelemetry")
+  val instrumentationDir = File(bufferDir, "instrumentation")
 
   private val spanExporter = config.traces?.let { traces ->
     val http = LazyExporter {
@@ -196,8 +197,6 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
   val tracerProvider: SdkTracerProvider = tracerProviderBuilder()
     .apply { if (testMode) setIdGenerator(SequentialIds("0b")) }
     .build()
-
-  val appStartIds: IdGenerator = if (testMode) SequentialIds("0d") else IdGenerator.random()
 
   val startedInBackground =
     RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance != RunningAppProcessInfo.IMPORTANCE_FOREGROUND

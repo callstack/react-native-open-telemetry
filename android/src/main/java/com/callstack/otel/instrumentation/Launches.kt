@@ -3,10 +3,11 @@ package com.callstack.otel.instrumentation
 import android.os.Process
 import android.util.Log
 import com.callstack.otel.core.DISTRO_NAME
-import com.callstack.otel.core.LAUNCH_STORAGE
 import com.callstack.otel.core.LinkedSession
+import com.callstack.otel.core.NEVER_EXPIRE_MILLIS
 import com.callstack.otel.core.OtelCore
 import com.callstack.otel.core.SEND_TIMEOUT_SECONDS
+import com.callstack.otel.core.batchStorage
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.api.common.AttributeKey.longKey
@@ -20,23 +21,24 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 internal val PROCESS_PID = longKey("process.pid")
+private const val MAX_LAUNCH_BYTES = 64 * 1024
+private val LAUNCH_STORAGE = batchStorage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS)
+  .setMaxFileSize(MAX_LAUNCH_BYTES).setMaxFolderSize(2 * MAX_LAUNCH_BYTES).build()
 
 private var previousLaunches: LoggerProvider? = null
 
 internal fun previousLaunchesOf(core: OtelCore): LoggerProvider? = previousLaunches ?: core.bufferedLogs?.let { logs ->
-  val launches = Launches(core.bufferDir, core.resource)
+  val launches = Launches(File(core.instrumentationDir, "launches"), core.resource)
   core.sessions.addObserver(object : SessionObserver {
     override fun onSessionStarted(newSession: Session, previousSession: Session) {
       if (OtelCore.instance === core) launches.remember(newSession as LinkedSession)
     }
     override fun onSessionEnded(session: Session) {}
   })
-  launches.previousLaunchLogs(logs::sendFromPreviousLaunch).also { previousLaunches = it }
+  launches.previousLaunchLogs(logs::exportNow).also { previousLaunches = it }
 }
 
-private class Launches(bufferDir: File, private val resource: Resource) {
-  private val folder = File(bufferDir, "launches")
-
+private class Launches(private val folder: File, private val resource: Resource) {
   private fun storage() = FileLogRecordStorage.create(folder, LAUNCH_STORAGE)
 
   fun remember(session: LinkedSession) {

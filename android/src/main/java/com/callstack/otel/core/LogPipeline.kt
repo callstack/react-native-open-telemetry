@@ -43,7 +43,7 @@ internal class LogPipeline(
   override fun forceFlush(): CompletableResultCode = CompletableResultCode.ofAll(listOf(processors.forceFlush(), batch.forceFlush()))
   override fun shutdown(): CompletableResultCode = CompletableResultCode.ofAll(listOf(processors.shutdown(), batch.shutdown()))
 
-  fun sendFromPreviousLaunch(log: LogRecordData, resource: Resource = log.resource): CompletableResultCode {
+  fun exportNow(log: LogRecordData, resource: Resource = log.resource): CompletableResultCode {
     val delivery = Delivery()
     val scope = log.instrumentationScopeInfo
     try {
@@ -62,7 +62,7 @@ internal class LogPipeline(
         }
         .emit()
     } catch (e: Throwable) {
-      Log.w("RNOtel", "a log record processor failed; the record of a previous launch is lost", e)
+      Log.w("RNOtel", "a log record processor failed; the log record is lost", e)
     }
     return delivery.result
   }

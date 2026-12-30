@@ -18,7 +18,7 @@ private nonisolated(unsafe) var isCrashReporterInstalled = false
 func installCrashReporter() -> Bool {
   if isCrashReporterInstalled { return true }
   guard let core = OtelCore.instance, let processor = core.logPipeline, core.config.diskBuffering,
-        let folder = try? createBufferFolder("crashes") else { return false }
+        let folder = try? createBufferFolder("instrumentation/crashes") else { return false }
   isCrashReporterInstalled = true
   let reportsCrashes = core.instrumentations.contains { $0 is CrashInstrumentation }
   let reportsFreezes = core.instrumentations.contains { $0 is AnrInstrumentation }

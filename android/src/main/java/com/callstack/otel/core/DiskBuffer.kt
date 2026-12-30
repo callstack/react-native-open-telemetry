@@ -29,11 +29,10 @@ private const val SEND_EVERY_SECONDS = 10L
 internal const val SEND_TIMEOUT_SECONDS = 600L
 private const val MAX_BATCH_BYTES = 4 * 1024 * 1024
 private const val EVICT_ABOVE_BYTES = 10 * 1024 * 1024
-private const val MAX_LAUNCH_BYTES = 64 * 1024
 private const val MAX_FILE_AGE_FOR_READ_MILLIS = 18L * 60 * 60 * 1000
-private const val NEVER_EXPIRE_MILLIS = Long.MAX_VALUE / 2
+internal const val NEVER_EXPIRE_MILLIS = Long.MAX_VALUE / 2
 
-private fun storage() = FileStorageConfiguration.builder().setDeleteItemsOnIteration(false)
+internal fun batchStorage() = FileStorageConfiguration.builder().setDeleteItemsOnIteration(false)
   .setMaxFileSize(MAX_BATCH_BYTES).setMaxFolderSize(EVICT_ABOVE_BYTES + MAX_BATCH_BYTES)
   .setMaxFileAgeForReadMillis(MAX_FILE_AGE_FOR_READ_MILLIS)
 
@@ -47,13 +46,11 @@ private fun evictOldestBatches(folder: File) {
   }
 }
 
-private val STORAGE = storage().build()
-private val CRASH_STORAGE = storage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS).build()
-internal val LAUNCH_STORAGE = storage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS)
-  .setMaxFileSize(MAX_LAUNCH_BYTES).setMaxFolderSize(2 * MAX_LAUNCH_BYTES).build()
+private val STORAGE = batchStorage().build()
+private val NEXT_LAUNCH_STORAGE = batchStorage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS).build()
 
 internal fun deleteBuffers(cacheDir: File) {
-  deleteFolders(cacheDir, listOf("spans", "logs", "metrics", "crashes", "launches"))
+  deleteFolders(cacheDir, listOf("spans", "logs", "metrics", "instrumentation"))
 }
 
 internal fun deleteSignalBuffers(cacheDir: File, config: CoreConfig) {
@@ -61,8 +58,7 @@ internal fun deleteSignalBuffers(cacheDir: File, config: CoreConfig) {
     if (config.traces == null) add("spans")
     if (config.logs == null) {
       add("logs")
-      add("crashes")
-      add("launches")
+      add("instrumentation")
     }
     if (config.metrics == null) add("metrics")
   }
@@ -164,10 +160,9 @@ internal class BufferedLogExporter(dir: File, private val http: LogRecordExporte
   override fun shutdown(): CompletableResultCode = http.shutdown().also { buffer.close() }
 }
 
-internal fun crashesForNextLaunch(dir: File, send: (Collection<LogRecordData>) -> CompletableResultCode): LogRecordProcessor {
-  val folder = File(dir, "crashes")
-  val buffer = DiskBuffer(folder, { FileLogRecordStorage.create(folder, CRASH_STORAGE) }, NEVER_EXPIRE_MILLIS, send, sendOnlyAtStart = true)
-  return LogRecordProcessor { _, crash -> buffer.store(listOf(crash.toLogRecordData())) }
+internal fun logsForNextLaunch(folder: File, send: (Collection<LogRecordData>) -> CompletableResultCode): LogRecordProcessor {
+  val buffer = DiskBuffer(folder, { FileLogRecordStorage.create(folder, NEXT_LAUNCH_STORAGE) }, NEVER_EXPIRE_MILLIS, send, sendOnlyAtStart = true)
+  return LogRecordProcessor { _, log -> buffer.store(listOf(log.toLogRecordData())) }
 }
 
 internal class BufferedMetricExporter(dir: File, private val http: MetricExporter) :

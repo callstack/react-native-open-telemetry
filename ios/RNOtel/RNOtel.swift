@@ -19,7 +19,7 @@ public enum RNOtel {
     let r = OtelCore.initialize(config, instrumentations: instrumentations, testMode: testMode, distroVersion: packageVersion)
     if !r.alreadyInitialized, let core = OtelCore.instance {
       if OpenTelemetry.instance.tracerProvider is DefaultTracerProvider { OpenTelemetry.registerTracerProvider(tracerProvider: core.tracerProvider) }
-      if !instrumentations.contains(where: { $0 is CrashInstrumentation || $0 is AnrInstrumentation }) { deleteBufferFolders(["crashes"]) }
+      if !instrumentations.contains(where: { $0 is CrashInstrumentation || $0 is AnrInstrumentation }) { deleteBufferFolders(["instrumentation/crashes"]) }
       AppLifecycle().observe()
       instrumentations.forEach { $0.install() }
     }
