@@ -44,6 +44,20 @@ const { withOtel } = require('react-native-open-telemetry/metro');
 module.exports = withOtel(getDefaultConfig(__dirname));
 ```
 
+### Re.Pack
+
+If you bundle with [Re.Pack](https://re-pack.dev), there is no config to wrap. Check that `rspack.config.mjs` has `Repack.getResolveOptions({ enablePackageExports: true })`, then import the setup file on the first line of `index.js`, above [`./telemetry`](#start-in-js):
+
+```js
+// index.js
+import 'react-native-open-telemetry/setup';
+import './telemetry';
+```
+
+If React loads before the setup file, spans started after a press opens a screen or runs an effect lose their parent, and nothing warns you.
+
+Tested in release builds on Android and iOS with Re.Pack 5.4.1 and Rspack 2.1.3.
+
 ### Expo web
 
 Also compile `async` functions in `babel.config.js`, otherwise spans lose their parent after `await`:
@@ -69,7 +83,7 @@ Rebuild the app. The package has native code, so it doesn't run in Expo Go.
 
 ## Start in JS
 
-Call `startReactNativeSdk` in its own file, and import that file first in `index.js`, so the SDK starts before the rest of your app loads:
+Call `startReactNativeSdk` in its own file, and import that file first in `index.js` (with Re.Pack, after the setup file), so the SDK starts before the rest of your app loads:
 
 ```js
 // index.js
