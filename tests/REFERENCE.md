@@ -93,7 +93,7 @@ Why the metrics pipeline has four processors. Every device sends two deltas, 2 a
 The input versions are pinned, so `backends.yml` runs only when the expected files, the config or the test change. It must not become a
 required check: GitHub keeps a pull request waiting for a required workflow that its paths skipped.
 
-`otlp.test.ts` has no such filter, so it can become required. It replays the requests in `tests/artifacts/raw` in every pull request, after e2e. The Collector rejects bytes that aren't OTLP and
+`otlp.test.ts` has no such filter and is required. It replays the requests in `tests/artifacts/raw` after e2e. The Collector rejects bytes that aren't OTLP and
 IDs of the wrong length, but accepts an ID of zeros and a span that ends before it starts: values are what `expected/` is for.
 
 ## CI
