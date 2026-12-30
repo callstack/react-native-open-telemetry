@@ -1076,6 +1076,16 @@ Open [Grafana](http://localhost:3000/explore), pick a data source and ask:
 
 Open a log to follow it to its trace, or to the traces of its session.
 
+For the share of sessions without a crash, list `SessionInstrumentation`, `CrashInstrumentation` and `ErrorsInstrumentation`, and ask VictoriaLogs with the query type **Instant**:
+
+```
+"os.name":* event_name:in("session.start", "app.crash", "exception")
+  | stats count_uniq("session.id") sessions, count_uniq("session.id") if (severity_number:=21) crashed
+  | math 1 - crashed / sessions as crash_free
+```
+
+`crash_free` goes from 0 to 1. Severity 21 is `FATAL`: a native crash, or a JS error that closed the app. `"os.name":*` leaves out web, where nothing closes the app. Native crashes are sent on the next launch, so the share of the last hours can still go down.
+
 ## Known limitations
 
 * Work batched through a shared queue (React's scheduler, debounce/throttle helpers) can get the wrong parent. Bind it yourself with `context.with(...)`.
