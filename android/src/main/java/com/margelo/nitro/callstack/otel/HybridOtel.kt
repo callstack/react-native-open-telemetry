@@ -13,6 +13,7 @@ import com.callstack.otel.instrumentation.AnrInstrumentation
 import com.callstack.otel.instrumentation.AppStartInstrumentation
 import com.callstack.otel.instrumentation.CrashInstrumentation
 import com.callstack.otel.instrumentation.LifecycleInstrumentation
+import com.callstack.otel.instrumentation.SessionInstrumentation
 import com.facebook.proguard.annotations.DoNotStrip
 import com.margelo.nitro.NitroModules
 import com.margelo.nitro.core.Promise
@@ -43,7 +44,7 @@ class HybridOtel : HybridOtelSpec() {
         propagateTraceHeaderCorsUrls = it.propagateTraceHeaderCorsUrls?.toList() ?: EVERY_URL,
         diskBuffering = it.diskBuffering ?: true,
       )
-    }, listOf(LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation())
+    }, listOf(LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), SessionInstrumentation())
       .filter { config != null && it.name in config.instrumentations })
     return SeamInitResult(
       r.alreadyInitialized,

@@ -56,8 +56,10 @@ function pinHttpSpan(s: any) {
   };
 }
 
-const pinHttpScope = (scope: any) =>
-  scope?.name ? {...scope, name: scope.name.replace(/(browser-instrumentation)\/(xhr|fetch)$/, '$1')} : scope;
+const pinScope = (scope: any) => {
+  if (SESSION_SCOPES.includes(scope?.name)) return {name: SESSION_EVENTS};
+  return scope?.name ? {...scope, name: scope.name.replace(/(browser-instrumentation)\/(xhr|fetch)$/, '$1')} : scope;
+};
 
 const PLATFORM_ATTRIBUTES = [
   'android.os.api_level', 'device.manufacturer', 'device.model.identifier', 'os.name', 'os.type', 'os.version',
@@ -71,7 +73,9 @@ export const LIFECYCLE_EVENTS = 'react-native-open-telemetry/lifecycle';
 export const START_SPANS = 'io.opentelemetry.lifecycle';
 export const LIVE_CLOCK = 'verify/live-clock';
 export const APP_START = 'react-native-open-telemetry/app-start';
-const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS, START_SPANS];
+const SESSION_EVENTS = 'session';
+export const SESSION_SCOPES = ['otel.session', 'io.opentelemetry.sessions', 'react-native-open-telemetry/session'];
+const AUTOMATIC_SCOPES = [LIFECYCLE_EVENTS, START_SPANS, ...SESSION_SCOPES];
 
 const MS_PRECISION_SPAN = 'js.bundle';
 
@@ -140,9 +144,9 @@ const LOG_PINS: Record<string, (v: any) => any> = {
   'exception.message': v => (v.stringValue ? {stringValue: v.stringValue.replace(/ at \S+ \+ \d+$/, ' at app + offset').replace(/^(Input dispatching timed out) \(.*/, '$1')} : v),
 };
 
-const pinLog = (r: any) => ({
+const pinLog = (scope?: string) => (r: any) => ({
   ...r,
-  timeUnixNano: pinClock(r.timeUnixNano),
+  timeUnixNano: scope === SESSION_EVENTS ? undefined : pinClock(r.timeUnixNano),
   observedTimeUnixNano: pinClock(r.observedTimeUnixNano),
   attributes: r.attributes
     ?.map((a: any) => ({...a, value: LOG_PINS[a.key]?.(a.value) ?? a.value}))
@@ -195,7 +199,7 @@ const LOGS = {
   resources: 'resourceLogs',
   scopes: 'scopeLogs',
   items: 'logRecords',
-  tidy: (logs: any[]) => [...logs].sort(by(x => [nano(x)])).map(pinLog),
+  tidy: (logs: any[], scope?: string) => [...logs].sort(by(x => [nano(x)])).map(pinLog(scope)),
 } as const;
 
 const METRICS = {
@@ -240,7 +244,7 @@ function merge(requests: OtlpJson[], signal: typeof SPANS | typeof LOGS | typeof
       );
       if (!r) resources.push((r = {...rs, resource, [scopes]: []}));
       for (const raw of rs[scopes] ?? []) {
-        const ss = {...raw, scope: pinHttpScope(raw.scope)};
+        const ss = {...raw, scope: pinScope(raw.scope)};
         let s = r[scopes].find(
           (x: any) => eq(x.scope, ss.scope) && x.schemaUrl === ss.schemaUrl,
         );

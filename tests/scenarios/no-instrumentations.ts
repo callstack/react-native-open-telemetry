@@ -1,5 +1,5 @@
 import {logs, SeverityNumber} from '@opentelemetry/api';
-import {LIFECYCLE_EVENTS, START_SPANS} from '../harness/normalize';
+import {LIFECYCLE_EVENTS, SESSION_SCOPES, START_SPANS} from '../harness/normalize';
 import {scenario, traceparentOf} from '../harness/scenario';
 
 export default scenario(
@@ -11,5 +11,5 @@ export default scenario(
     logs.getLogger('verify').emit({body: 'app log', severityNumber: SeverityNumber.INFO});
     getMeter('verify').createCounter('app.orders').add(1);
   },
-  {runners: ['e2e'], targets: ['android-bare', 'ios-bare'], automaticScopes: [START_SPANS, LIFECYCLE_EVENTS], ownTest: true},
+  {runners: ['e2e'], targets: ['android-bare', 'ios-bare'], automaticScopes: [START_SPANS, LIFECYCLE_EVENTS, ...SESSION_SCOPES], ownTest: true},
 );

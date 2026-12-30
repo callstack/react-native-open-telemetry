@@ -16,7 +16,7 @@ Best in class observability brought to React Native.
 * [**Logs** API](https://opentelemetry.io/docs/specs/otel/logs/api/) in JS and native code, with the trace ID of the span that caused them
 * **One trace across JS and Native**, exported together
 * Context carried through `await`, promises and timers
-* **Sessions**: `session.id` and `session.previous_id` on every JS and native span
+* **Sessions**: `session.id` and `session.previous_id` on every JS and native span, and an [event](#sessions) when a session starts or ends
 * **You choose what is recorded**: requests, errors, crashes and the rest are [instrumentations](#instrumentations) you list
 * **Requests**: one client span per `fetch` and `XMLHttpRequest`, and for requests made by native code. [Choose](#network) which URLs are traced and which receive `traceparent`
 * **Sampling** by session and by trace, with the same decision in JS and native
@@ -99,7 +99,7 @@ class MainApplication : Application(), ReactApplication {
             serviceVersion = "1.0.0"
             resourceAttributes = mapOf("deployment.environment.name" to "production")
             instrumentations = listOf(
-                AppStartInstrumentation(), LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(),
+                AppStartInstrumentation(), LifecycleInstrumentation(), SessionInstrumentation(), CrashInstrumentation(), AnrInstrumentation(),
             )
             export {
                 headers = mapOf("x-api-key" to KEY)
@@ -126,7 +126,8 @@ RNOtel.start { c in
   c.serviceName = "my-app"
   c.serviceVersion = "1.0.0"
   c.instrumentations = [
-    AppStartInstrumentation(), LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), NetworkInstrumentation(),
+    AppStartInstrumentation(), LifecycleInstrumentation(), SessionInstrumentation(), CrashInstrumentation(), AnrInstrumentation(),
+    NetworkInstrumentation(),
   ]
   c.export = .init(headers: ["x-api-key": KEY],
                    traces: .init(url: "https://my-collector.com:4318/v1/traces"),
@@ -183,12 +184,13 @@ An instrumentation records something for you. **Only the ones you list run**, an
 | [Native crashes](#native-crashes) | only if JS starts the SDK: `CrashInstrumentation` from `/crash` | `CrashInstrumentation` | `CrashInstrumentation` |
 | [App freezes](#app-freezes) | only if JS starts the SDK: `AnrInstrumentation` from `/anr` | `AnrInstrumentation` | `AnrInstrumentation` |
 | [Foreground and background](#foreground-and-background) | only if JS starts the SDK: `LifecycleInstrumentation` from `/lifecycle` | `LifecycleInstrumentation` | `LifecycleInstrumentation` |
+| [Session start and end](#sessions) | on web, or if JS starts the SDK: `SessionInstrumentation` from `/session` | `SessionInstrumentation` | `SessionInstrumentation` |
 | [Native app start](#app-start) | | `AppStartInstrumentation` | `AppStartInstrumentation` |
 | [Navigation](#navigation-optional) | `NavigationInstrumentation` from `/navigation` | | |
 | [Presses](#user-actions-optional) | `UserActionInstrumentation` from `/user-action` | | |
 | [Renders](#render-optional) | `RenderInstrumentation` from `/render` | | |
 
-* **List crashes, freezes and lifecycle events once, where the SDK starts.** That is native code if you call `RNOtel.start`. The JS classes are for apps that don't, such as an Expo app without native code: they only tell native what to run. After a native start they are ignored, with a warning. On web they do nothing.
+* **List crashes, freezes, lifecycle and session events once, where the SDK starts.** That is native code if you call `RNOtel.start`. The JS classes are for apps that don't, such as an Expo app without native code: they only tell native what to run. After a native start they are ignored, with a warning. On web only `SessionInstrumentation` does something.
 * **`NetworkInstrumentation` is separate for JS and native requests.** On iOS, add it in Swift for `URLSession` and in JS for `fetch` and `XMLHttpRequest`. If JS starts the SDK, listing it in JS covers both.
 * **Add your own or someone else's.** JS takes any `Instrumentation` of [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser), and Kotlin any `AndroidInstrumentation` of [opentelemetry-android](https://github.com/open-telemetry/opentelemetry-android). Swift takes types that implement `RNOtelInstrumentation`: a `name`, and an `install()` that runs once the SDK has started and can use `RNOtel.tracer` and `RNOtel.logger`.
 * **In JS, `shutdown()` turns them off.** What you don't import isn't in your bundle.
@@ -672,6 +674,19 @@ startReactNativeSdk({ session: { backgroundInactivityTimeout: 5 * 60_000, maxLif
 ```
 
 `session.id` is an uppercase UUID on every platform. OpenTelemetry's own tools can read the same session: on Android pass `RNOtel.sessionProvider` (opentelemetry-android's `SessionProvider`); on iOS it is registered with opentelemetry-swift's `SessionManagerProvider`, which its `SessionSpanProcessor` and `SessionLogRecordProcessor` use by default.
+
+**To count sessions**, list `SessionInstrumentation` and set a `logs` url. Every new session then sends a [`session.start`](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/session.md) event, so the number of sessions is the number of these events. When a session is replaced while the app runs, `session.end` is sent for it first, and the new `session.start` names it in `session.previous_id`.
+
+```js
+import { SessionInstrumentation } from 'react-native-open-telemetry/session';
+
+startReactNativeSdk({ instrumentations: [new SessionInstrumentation()] }); // in Kotlin and Swift: SessionInstrumentation()
+```
+
+* **A session has no `session.end` when the app is closed or killed, or its last page is closed.** Its last record tells you when it was last active.
+* **A JS or page reload sends nothing**, because the session goes on. On web, tabs of the same site share one session.
+* **On iOS, use `RNOtel.logger` for your own logs.** `SessionInstrumentation`, `CrashInstrumentation` and `AnrInstrumentation` take opentelemetry-swift's global logger provider, and keep only their own records.
+* **[Sampling](#sampling) doesn't apply**: every session sends its events.
 
 ### Sampling
 

@@ -6,6 +6,7 @@ import com.callstack.otel.instrumentation.AnrInstrumentation
 import com.callstack.otel.instrumentation.AppStartInstrumentation
 import com.callstack.otel.instrumentation.CrashInstrumentation
 import com.callstack.otel.instrumentation.LifecycleInstrumentation
+import com.callstack.otel.instrumentation.SessionInstrumentation
 import io.opentelemetry.sdk.metrics.data.AggregationTemporality
 import java.io.File
 import kotlin.time.Duration
@@ -20,7 +21,7 @@ internal fun Application.startOtel() {
     testOption("propagate-urls")?.let { propagateTraceHeaderCorsUrls = listOf(it) }
     session { sampleRatio = testOption("session-sample-ratio")?.toDouble() ?: 1.0 }
     diskBuffering { enabled = testOption("disk-buffering") != "off" }
-    instrumentations = listOf(LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), AppStartInstrumentation())
+    instrumentations = listOf(LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), AppStartInstrumentation(), SessionInstrumentation())
       .filter { it.name in (testOption("instrumentations")?.split(",") ?: listOf(it.name)) }
     export {
       headers = mapOf("x-api-key" to "test")

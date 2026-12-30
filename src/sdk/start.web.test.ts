@@ -8,6 +8,7 @@ import {NetworkInstrumentation} from '../network/NetworkInstrumentation';
 import {contextManager} from '../setup';
 import pkg from '../../package.json';
 import type {getAppStart} from './appStart.web';
+import {SessionInstrumentation} from '../session/SessionInstrumentation.web';
 import {FilteringLogRecordProcessor} from './FilteringLogRecordProcessor';
 import {webSession} from './session';
 import {stampProcessor} from './stampProcessor';
@@ -303,6 +304,19 @@ describe('web session', () => {
     expect(webSession(100, 10_000, 1, newId).current()).toMatchObject({id: 's2', previousId: 's1'});
   });
 
+  test('a tab that was hidden goes on with the session that another tab kept alive', () => {
+    const page = fakeBrowser();
+    const hiddenTab = webSession(100, 10_000, 1, newId);
+    page.setVisibility('hidden');
+    page.visibilityState = 'visible';
+    const otherTab = webSession(100, 10_000, 1, newId);
+    now.mockReturnValue(5_000);
+    expect(hiddenTab.current()).toMatchObject({id: 's1'});
+    now.mockReturnValue(10_000);
+    expect(otherTab.current()).toMatchObject({id: 's2', previousId: 's1'});
+    expect(hiddenTab.current()).toMatchObject({id: 's2', previousId: 's1'});
+  });
+
   test('the sampling decision is drawn once per session and survives a reload', () => {
     fakeBrowser();
     const random = jest.spyOn(Math, 'random').mockReturnValue(0.4);
@@ -312,6 +326,37 @@ describe('web session', () => {
     expect(afterReload()).toMatchObject({id: 's1', sampled: true});
     now.mockReturnValue(1_000);
     expect(afterReload()).toMatchObject({id: 's2', sampled: false});
+  });
+
+  test('SessionInstrumentation: a new session starts once, a replaced one ends first, a reload sends nothing, a closed page has no end', () => {
+    fakeBrowser();
+    const sent: [string | undefined, unknown][] = [];
+    let instrumentation: SessionInstrumentation | undefined;
+    const loadPage = () => {
+      instrumentation?.disable();
+      instrumentation = new SessionInstrumentation();
+      delete (globalThis as any)[MARKER].handle;
+      return startReactNativeSdk({
+        serviceName: 'shop',
+        exportConfig: {logs: {url: 'https://c.example.com/v1/logs'}},
+        session: {maxLifetime: 1_000},
+        instrumentations: [instrumentation],
+        logRecordProcessors: [{onEmit: ({eventName, attributes}) => sent.push([eventName, attributes]), forceFlush: async () => {}, shutdown: async () => {}}],
+      });
+    };
+    const h = loadPage();
+    const first = JSON.parse(localStorage.getItem('otel.session')!).id;
+    expect(sent).toEqual([['session.start', {'session.id': first}]]);
+    now.mockReturnValue(1_000);
+    h.loggerProvider.getLogger('t').emit({body: 'app log'});
+    const second = {'session.id': JSON.parse(localStorage.getItem('otel.session')!).id, 'session.previous_id': first};
+    const all = [['session.start', {'session.id': first}], ['session.end', {'session.id': first}], ['session.start', second], [undefined, second]];
+    expect(sent).toEqual(all);
+    loadPage();
+    expect(sent).toEqual(all);
+    now.mockReturnValue(2_000);
+    loadPage();
+    expect(sent.slice(all.length)).toEqual([['session.start', {'session.id': expect.any(String), 'session.previous_id': second['session.id']}]]);
   });
 
   test('works without localStorage or document', () => {

@@ -298,10 +298,18 @@ are in session 1 unless it rotates on purpose. `session-max-lifetime` waits 31 s
   `AppState` read it as they would a real hide.
 - `session-attribute` and `session-max-lifetime` need TestNative, so web has its own `session-max-lifetime-web`; on web
   `session.id` is checked by every other scenario's file.
+- `session-events`: the scope is upstream's on Android (`otel.session`) and iOS (`io.opentelemetry.sessions`) and ours on web, so the
+  harness pins it to `session`. It also drops `timeUnixNano`, because Android's emitter sets only the observed time.
+  `session.end` must not have the new session's `session.previous_id`, and must have the global attributes. After the events the test reloads
+  JS (web: the page) and flushes: a reload sends nothing. `no-instrumentations` proves that an Android or iOS app
+  that doesn't list it sends none.
+- `session-events-max-lifetime`: native code writes the first record after the max lifetime inside a span. The two events it causes must not be in that trace.
+- **iOS:** with opentelemetry-swift's own storage, the next launch sends `session.end` for the launch before, with the new launch's resource and
+  global attributes. `OneLaunch` stores nothing, so that event is never made.
 
 ## App lifecycle
 
-Every bare app records start spans and lifecycle events in every scenario. The collector accepts their two scopes but doesn't count, refuse or
+Every bare app records start spans, lifecycle events and session events in every scenario. The collector accepts their scopes but doesn't count, refuse or
 keep them, unless the scenario names them in `automaticScopes`. Their IDs start with `0d`, so no other expected file depends on them.
 
 - `lifecycle-background-foreground` compares the three events. iOS has them under `ios.app.state` (`iosView`).
@@ -424,6 +432,8 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `global-attributes-after-reload` | native keeps global attributes across a JS reload and JS reads them back |
 | `session-attribute` | JS and native spans share one `session.id` |
 | `session-rotation` | background (web: tab hidden) past the timeout gives a new `session.id` with `session.previous_id` |
+| `session-events` | a session is one `session.start`; a rotation sends `session.end`, then a linked `session.start`; a reload sends nothing |
+| `session-events-max-lifetime` | session events caused by a record inside a span aren't in its trace |
 | `session-max-lifetime` | JS and native spans after the max lifetime carry the new `session.id` |
 | `session-max-lifetime-web` | JS spans after the max lifetime carry the new `session.id` |
 | `network-fetch-js` | a JS `fetch` is one client span under the active span, and the server receives its `traceparent` |
