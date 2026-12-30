@@ -38,7 +38,7 @@ Debug builds report with no setup. Release builds have React's profiler stripped
 2. Import it first in your entry file: `import '@callstack/inspector';`
 3. Wrap your Metro config: `module.exports = withInspector(config, true);` with `const { withInspector } = require('@callstack/inspector/metro');`
 
-With [Re.Pack](../setup.md#repack), import `@callstack/inspector` right after `react-native-open-telemetry/setup`. In place of step 3, add the second plugin to `rspack.config.mjs`, so the bundle gets React's profiling renderer:
+With [Re.Pack](../setup.md#repack), import `@callstack/inspector` right after `react-native-open-telemetry/setup`. In place of step 3, add the second plugin to `rspack.config.mjs`:
 
 ```js
 import { rspack } from '@rspack/core';
