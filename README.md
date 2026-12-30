@@ -3,7 +3,12 @@
 > [!IMPORTANT]
 > `main` is the unreleased v1, and this page describes it. npm still serves 0.2.0, which has a different API: see the [0.2.0 docs](https://github.com/callstack/react-native-open-telemetry/tree/v0.2.0#readme).
 
-**See what your app does on your users' devices: what they pressed, what it caused and how long they waited.** This is [OpenTelemetry](https://opentelemetry.io/docs/what-is-opentelemetry/) for React Native on Android, iOS and web. Send your data to [any backend](https://opentelemetry.io/ecosystem/vendors/) that accepts OTLP, OpenTelemetry's protocol.
+**React Native telemetry without lock-in.** Send to any OTLP compliant backend, including [vendors](https://opentelemetry.io/ecosystem/vendors/).
+
+- **OpenTelemetry** is a collection of APIs, SDKs, and tools developed by [OpenTelemetry](https://github.com/open-telemetry) to instrument, generate, collect, and export telemetry data. See [What is OpenTelemetry](https://opentelemetry.io/docs/what-is-opentelemetry/) for more information.
+- **react-native-open-telemetry** is a library that allows you to easily use **OpenTelemetry's** JS and Native bindings in React Native, on Android, iOS and web.
+
+## Usage
 
 Start the SDK, and list what it should record for you:
 
