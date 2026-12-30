@@ -58,10 +58,10 @@ package final class OtelCore {
   let sampler: any Sampler
   let tracerProviderBuilder: TracerProviderBuilder
   let appStartIds: any IdGenerator
-  var logProcessor: BatchLogRecordProcessor? { logs?.processor }
+  var logPipeline: LogPipeline? { logs?.pipeline }
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
-  private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter, provider: LoggerProviderSdk)?
+  private var logs: (pipeline: LogPipeline, exporter: LogRecordExporter, provider: LoggerProviderSdk)?
   var loggerProvider: LoggerProviderSdk? { logs?.provider }
   private var upstreamLogReceivers: [LogRecordProcessor] = []
   private var metrics: (provider: MeterProviderSdk, exporter: MetricExporter)?
@@ -99,8 +99,9 @@ package final class OtelCore {
                                      requeueOnFailure: folder == nil)
       let exporter: LogRecordExporter = folder.map { BufferedLogExporter(folder: $0, http: http) } ?? http
       let processor = BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay, exportTimeout: export.timeout)
-      logs = (processor, exporter, LoggerProviderBuilder().with(resource: resource)
-        .with(processors: [StampLogs(sessions: sessions, next: processor)])
+      let pipeline = LogPipeline(batch: processor, processors: MultiLogRecordProcessor(logRecordProcessors: config.logRecordProcessors(processor)))
+      logs = (pipeline, exporter, LoggerProviderBuilder().with(resource: resource).with(logLimits: config.logRecordLimits)
+        .with(processors: [StampLogs(sessions: sessions, next: pipeline)])
         .build())
     }
     if let export = config.metrics, let url = URL(string: export.url) {
@@ -112,13 +113,18 @@ package final class OtelCore {
                                         requeueOnFailure: false)
       let exporter: MetricExporter = folder.map { BufferedMetricExporter(folder: $0, http: http) } ?? http
       let reader = PeriodicMetricReaderBuilder(exporter: exporter).setInterval(timeInterval: testMode ? 120 : 60).build()
-      metrics = (MeterProviderSdk.builder().registerMetricReader(reader: reader)
-        .registerView(selector: InstrumentSelector.builder().build(), view: View.builder().build())
-        .setResource(resource: resource).setExemplarFilter(exemplarFilter: AlwaysOffFilter()).build(), exporter)
+      let builder = MeterProviderSdk.builder().registerMetricReader(reader: reader)
+      let keepEverything = (InstrumentSelector.builder().build(), View.builder().build())
+      for (selector, view) in config.views.isEmpty ? [keepEverything] : config.views { _ = builder.registerView(selector: selector, view: view) }
+      metrics = (builder.setResource(resource: resource).setExemplarFilter(exemplarFilter: AlwaysOffFilter()).build(), exporter)
     }
-    sampler = Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio)))
-    var b = TracerProviderBuilder().with(resource: resource).with(sampler: sampler)
-      .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions)
+    sampler = Samplers.parentBased(root: SessionSampler(sessions: sessions, traces: Samplers.traceIdRatio(ratio: config.traceRatio), sampler: config.sampler),
+                                   remoteParentSampled: config.sampler, localParentSampled: config.sampler)
+    if let propagators = config.propagators {
+      OpenTelemetry.registerPropagators(textPropagators: [propagators.textMapPropagator], baggagePropagator: propagators.textMapBaggagePropagator)
+    }
+    var b = TracerProviderBuilder().with(resource: resource).with(sampler: sampler).with(spanLimits: config.spanLimits)
+      .add(spanProcessor: GlobalAttributes.shared).add(spanProcessor: sessions).add(spanProcessors: config.spanProcessors)
     if let spans { b = b.add(spanProcessor: spans.processor) }
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
     tracerProviderBuilder = b
@@ -127,7 +133,8 @@ package final class OtelCore {
 
   func receiveUpstreamLogs(_ receiver: LogRecordProcessor) {
     upstreamLogReceivers.append(receiver)
-    OpenTelemetry.registerLoggerProvider(loggerProvider: LoggerProviderBuilder().with(resource: resource).with(processors: upstreamLogReceivers).build())
+    OpenTelemetry.registerLoggerProvider(loggerProvider: LoggerProviderBuilder().with(resource: resource)
+      .with(logLimits: config.logRecordLimits).with(processors: upstreamLogReceivers).build())
   }
 
   package func handOff(_ ended: [ReadableSpan]) {
@@ -135,7 +142,7 @@ package final class OtelCore {
   }
 
   package func handOffLogs(_ records: [ReadableLogRecord]) {
-    for r in records { logs?.processor.onEmit(logRecord: r) }
+    for r in records { logs?.pipeline.batch.onEmit(logRecord: r) }
   }
 
   package func handOffMetrics(_ handedOff: [MetricData]) {
@@ -149,11 +156,12 @@ package final class OtelCore {
     let queue = DispatchQueue.global(qos: .userInitiated)
     let flushed = DispatchGroup()
     queue.async(group: flushed) { [logs] in
-      logs?.processor.forceFlush(timeout: remaining())
+      _ = logs?.pipeline.forceFlush(explicitTimeout: remaining())
       _ = logs?.exporter.forceFlush(explicitTimeout: remaining())
     }
-    queue.async(group: flushed) { [spans] in
+    queue.async(group: flushed) { [spans, tracerProvider] in
       spans?.processor.forceFlush(timeout: remaining())
+      tracerProvider.forceFlush(timeout: remaining())
       _ = spans?.exporter.flush(explicitTimeout: remaining())
     }
     queue.async(group: flushed) { [metrics, jsMetrics] in
@@ -168,7 +176,7 @@ package final class OtelCore {
   private func shutdown() {
     flush(timeoutMs: 10_000)
     tracerProvider.shutdown()
-    logs?.processor.shutdown()
+    _ = logs?.pipeline.shutdown(explicitTimeout: nil)
     _ = metrics?.provider.shutdown()
     deleteBufferFolders()
   }

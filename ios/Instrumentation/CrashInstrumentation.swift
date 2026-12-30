@@ -17,7 +17,7 @@ private nonisolated(unsafe) var isCrashReporterInstalled = false
 
 func installCrashReporter() -> Bool {
   if isCrashReporterInstalled { return true }
-  guard let core = OtelCore.instance, let processor = core.logProcessor, core.config.diskBuffering,
+  guard let core = OtelCore.instance, let processor = core.logPipeline, core.config.diskBuffering,
         let folder = try? createBufferFolder("crashes") else { return false }
   isCrashReporterInstalled = true
   let reportsCrashes = core.instrumentations.contains { $0 is CrashInstrumentation }
@@ -30,7 +30,10 @@ func installCrashReporter() -> Bool {
   let launches: [Launch] = stored.suffix(config.reportStoreConfiguration.maxReportCount) + [Launch(start: Date(), resource: resource)]
   try? JSONEncoder().encode(launches).write(to: launchesFile, options: .atomic)
 
-  core.receiveUpstreamLogs(CrashProcessor(next: processor, sessions: sessions, launches: launches))
+  let handling = folder.appendingPathComponent("handling")
+  let closedApp = (try? FileManager.default.removeItem(at: handling)) != nil
+
+  core.receiveUpstreamLogs(CrashProcessor(next: processor, sessions: sessions, launches: launches, handling: handling, closedApp: closedApp))
 
   config.installPath = folder.path
   config.userInfoJSON = ["session.id": sessions.current().id]
@@ -55,14 +58,18 @@ private struct CrashProcessor: LogRecordProcessor {
   let next: LogRecordProcessor
   let sessions: SessionTracker
   let launches: [Launch]
+  let handling: URL
+  let closedApp: Bool
 
   func onEmit(logRecord: ReadableLogRecord) {
-    guard logRecord.eventName == "device.crash" else { return }
+    guard logRecord.eventName == "device.crash", !closedApp else { return }
     let attributes = sessions.reportedIds(logRecord.attributes)
     let crashed = launches.last { $0.start <= logRecord.timestamp }
+    FileManager.default.createFile(atPath: handling.path, contents: nil)
     next.onEmit(logRecord: ReadableLogRecord(
       resource: crashed?.resource ?? logRecord.resource, instrumentationScopeInfo: logRecord.instrumentationScopeInfo, timestamp: logRecord.timestamp,
-      observedTimestamp: logRecord.observedTimestamp, severity: .fatal, attributes: attributes, eventName: "app.crash"))
+      observedTimestamp: logRecord.observedTimestamp, severity: .fatal, attributes: attributes, eventName: "app.crash", logLimits: logRecord.logLimits))
+    try? FileManager.default.removeItem(at: handling)
     _ = next.forceFlush()
   }
 

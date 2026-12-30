@@ -1,6 +1,7 @@
 import Foundation
 import OpenTelemetryApi
 import OpenTelemetryProtocolExporterCommon
+import OpenTelemetrySdk
 
 package let everyUrl = ["*"]
 
@@ -32,12 +33,23 @@ package struct CoreConfig {
   var ignoreUrls: [String] = []
   var propagateTraceHeaderCorsUrls = everyUrl
   var diskBuffering = true
+  var sampler: any Sampler
+  var spanProcessors: [any SpanProcessor]
+  var logRecordProcessors: (any LogRecordProcessor) -> [any LogRecordProcessor]
+  var views: [(InstrumentSelector, View)]
+  var spanLimits: SpanLimits
+  var logRecordLimits: LogLimits
+  var propagators: (any ContextPropagators)?
   package init(serviceName: String, serviceVersion: String? = nil, resourceAttributes: [String: AttributeValue] = [:],
                traces: SignalExport? = nil, logs: SignalExport? = nil, metrics: SignalExport? = nil,
                deltaMetrics: Bool = false,
                backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil,
                sampleRatio: Double = 1, traceRatio: Double = 1,
-               ignoreUrls: [String] = [], propagateTraceHeaderCorsUrls: [String] = everyUrl, diskBuffering: Bool = true) {
+               ignoreUrls: [String] = [], propagateTraceHeaderCorsUrls: [String] = everyUrl, diskBuffering: Bool = true,
+               sampler: any Sampler = Samplers.alwaysOn, spanProcessors: [any SpanProcessor] = [],
+               logRecordProcessors: @escaping (any LogRecordProcessor) -> [any LogRecordProcessor] = { [$0] },
+               views: [(InstrumentSelector, View)] = [], spanLimits: SpanLimits = SpanLimits(), logRecordLimits: LogLimits = LogLimits(),
+               propagators: (any ContextPropagators)? = nil) {
     self.serviceName = serviceName; self.serviceVersion = serviceVersion; self.resourceAttributes = resourceAttributes
     self.traces = traces; self.logs = logs; self.metrics = metrics
     self.deltaMetrics = deltaMetrics
@@ -45,6 +57,8 @@ package struct CoreConfig {
     self.sampleRatio = sampleRatio; self.traceRatio = traceRatio
     self.ignoreUrls = ignoreUrls; self.propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls
     self.diskBuffering = diskBuffering
+    self.sampler = sampler; self.spanProcessors = spanProcessors; self.logRecordProcessors = logRecordProcessors; self.views = views
+    self.spanLimits = spanLimits; self.logRecordLimits = logRecordLimits; self.propagators = propagators
   }
 }
 

@@ -4,14 +4,17 @@ import OpenTelemetrySdk
 final class SessionSampler: Sampler {
   private let sessions: SessionTracker
   private let traces: any Sampler
-  init(sessions: SessionTracker, traces: any Sampler) { self.sessions = sessions; self.traces = traces }
+  private let sampler: any Sampler
+  init(sessions: SessionTracker, traces: any Sampler, sampler: any Sampler) { self.sessions = sessions; self.traces = traces; self.sampler = sampler }
 
   func shouldSample(parentContext: SpanContext?, traceId: TraceId, name: String, kind: SpanKind,
                     attributes: [String: AttributeValue], parentLinks: [SpanData.Link]) -> any Decision {
-    (sessions.current().sampled ? traces : Samplers.alwaysOff)
-      .shouldSample(parentContext: parentContext, traceId: traceId, name: name, kind: kind,
-                    attributes: attributes, parentLinks: parentLinks)
+    func decision(of sampler: any Sampler) -> any Decision {
+      sampler.shouldSample(parentContext: parentContext, traceId: traceId, name: name, kind: kind, attributes: attributes, parentLinks: parentLinks)
+    }
+    let kept = sessions.current().sampled && decision(of: traces).isSampled
+    return decision(of: kept ? sampler : Samplers.alwaysOff)
   }
 
-  var description: String { "SessionSampler{\(traces.description)}" }
+  var description: String { "SessionSampler{\(traces.description),\(sampler.description)}" }
 }
