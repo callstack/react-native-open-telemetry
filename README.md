@@ -286,7 +286,7 @@ RNOtel.removeGlobalAttributes("user.id")
 
 ### Processors and views (optional)
 
-Set these where the telemetry is recorded: `startReactNativeSdk` covers what JS records, including its requests, presses, navigations and errors, and `RNOtel.start` covers [what native code records](#in-native-code). To cover both, set both.
+Set these where the telemetry is recorded: `startReactNativeSdk` covers what JS records, including what the [instrumentations](#instrumentations) you list there record, and `RNOtel.start` covers [what native code records](#in-native-code). To cover both, set both.
 
 Change what JS records before it is exported, or send it somewhere else too, with OpenTelemetry's own [span processors](https://opentelemetry.io/docs/specs/otel/trace/sdk/#span-processor), [log record processors](https://opentelemetry.io/docs/specs/otel/logs/sdk/#logrecordprocessor) and [metric views](https://opentelemetry.io/docs/specs/otel/metrics/sdk/#view):
 
@@ -341,7 +341,7 @@ import io.opentelemetry.sdk.metrics.View
 RNOtel.start(this) {
     spanProcessors = listOf(MySpanProcessor())
     logRecordProcessors = { sdkProcessor ->
-        listOf(FilteringLogRecordProcessor(sdkProcessor) { it.eventName != "device.app.lifecycle" })
+        listOf(FilteringLogRecordProcessor(sdkProcessor) { it.eventName != "cart.debug" })
     }
     views = listOf(
         InstrumentSelector.builder().setName("cart.adds").build() to View.builder().setAttributeFilter(setOf("app.screen.name")).build(),
@@ -356,7 +356,7 @@ import ReactNativeOpenTelemetryCore
 RNOtel.start { c in
   c.spanProcessors = [MySpanProcessor()]
   c.logRecordProcessors = { sdkProcessor in
-    [FilteringLogRecordProcessor(sdkProcessor) { $0.eventName != "device.app.lifecycle" }]
+    [FilteringLogRecordProcessor(sdkProcessor) { $0.eventName != "cart.debug" }]
   }
   c.views = [
     (InstrumentSelector.builder().setInstrument(name: "^cart\\.adds$").build(),

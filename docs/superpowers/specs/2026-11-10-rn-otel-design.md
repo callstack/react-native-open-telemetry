@@ -290,8 +290,8 @@ OTel data model.
     it stays on disk until that launch. Filtering at the crash was rejected: a C or C++ crash on Android and every crash on iOS has no log
     record yet, and the app's code would run in a dying process. On Android a filter that waited for the main thread kept the app from
     closing in 8 of 10 crashes, and one that threw lost the crash in 10 of 10. On Android a processor that throws on the
-    next launch loses that crash only. In Swift it closes the app before KSCrash deletes the report, and would do so on every launch, so the
-    core leaves a file (`handling`) while the processors run and skips the stored reports of the launch that finds it.
+    next launch loses that crash only. In Swift it closes the app before KSCrash deletes the report, and would do so on every launch, so
+    `CrashInstrumentation` leaves a file (`handling`) while the processors run and skips the stored reports of the launch that finds it.
   - **The package trait:** `Crash` is behind the trait `CrashReporting`. CocoaPods cannot write traits yet, so the core podspec adds
     them to the Pods project. Drop that once [fastlane/Xcodeproj#1049](https://github.com/fastlane/Xcodeproj/pull/1049) is released.
   - **`@_implementationOnly import`:** with a plain import, the adapter pod and the app would need KSCrash's module maps to compile.
@@ -577,7 +577,7 @@ reach the native exporters directly, so no record passes both.
 - **Order:** the session and global attributes, the app's processors, the SDK's batch processor. The core also flushes and shuts down its batch
   processor itself, because java-contrib's filter forwards neither. Without that, the queued logs are lost.
   On iOS, where a flush blocks, ours goes first: a slow exporter of the app would otherwise use up the time iOS gives to reach the disk.
-- **Android uses java-contrib's `FilteringLogRecordProcessor`.** opentelemetry-swift has none, so the core has one of the same name.
+- **Android uses java-contrib's `FilteringLogRecordProcessor`.** opentelemetry-swift has none, so `ios/RNOtel` has one of the same name.
 - **A crash goes through the same processors.** `LogPipeline` marks it in the context, so that our processor exports it at once and knows whether it
   was stored: a crash that could not be stored is kept for the next launch. The batch processor can't tell, because its `forceFlush` succeeds
   even when the export failed or the record came too late for it. On iOS KSCrash deletes the report either way.
