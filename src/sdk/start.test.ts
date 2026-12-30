@@ -22,6 +22,9 @@ import {stampProcessor} from './stampProcessor';
 import {startReactNativeSdk} from './start';
 
 jest.mock('../native/otel', () => ({getOtel: jest.fn()}));
+jest.mock('react-native-nitro-modules', () => {
+  throw new Error('Failed to get NitroModules');
+});
 jest.mock('react-native', () => ({AppState: {addEventListener: jest.fn()}}));
 jest.mock('react-native/Libraries/Core/ExceptionsManager', () => ({__esModule: true, default: {}}));
 jest.mock('react-native/Libraries/promiseRejectionTrackingOptions', () => ({
@@ -183,6 +186,13 @@ test('no native module returns a no-op handle and logs once', async () => {
   expect(err).toHaveBeenCalledTimes(1);
 });
 
+test('importing the SDK without Nitro does not throw; starting it returns a no-op handle and logs once', () => {
+  const actual = jest.requireActual<typeof import('../native/otel')>('../native/otel');
+  jest.mocked(getOtel).mockImplementation(actual.getOtel);
+  expect(isNoop(startReactNativeSdk(CONFIG))).toBe(true);
+  expect(err).toHaveBeenCalledTimes(1);
+});
+
 test('init error returns a no-op handle and logs once', () => {
   fakeOtel({error: 'invalid exportUrl'});
   const h = startReactNativeSdk(CONFIG);
@@ -210,13 +220,6 @@ test('never throws on missing config', () => {
   fakeOtel();
   expect(isNoop(startReactNativeSdk())).toBe(true);
   expect(err).toHaveBeenCalledTimes(1);
-
-  delete (globalThis as any)[MARKER].handle;
-  jest.mocked(getOtel).mockImplementation(() => {
-    throw new Error('HybridObject constructor failed');
-  });
-  expect(isNoop(startReactNativeSdk(CONFIG))).toBe(true);
-  expect(err).toHaveBeenCalledTimes(2);
 });
 
 test('second call returns the first handle with one warning', () => {
