@@ -25,7 +25,7 @@ jest.mock('../native/otel', () => ({getOtel: jest.fn()}));
 jest.mock('react-native-nitro-modules', () => {
   throw new Error('Failed to get NitroModules');
 });
-jest.mock('react-native', () => ({AppState: {addEventListener: jest.fn()}}));
+jest.mock('react-native', () => ({AppState: {addEventListener: jest.fn()}, TurboModuleRegistry: {get: () => null}}));
 jest.mock('react-native/Libraries/Core/ExceptionsManager', () => ({__esModule: true, default: {}}));
 jest.mock('react-native/Libraries/promiseRejectionTrackingOptions', () => ({
   __esModule: true,
@@ -176,20 +176,14 @@ test('initializes native when it is not', () => {
 });
 
 test('no native module returns a no-op handle and logs once', async () => {
-  jest.mocked(getOtel).mockReturnValue(undefined);
+  const {getOtel: actualGetOtel} = jest.requireActual<typeof import('../native/otel')>('../native/otel');
+  jest.mocked(getOtel).mockImplementation(actualGetOtel);
   const h = startReactNativeSdk(CONFIG);
-  expect(err).toHaveBeenCalledTimes(1);
+  expect(err.mock.calls).toEqual([[expect.stringMatching(/native module not found/)]]);
   expect(isNoop(h)).toBe(true);
   await h.forceFlush();
   await h.shutdown();
   expect(startReactNativeSdk(CONFIG)).toBe(h);
-  expect(err).toHaveBeenCalledTimes(1);
-});
-
-test('importing the SDK without Nitro does not throw; starting it returns a no-op handle and logs once', () => {
-  const actual = jest.requireActual<typeof import('../native/otel')>('../native/otel');
-  jest.mocked(getOtel).mockImplementation(actual.getOtel);
-  expect(isNoop(startReactNativeSdk(CONFIG))).toBe(true);
   expect(err).toHaveBeenCalledTimes(1);
 });
 
@@ -220,6 +214,13 @@ test('never throws on missing config', () => {
   fakeOtel();
   expect(isNoop(startReactNativeSdk())).toBe(true);
   expect(err).toHaveBeenCalledTimes(1);
+
+  delete (globalThis as any)[MARKER].handle;
+  jest.mocked(getOtel).mockImplementation(() => {
+    throw new Error('HybridObject constructor failed');
+  });
+  expect(isNoop(startReactNativeSdk(CONFIG))).toBe(true);
+  expect(err).toHaveBeenCalledTimes(2);
 });
 
 test('second call returns the first handle with one warning', () => {
