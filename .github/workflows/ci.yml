@@ -31,18 +31,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      docs-only: ${{ steps.diff.outputs.docs-only }}
+      skip-tests: ${{ steps.diff.outputs.skip-tests }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
       - id: diff
         if: github.event_name == 'pull_request'
-        run: if git diff --quiet HEAD^1 HEAD -- ':!*.md' ':!docs'; then echo docs-only=true >> "$GITHUB_OUTPUT"; fi
+        run: if git diff --quiet HEAD^1 HEAD -- ':!*.md' ':!docs'; then echo skip-tests=true >> "$GITHUB_OUTPUT"; fi
 
   check:
     needs: changes
-    if: needs.changes.outputs.docs-only != 'true'
+    if: needs.changes.outputs.skip-tests != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -70,7 +70,7 @@ jobs:
   e2e-android:
     name: e2e-android-${{ matrix.app }}
     needs: changes
-    if: needs.changes.outputs.docs-only != 'true'
+    if: needs.changes.outputs.skip-tests != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -159,7 +159,7 @@ jobs:
   build-ios:
     name: build-ios-${{ matrix.app }}
     needs: changes
-    if: needs.changes.outputs.docs-only != 'true'
+    if: needs.changes.outputs.skip-tests != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -289,7 +289,7 @@ jobs:
 
   e2e-web:
     needs: changes
-    if: needs.changes.outputs.docs-only != 'true'
+    if: needs.changes.outputs.skip-tests != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
