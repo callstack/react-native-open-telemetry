@@ -5,11 +5,27 @@ import {stampProcessor} from './stampProcessor';
 export type Session = {id: string; previousId?: string; sampled: boolean};
 type StoredSession = Session & {startTime: number; hiddenAt?: number};
 
-export const sessionProcessor = (current: () => Session) =>
-  stampProcessor(() => {
-    const {id, previousId} = current();
-    return {'session.id': id, ...(previousId ? {'session.previous_id': previousId} : {})};
-  });
+let unobserved: Session | undefined;
+let observer: ((started: Session) => void) | undefined;
+
+export function observeSessions(next: typeof observer) {
+  observer = next;
+  if (!next || !unobserved) return;
+  next(unobserved);
+  unobserved = undefined;
+}
+
+export const sessionAttributes = ({id, previousId}: Omit<Session, 'sampled'>) => ({'session.id': id, ...(previousId ? {'session.previous_id': previousId} : {})});
+
+export function sessionProcessor(current: () => Session): ReturnType<typeof stampProcessor> {
+  const stamp = stampProcessor(() => sessionAttributes(current()));
+  return {
+    ...stamp,
+    onEmit: (record, context) => {
+      if (!record.attributes['session.id']) stamp.onEmit(record, context);
+    },
+  };
+}
 
 export function sessionSampler(current: () => Session, traceRatio: number, sampler: Sampler = new AlwaysOnSampler()): Sampler {
   const traces = new TraceIdRatioBasedSampler(traceRatio);
@@ -60,6 +76,8 @@ export function webSession(
         hiddenAt: isHidden() ? now : undefined,
       };
       save();
+      if (observer) observer(s);
+      else unobserved = s;
     }
     return s;
   };

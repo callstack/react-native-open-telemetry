@@ -1,0 +1,80 @@
+{
+  "resourceSpans": [],
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "session"
+          },
+          "logRecords": [
+            {
+              "observedTimeUnixNano": "now",
+              "eventName": "session.start",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ]
+            },
+            {
+              "observedTimeUnixNano": "now",
+              "eventName": "session.end",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
+                  "key": "user.tier",
+                  "value": {
+                    "stringValue": "pro"
+                  }
+                }
+              ]
+            },
+            {
+              "observedTimeUnixNano": "now",
+              "eventName": "session.start",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000002"
+                  }
+                },
+                {
+                  "key": "session.previous_id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                },
+                {
+                  "key": "user.tier",
+                  "value": {
+                    "stringValue": "pro"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

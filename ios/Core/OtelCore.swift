@@ -63,6 +63,7 @@ package final class OtelCore {
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
   private var logs: (processor: BatchLogRecordProcessor, exporter: LogRecordExporter, provider: LoggerProviderSdk)?
   var loggerProvider: LoggerProviderSdk? { logs?.provider }
+  private var upstreamLogReceivers: [LogRecordProcessor] = []
   private var metrics: (provider: MeterProviderSdk, exporter: MetricExporter)?
   private let jsMetrics = DispatchQueue(label: "RNOtel JS metrics", qos: .utility)
   var meterProvider: MeterProviderSdk? { metrics?.provider }
@@ -122,6 +123,11 @@ package final class OtelCore {
     tracerProvider = (testMode ? b.with(idGenerator: SequentialIds(prefix: "0b")) : b).build()
     tracerProviderBuilder = b
     appStartIds = testMode ? SequentialIds(prefix: "0d") : RandomIdGenerator()
+  }
+
+  func receiveUpstreamLogs(_ receiver: LogRecordProcessor) {
+    upstreamLogReceivers.append(receiver)
+    OpenTelemetry.registerLoggerProvider(loggerProvider: LoggerProviderBuilder().with(resource: resource).with(processors: upstreamLogReceivers).build())
   }
 
   package func handOff(_ ended: [ReadableSpan]) {

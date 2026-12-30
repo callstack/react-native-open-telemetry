@@ -8,6 +8,7 @@ import {NetworkInstrumentation} from '../network/NetworkInstrumentation';
 import {contextManager} from '../setup';
 import pkg from '../../package.json';
 import type {getAppStart} from './appStart.web';
+import {SessionInstrumentation} from '../session/SessionInstrumentation.web';
 import {FilteringLogRecordProcessor} from './FilteringLogRecordProcessor';
 import {webSession} from './session';
 import {stampProcessor} from './stampProcessor';
@@ -312,6 +313,31 @@ describe('web session', () => {
     expect(afterReload()).toMatchObject({id: 's1', sampled: true});
     now.mockReturnValue(1_000);
     expect(afterReload()).toMatchObject({id: 's2', sampled: false});
+  });
+
+  test('SessionInstrumentation: a new session starts once, a replaced one ends first, a reload sends nothing', () => {
+    fakeBrowser();
+    const sent: [string | undefined, unknown][] = [];
+    const loadPage = () => {
+      delete (globalThis as any)[MARKER].handle;
+      return startReactNativeSdk({
+        serviceName: 'shop',
+        exportConfig: {logs: {url: 'https://c.example.com/v1/logs'}},
+        session: {maxLifetime: 1_000},
+        instrumentations: [new SessionInstrumentation()],
+        logRecordProcessors: [{onEmit: ({eventName, attributes}) => sent.push([eventName, attributes]), forceFlush: async () => {}, shutdown: async () => {}}],
+      });
+    };
+    const h = loadPage();
+    const first = JSON.parse(localStorage.getItem('otel.session')!).id;
+    expect(sent).toEqual([['session.start', {'session.id': first}]]);
+    now.mockReturnValue(1_000);
+    h.loggerProvider.getLogger('t').emit({body: 'app log'});
+    const second = {'session.id': JSON.parse(localStorage.getItem('otel.session')!).id, 'session.previous_id': first};
+    const all = [['session.start', {'session.id': first}], ['session.end', {'session.id': first}], ['session.start', second], [undefined, second]];
+    expect(sent).toEqual(all);
+    loadPage();
+    expect(sent).toEqual(all);
   });
 
   test('works without localStorage or document', () => {

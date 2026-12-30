@@ -20,7 +20,7 @@ class HybridOtel: HybridOtelSpec {
                  sampleRatio: $0.sampleRatio ?? 1, traceRatio: $0.traceRatio ?? 1,
                  ignoreUrls: $0.ignoreUrls ?? [], propagateTraceHeaderCorsUrls: $0.propagateTraceHeaderCorsUrls ?? everyUrl,
                  diskBuffering: $0.diskBuffering ?? true)
-    }, instrumentations: ([LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), NetworkInstrumentation()] as [any RNOtelInstrumentation])
+    }, instrumentations: ([LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), NetworkInstrumentation(), SessionInstrumentation()] as [any RNOtelInstrumentation])
       .filter { (config?.instrumentations ?? []).contains($0.name) })
     return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: r.traceRatio,
                           ignoreUrls: r.ignoreUrls, propagateTraceHeaderCorsUrls: r.propagateTraceHeaderCorsUrls,

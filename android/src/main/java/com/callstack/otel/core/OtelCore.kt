@@ -9,6 +9,7 @@ import com.margelo.nitro.callstack.otel.SeamScopeMetrics
 import com.margelo.nitro.callstack.otel.SeamSpan
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator
+import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.logs.LoggerProvider
 import io.opentelemetry.api.metrics.MeterProvider
@@ -83,6 +84,7 @@ private class LazyMetricExporter(temporality: AggregationTemporalitySelector, pr
   override fun shutdown(): CompletableResultCode = d.shutdown()
 }
 
+private val SESSION_ID = stringKey("session.id")
 private const val SHUTDOWN_TIMEOUT_MS = 10_000L
 private const val TEST_SCHEDULE_DELAY_SECONDS = 120L
 
@@ -169,7 +171,8 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
   val loggerProvider: SdkLoggerProvider? = logProcessor?.let {
     SdkLoggerProvider.builder().setResource(resource)
       .addLogRecordProcessor { _, record ->
-        val stamps = GlobalAttributes.current.toBuilder().putAll(sessions.current().attributes)
+        val stamps = GlobalAttributes.current.toBuilder()
+        if (record.getAttribute(SESSION_ID) == null) stamps.putAll(sessions.current().attributes)
         record.setAllAttributes(stamps.putAll(record.attributes).build())
       }
       .addLogRecordProcessor(it).build()

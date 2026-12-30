@@ -16,6 +16,12 @@ package struct AppSession {
   }
 }
 
+private struct OneLaunch: SessionPersistence {
+  func read() -> Data? { nil }
+  func write(_ data: Data) -> Bool { true }
+  func clear() -> Bool { true }
+}
+
 package final class SessionTracker: SpanProcessor, @unchecked Sendable {
   package let isStartRequired = true
   package let isEndRequired = false
@@ -35,9 +41,8 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
     self.maxLifetime = maxLifetime
     self.sampleRatio = sampleRatio
     self.backgroundInactivityTimeout = backgroundInactivityTimeout
-    manager = SessionManager(configuration: SessionConfig(sessionTimeout: TimeInterval(Int32.max), maxLifetime: maxLifetime,
-                                                          restorePersistedSession: false))
-    manager.endSession()
+    manager = try! SessionManager(configuration: SessionConfig(sessionTimeout: TimeInterval(Int32.max), maxLifetime: maxLifetime),
+                                  persistence: OneLaunch())
     SessionManagerProvider.register(sessionManager: manager)
     testIds = testMode ? [:] : nil
   }
@@ -70,7 +75,13 @@ package final class SessionTracker: SpanProcessor, @unchecked Sendable {
     return sampled
   }
 
-  func reportedId(_ id: String) -> String { lock.withLock { reported(id) } }
+  func reportedIds(_ attributes: [String: AttributeValue]) -> [String: AttributeValue] {
+    var attributes = attributes
+    for key in ["session.id", "session.previous_id"] {
+      if case let .string(id)? = attributes[key] { attributes[key] = .string(lock.withLock { reported(id) }) }
+    }
+    return attributes
+  }
 
   private func reported(_ id: String) -> String {
     guard let known = testIds else { return id }

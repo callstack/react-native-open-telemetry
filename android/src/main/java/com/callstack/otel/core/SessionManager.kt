@@ -7,7 +7,9 @@
 package com.callstack.otel.core
 
 import io.opentelemetry.android.session.Session
+import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.android.session.SessionProvider
+import io.opentelemetry.android.session.SessionPublisher
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.context.Context
 import io.opentelemetry.sdk.common.Clock
@@ -22,33 +24,39 @@ data class LinkedSession(override val id: String, override val startTimestamp: L
     get() = Attributes.builder().put("session.id", id).apply { previousId?.let { put("session.previous_id", it) } }.build()
 }
 
+private val NO_SESSION = LinkedSession(id = "", startTimestamp = 0, previousId = null, sampled = false)
+
 class SessionManager(
   private val clock: Clock,
   private val backgroundInactivityTimeout: Duration,
   val maxLifetime: Duration,
   private val sampleRatio: Double,
   private val newId: () -> String,
-) : SpanProcessor, SessionProvider {
+) : SpanProcessor, SessionProvider, SessionPublisher {
   private var session: LinkedSession? = null
   private var foreground = true
   @Volatile var leftForeground = false
     private set
   private var backgroundStartNanos = 0L
   private var expiredOnForeground = false
-  private var onNewSession: (LinkedSession) -> Unit = {}
+  private val observers = mutableListOf<SessionObserver>()
 
-  @Synchronized fun observe(observer: (LinkedSession) -> Unit) {
-    observer(current())
-    onNewSession = observer
+  @Synchronized override fun addObserver(observer: SessionObserver) {
+    observer.onSessionStarted(current(), NO_SESSION)
+    observers.add(observer)
   }
 
   @Synchronized fun current(): LinkedSession {
     session?.takeUnless(::hasExpired)?.let { return it }
     expiredOnForeground = false
     backgroundStartNanos = clock.nanoTime()
-    return LinkedSession(newId(), clock.now(), session?.id, Random.nextDouble() < sampleRatio).also {
-      session = it
-      onNewSession(it)
+    val ended = session
+    return LinkedSession(newId(), clock.now(), ended?.id, Random.nextDouble() < sampleRatio).also { started ->
+      session = started
+      observers.forEach {
+        ended?.let(it::onSessionEnded)
+        it.onSessionStarted(started, ended ?: NO_SESSION)
+      }
     }
   }
 

@@ -30,8 +30,7 @@ func installCrashReporter() -> Bool {
   let launches: [Launch] = stored.suffix(config.reportStoreConfiguration.maxReportCount) + [Launch(start: Date(), resource: resource)]
   try? JSONEncoder().encode(launches).write(to: launchesFile, options: .atomic)
 
-  OpenTelemetry.registerLoggerProvider(loggerProvider: LoggerProviderBuilder().with(resource: resource)
-    .with(processors: [CrashProcessor(next: processor, sessions: sessions, launches: launches)]).build())
+  core.receiveUpstreamLogs(CrashProcessor(next: processor, sessions: sessions, launches: launches))
 
   config.installPath = folder.path
   config.userInfoJSON = ["session.id": sessions.current().id]
@@ -59,10 +58,7 @@ private struct CrashProcessor: LogRecordProcessor {
 
   func onEmit(logRecord: ReadableLogRecord) {
     guard logRecord.eventName == "device.crash" else { return }
-    var attributes = logRecord.attributes
-    for key in ["session.id", "session.previous_id"] {
-      if case let .string(id)? = attributes[key] { attributes[key] = .string(sessions.reportedId(id)) }
-    }
+    let attributes = sessions.reportedIds(logRecord.attributes)
     let crashed = launches.last { $0.start <= logRecord.timestamp }
     next.onEmit(logRecord: ReadableLogRecord(
       resource: crashed?.resource ?? logRecord.resource, instrumentationScopeInfo: logRecord.instrumentationScopeInfo, timestamp: logRecord.timestamp,

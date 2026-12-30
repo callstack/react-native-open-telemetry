@@ -60,6 +60,11 @@
       "types": "./lib/typescript/src/lifecycle/LifecycleInstrumentation.d.ts",
       "default": "./lib/module/lifecycle/LifecycleInstrumentation.js"
     },
+    "./session": {
+      "types": "./lib/typescript/src/session/SessionInstrumentation.d.ts",
+      "browser": "./lib/module/session/SessionInstrumentation.web.js",
+      "default": "./lib/module/session/SessionInstrumentation.js"
+    },
     "./navigation": {
       "types": "./lib/typescript/src/navigation/NavigationInstrumentation.d.ts",
       "default": "./lib/module/navigation/NavigationInstrumentation.js"

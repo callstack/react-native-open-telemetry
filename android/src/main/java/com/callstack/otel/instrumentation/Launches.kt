@@ -7,6 +7,8 @@ import com.callstack.otel.core.LAUNCH_STORAGE
 import com.callstack.otel.core.LinkedSession
 import com.callstack.otel.core.OtelCore
 import com.callstack.otel.core.SEND_TIMEOUT_SECONDS
+import io.opentelemetry.android.session.Session
+import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.api.common.AttributeKey.longKey
 import io.opentelemetry.api.logs.LoggerProvider
 import io.opentelemetry.contrib.disk.buffering.storage.impl.FileLogRecordStorage
@@ -23,7 +25,12 @@ private var previousLaunches: LoggerProvider? = null
 
 internal fun previousLaunchesOf(core: OtelCore): LoggerProvider? = previousLaunches ?: core.bufferedLogs?.let { logs ->
   val launches = Launches(core.bufferDir, core.resource)
-  core.sessions.observe { if (OtelCore.instance === core) launches.remember(it) }
+  core.sessions.addObserver(object : SessionObserver {
+    override fun onSessionStarted(newSession: Session, previousSession: Session) {
+      if (OtelCore.instance === core) launches.remember(newSession as LinkedSession)
+    }
+    override fun onSessionEnded(session: Session) {}
+  })
   launches.previousLaunchLogs(logs).also { previousLaunches = it }
 }
 

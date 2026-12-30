@@ -8,6 +8,7 @@ import {LifecycleInstrumentation} from 'react-native-open-telemetry/lifecycle';
 import {NavigationInstrumentation} from 'react-native-open-telemetry/navigation';
 import {NetworkInstrumentation} from 'react-native-open-telemetry/network';
 import {RenderInstrumentation} from 'react-native-open-telemetry/render';
+import {SessionInstrumentation} from 'react-native-open-telemetry/session';
 
 export const navigationInstrumentation = new NavigationInstrumentation();
 export const renderInstrumentation = new RenderInstrumentation({minDurationMs: 0});
@@ -36,7 +37,7 @@ export const startSdk = (config?: SdkConfig) =>
       new ErrorsInstrumentation(),
       navigationInstrumentation,
       renderInstrumentation,
-      ...(config ? [new LifecycleInstrumentation(), new CrashInstrumentation(), new AnrInstrumentation()] : []),
+      ...(config ? [new LifecycleInstrumentation(), new CrashInstrumentation(), new AnrInstrumentation(), new SessionInstrumentation()] : []),
     ],
     sampler: {shouldSample: (_context, _traceId, name) => ({decision: name === 'noise' ? SamplingDecision.NOT_RECORD : SamplingDecision.RECORD_AND_SAMPLED})},
     logRecordProcessors: sdkProcessor => [

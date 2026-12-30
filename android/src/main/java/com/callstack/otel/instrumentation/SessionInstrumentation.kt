@@ -1,0 +1,6 @@
+package com.callstack.otel.instrumentation
+
+import io.opentelemetry.android.instrumentation.AndroidInstrumentation
+import io.opentelemetry.android.instrumentation.sessions.SessionInstrumentation as UpstreamSessionInstrumentation
+
+class SessionInstrumentation : AndroidInstrumentation by UpstreamSessionInstrumentation()
