@@ -273,7 +273,8 @@ OTel data model.
   - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. The core renames its
     `device.crash`, sets the severity and passes the record to the log pipeline, which has it on disk before KSCrash deletes the report.
   - **The global logger provider:** the module logs only through opentelemetry-swift's global one, so the core registers one that takes
-    crashes and drops the rest. It replaces a provider the app registered before. Native logs (#60) can build on it.
+    crashes, and session events when `SessionInstrumentation` is listed, and drops the rest. It replaces a provider the app registered
+    before. Native logs (#60) can build on it.
   - **Its defaults don't fit.** They report a killed app as a crash, hence five monitors instead of all. They cut the report at 25 KB,
     which drops the image UUIDs a backend needs to symbolicate, hence compact images (282 KB became 9 KB) and 100 KB.
   - **Resource:** upstream uses the resource of the launch that reports. The convention wants the one that crashed, so each launch
@@ -721,6 +722,12 @@ needs to measure the second.
 - **Foreground and background** are `device.app.lifecycle` log events with `android.app.state` or `ios.app.state`, as semconv defines them.
   Neither upstream SDK emits them, so `LifecycleInstrumentation` does, with the session and global attributes. It sends the first `foreground` too, and only changes.
   iOS flushes at `didEnterBackground` as well as `willResignActive`; before that the `background` event stayed behind in 4 of 5 launches.
+- **Sessions** are `session.start` and `session.end` log events (#158), as semconv defines them. On Android and iOS upstream's own emitters send them:
+  `SessionManager` is upstream's `SessionPublisher`, and on iOS upstream's `SessionManager` already owned the session. No JS or web package of upstream's
+  has one, so web has its own.
+  - **A record that has a `session.id` keeps it** and gets no session attributes, or `session.end` would get `session.previous_id` of the new session.
+  - **A process that dies sends no `session.end`,** on any platform. A later one would have the new launch's resource and attributes.
+  - **On web, tabs share a session.** A tab whose own copy is over reads the stored one first, or it would end a session that another tab still uses.
 
 ### 4.8 Logs (built, #60)
 

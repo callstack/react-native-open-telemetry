@@ -8,10 +8,10 @@ export class SessionInstrumentation extends InstrumentationBase {
   }
 
   protected override _onEnable(): void {
-    observeSessions(started => {
+    observeSessions((started, replaced) => {
       const emit = (eventName: string, attributes: Record<string, string>) =>
         this.logger.emit({eventName, attributes, context: ROOT_CONTEXT});
-      if (started.previousId) emit('session.end', sessionAttributes({id: started.previousId}));
+      if (replaced) emit('session.end', sessionAttributes({id: replaced.id}));
       emit('session.start', sessionAttributes(started));
     });
   }

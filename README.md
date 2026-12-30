@@ -683,8 +683,9 @@ import { SessionInstrumentation } from 'react-native-open-telemetry/session';
 startReactNativeSdk({ instrumentations: [new SessionInstrumentation()] }); // in Kotlin and Swift: SessionInstrumentation()
 ```
 
-* **A session has no `session.end` when the app is closed or killed.** Its last record tells you when it was last active.
-* **A JS or page reload sends nothing**, because the session goes on.
+* **A session has no `session.end` when the app is closed or killed, or its last page is closed.** Its last record tells you when it was last active.
+* **A JS or page reload sends nothing**, because the session goes on. On web, tabs of the same site share one session.
+* **On iOS, use `RNOtel.logger` for your own logs.** `SessionInstrumentation`, `CrashInstrumentation` and `AnrInstrumentation` take opentelemetry-swift's global logger provider, and keep only their own records.
 * **[Sampling](#sampling) doesn't apply**: every session sends its events.
 
 ### Sampling

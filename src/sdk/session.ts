@@ -6,7 +6,7 @@ export type Session = {id: string; previousId?: string; sampled: boolean};
 type StoredSession = Session & {startTime: number; hiddenAt?: number};
 
 let unobserved: Session | undefined;
-let observer: ((started: Session) => void) | undefined;
+let observer: ((started: Session, replaced?: Session) => void) | undefined;
 
 export function observeSessions(next: typeof observer) {
   observer = next;
@@ -65,18 +65,22 @@ export function webSession(
       localStorage.setItem(KEY, JSON.stringify(s));
     } catch {}
   };
+  const isOver = ({startTime, hiddenAt}: StoredSession, now: number) =>
+    now - startTime >= maxLifetime || (hiddenAt !== undefined && now - hiddenAt >= backgroundInactivityTimeout);
   const current = (): StoredSession => {
     const now = Date.now();
-    if (!s || now - s.startTime >= maxLifetime || (s.hiddenAt !== undefined && now - s.hiddenAt >= backgroundInactivityTimeout)) {
+    if (s && isOver(s, now)) s = load() ?? s;
+    if (!s || isOver(s, now)) {
+      const replaced = s;
       s = {
-        id: newId(s?.id),
-        previousId: s?.id,
+        id: newId(replaced?.id),
+        previousId: replaced?.id,
         sampled: Math.random() < sampleRatio,
         startTime: now,
         hiddenAt: isHidden() ? now : undefined,
       };
       save();
-      if (observer) observer(s);
+      if (observer) observer(s, replaced);
       else unobserved = s;
     }
     return s;

@@ -53,9 +53,11 @@ class SessionManager(
     val ended = session
     return LinkedSession(newId(), clock.now(), ended?.id, Random.nextDouble() < sampleRatio).also { started ->
       session = started
-      observers.forEach {
-        ended?.let(it::onSessionEnded)
-        it.onSessionStarted(started, ended ?: NO_SESSION)
+      Context.root().makeCurrent().use {
+        observers.forEach {
+          ended?.let(it::onSessionEnded)
+          it.onSessionStarted(started, ended ?: NO_SESSION)
+        }
       }
     }
   }
