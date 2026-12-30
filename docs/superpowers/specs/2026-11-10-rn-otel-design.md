@@ -415,6 +415,9 @@ OTel data model.
   `android.os.api_level` on Android. No device or installation ID is read or stored, which rules out upstream's
   `AndroidResource` and `DeviceResourceProvider`. iOS always says `iOS`: upstream reads `UIDevice` by blocking on the main
   thread, and we may be on the JS thread holding the init lock.
+  `service.name` and `service.version` default to the ID and version of the installed app (#185), as in Embrace and Datadog; what the
+  app configures wins. Not upstream's app label on Android: it can be translated, and one app would be several services. Not
+  `package.json`: React Native's template starts it at `0.0.1`, and nothing keeps it equal to the version of the app.
   Carry `schemaUrl` for resource and scope.
 - **Clock:** both
   sides use wall-clock epoch time. JS keeps upstream `sdk-trace` timing: each span starts at
@@ -525,7 +528,7 @@ Usage, roughly (names are placeholders):
 ```kotlin
 // android: MainApplication.onCreate — preferred, native-first
 RNOtel.start(this) {
-  serviceName = "shop"; serviceVersion = BuildConfig.VERSION_NAME
+  serviceName = "shop"
   export {
     headers = mapOf("x-api-key" to KEY)
     traces { url = "https://collector.example.com:4318/v1/traces" }
@@ -542,7 +545,7 @@ RNOtel.start(this) {
 ```swift
 // ios: AppDelegate — preferred, native-first
 RNOtel.start { c in
-  c.serviceName = "shop"; c.serviceVersion = Bundle.main.version
+  c.serviceName = "shop"
   c.export = .init(headers: ["x-api-key": KEY],
                    traces: .init(url: "https://collector.example.com:4318/v1/traces"),
                    metrics: .init(url: "https://collector.example.com:4318/v1/metrics"))
@@ -909,7 +912,7 @@ builds its own `sdk-trace` `TracerProvider` + `BatchSpanProcessor` + upstream
 browser-sdk 0.9.1 takes no `idGenerator` (no `0a` test-mode IDs, so no exact web goldens),
 also starts a Logs SDK, exports JSON
 (loses NaN), and returns no `tracerProvider`/`forceFlush` for our handle. The resource is
-upstream's `defaultResource()` (`telemetry.sdk.*`) + `resourceAttributes` + `service.*` + `telemetry.distro.*`. `start`
+upstream's `defaultResource()` (`telemetry.sdk.*`) + `browserDetector` (`browser.*`, `user_agent.original`) + `resourceAttributes` + `service.*` + `telemetry.distro.*`. `start`
 re-registers our context manager if another one took the global slot. The package's
 `exports` `browser` condition points Metro web (Expo web) at `index.web.js`.
 

@@ -52,7 +52,7 @@ object RNOtel {
   }
 
   internal fun initialize(context: Context, config: CoreConfig?, instrumentations: List<AndroidInstrumentation>): InitResult {
-    val r = OtelCore.initialize(config, context.cacheDir, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
+    val r = OtelCore.initialize(config, context, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
     val core = OtelCore.instance
     if (core != null && observing.compareAndSet(false, true)) {
       Handler(Looper.getMainLooper()).post {

@@ -108,7 +108,8 @@ IDs of the wrong length, but accepts an ID of zeros and a span that ends before 
 
 `src/network/NetworkInstrumentation.ts` (and `src/errors/ErrorsInstrumentation.web.ts`) uses `@opentelemetry/browser-instrumentation`, which reads `document` and `location` without a
 guard and so throws on Hermes. `patches/` adds the guards, and `bun run bundle:browser-instrumentation` (part of `prepare`) inlines the
-patched package into the same two files in `lib/module`. It is a dev dependency for that reason: a consumer's package manager
+patched package into the same two files in `lib/module`. `src/sdk/browserDetector.ts` is inlined too, because
+`@opentelemetry/browser-sdk` would install a second copy of the SDK. The patched package is a dev dependency because a consumer's package manager
 would install the unpatched one. Drop the patch and the bundling, and make it a dependency, once upstream has the guards.
 
 - **HTTP client spans** have real times and a host that depends on the platform, so `harness/normalize.ts` pins their
@@ -238,8 +239,8 @@ that is the stored launch, because Android keeps the crash itself.
 app. Built locally with Xcode 27.1.
 
 - **Routing:** Expo Router (`expo-router/entry`); `app/index.tsx` renders the bare example's `ScenariosScreen`.
-- **Init: JS fallback.** No native init. `index.js` calls `startReactNativeSdk({serviceName: 'verify', exportConfig:
-  {url, headers: {'x-api-key': 'test'}}})` (no `serviceVersion`) before loading Expo Router and the
+- **Init: JS fallback.** No native init. `index.js` calls `startReactNativeSdk({resourceAttributes: {'service.name': 'verify'}, exportConfig:
+  {url, headers: {'x-api-key': 'test'}}})` (no `serviceName` or `serviceVersion`) before loading Expo Router and the
   `ScenariosScreen`, whose later `startReactNativeSdk()` calls get that first handle. Native reports `testMode` from its
   build flag; the config has no test fields.
 - **Metro:** `withOtel(mergeConfig(getDefaultConfig(__dirname), …))` with Expo's `getDefaultConfig`; same single-copy
@@ -429,6 +430,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `cross-native-to-js` | a JS span started under a native span's context is its child |
 | `collector-down` | app never blocks; spans arrive exactly once when the collector is back |
 | `native-init-failure` | one error log, no-op SDK, nothing exported |
+| `detected-app` | an empty `serviceName` and `serviceVersion` are replaced by what the app says; the Expo apps have no `serviceName` and set `service.name` in `resourceAttributes` instead |
 | `flush-after-reload` | `forceFlush()` resolves across a JS reload; spans arrive once |
 | `background-flush` | spans and native metrics are exported on background without `forceFlush()` |
 | `fast-refresh-idempotent` | fast refresh does not stack the patch: `then`/`setTimeout` keep their identity across refreshes |

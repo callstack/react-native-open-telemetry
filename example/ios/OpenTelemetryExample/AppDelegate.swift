@@ -18,7 +18,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 func startOtel() {
   if testOption("start") == "later" { return }
   RNOtel.start { c in
-    c.serviceName = "verify"
+    c.serviceName = testOption("service-name") ?? "verify"
     c.serviceVersion = testOption("service-version")
     c.traceRatio = testOption("trace-ratio").flatMap(Double.init) ?? 1
     c.ignoreUrls = ["*/echo?ignored"]

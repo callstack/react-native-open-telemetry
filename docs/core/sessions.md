@@ -91,17 +91,27 @@ RNOtel.removeGlobalAttributes("user.id")
 
 ## App and device
 
-Every span, log and metric says which app and platform it came from. The SDK adds these [resource attributes](https://opentelemetry.io/docs/concepts/resources/) to your `serviceName`, `serviceVersion` and `resourceAttributes`:
+Every span, log and metric says which app and platform it came from. The SDK detects these [resource attributes](https://opentelemetry.io/docs/concepts/resources/):
 
 | | Android | iOS | Web |
 | --- | --- | --- | --- |
+| `service.name` | app ID, `com.acme.shop` | bundle ID, `com.acme.shop` | – |
+| `service.version` | version name, `1.4.0` | version, `1.4.0` | – |
 | `os.name` | `Android` | `iOS` (also on iPad) | – |
 | `os.type` | `linux` | `darwin` | – |
 | `os.version` | `16` | `27.0.0` | – |
 | `android.os.api_level` | `36` | – | – |
 | `device.manufacturer` | `Google` | `Apple` | – |
 | `device.model.identifier` | `Pixel 9` | `iPhone18,3` | – |
+| `user_agent.original` | – | – | `Mozilla/5.0 (Macintosh; …` |
+| `browser.language` | – | – | `en-US` |
+| `browser.platform`, `browser.brands`, `browser.mobile` | – | – | `macOS`, `["Chromium 150"]`, `false`, only in browsers based on Chromium |
 | `telemetry.sdk.language` | `java` | `swift` | `webjs` |
+
+Your own values win: `serviceName` and `serviceVersion` first, then `resourceAttributes`. To send less about the browser, replace a value, such as `'user_agent.original': 'hidden'`.
+
+* **Set a `serviceName` when your Android and iOS app IDs differ.** Otherwise your backend shows one app as two services.
+* **An over-the-air update doesn't change `service.version`.** To tell updates apart, set an attribute of your own with [`setGlobalAttributes`](#users-and-other-global-attributes) in JS.
 
 The SDK doesn't collect a device or installation ID.
 

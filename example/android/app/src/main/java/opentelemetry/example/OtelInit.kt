@@ -35,7 +35,7 @@ import kotlin.time.Duration
 internal fun Application.startOtel() {
   if (testOption("start") == "later") return
   RNOtel.start(this) {
-    serviceName = "verify"
+    serviceName = testOption("service-name") ?: "verify"
     serviceVersion = testOption("service-version")
     traceRatio = testOption("trace-ratio")?.toDouble() ?: 1.0
     ignoreUrls = listOf("*/echo?ignored")

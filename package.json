@@ -119,7 +119,7 @@
     "e2e:android-expo": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example-expo prebuild --platform android && bun run --cwd example-expo build:e2e:android && lockf -k /tmp/rn-otel-e2e.lock bunx e2e run --target android-expo",
     "e2e:ios-bare": "bun install --frozen-lockfile && bun install --cwd example --frozen-lockfile && bun run --cwd example build:e2e:ios && lockf -k /tmp/rn-otel-e2e.lock bunx e2e run --target ios-bare",
     "e2e:ios-expo": "bun install --frozen-lockfile && bun install --cwd example-expo --frozen-lockfile && bun run --cwd example-expo prebuild --platform ios && bun run --cwd example-expo build:e2e:ios && lockf -k /tmp/rn-otel-e2e.lock bunx e2e run --target ios-expo",
-    "bundle:browser-instrumentation": "bun build lib/module/network/NetworkInstrumentation.js lib/module/errors/ErrorsInstrumentation.web.js --outdir lib/module --external @opentelemetry/api --external @opentelemetry/browser-api --external @opentelemetry/core --external @opentelemetry/semantic-conventions --external '../setup*' && cp node_modules/@opentelemetry/browser-instrumentation/LICENSE lib/module/sdk/browser-instrumentation.LICENSE",
+    "bundle:browser-instrumentation": "bun build lib/module/network/NetworkInstrumentation.js lib/module/errors/ErrorsInstrumentation.web.js lib/module/sdk/browserDetector.js --outdir lib/module --external @opentelemetry/api --external @opentelemetry/browser-api --external @opentelemetry/core --external @opentelemetry/resources --external @opentelemetry/semantic-conventions --external '../setup*' && cp node_modules/@opentelemetry/browser-instrumentation/LICENSE lib/module/sdk/browser-instrumentation.LICENSE",
     "prepare": "bun tests/scenarioIndex.ts && bunx bob build && bun run bundle:browser-instrumentation && (git config core.hooksPath .githooks || true)",
     "version": "bunx changeset version",
     "publish": "bunx changeset publish"
@@ -142,6 +142,7 @@
     "@e2e-dev/web": "0.17.2",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/browser-instrumentation": "0.15.0",
+    "@opentelemetry/browser-sdk": "0.11.0",
     "@react-native/babel-preset": "^0.88.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",

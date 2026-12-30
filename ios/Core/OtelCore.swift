@@ -17,11 +17,14 @@ final class SequentialIds: IdGenerator, @unchecked Sendable {
 
 let distroName = "react-native-open-telemetry"
 
-private let platformAttributes: [String: AttributeValue] = {
+private let detectedAttributes: [String: AttributeValue] = {
+  let app = ApplicationDataSource()
   let os = OperatingSystemDataSource()
   var attributes: [String: AttributeValue] = [
     "os.type": .string(os.type), "os.name": .string("iOS"), "os.version": .string(os.version), "device.manufacturer": .string("Apple"),
   ]
+  attributes["service.name"] = app.identifier.map { .string($0) }
+  attributes["service.version"] = app.version.map { .string($0) }
   attributes["device.model.identifier"] = DeviceDataSource().model.map { .string($0) }
   return attributes
 }()
@@ -71,9 +74,9 @@ package final class OtelCore {
     self.config = config
     self.instrumentations = instrumentations
     self.testMode = testMode
-    var attrs = platformAttributes.merging(config.resourceAttributes) { $1 }
-    attrs["service.name"] = .string(config.serviceName)
-    if let v = config.serviceVersion { attrs["service.version"] = .string(v) }
+    var attrs = detectedAttributes.merging(config.resourceAttributes) { $1 }
+    if !config.serviceName.isEmpty { attrs["service.name"] = .string(config.serviceName) }
+    if let v = config.serviceVersion, !v.isEmpty { attrs["service.version"] = .string(v) }
     attrs["telemetry.distro.name"] = .string(distroName)
     attrs["telemetry.distro.version"] = .string(distroVersion)
     resource = Resource().merging(other: Resource(attributes: attrs))
