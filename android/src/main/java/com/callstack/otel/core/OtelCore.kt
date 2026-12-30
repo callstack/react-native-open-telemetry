@@ -48,7 +48,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-private class SequentialIds(private val prefix: String) : IdGenerator {
+internal class SequentialIds(private val prefix: String) : IdGenerator {
   private val t = AtomicLong()
   private val s = AtomicLong()
   override fun generateTraceId() = prefix + t.incrementAndGet().toString().padStart(30, '0')
@@ -97,7 +97,7 @@ private val platformAttributes = Attributes.builder()
   .put("device.model.identifier", Build.MODEL)
   .build()
 
-class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boolean = false, distroVersion: String = "unknown") {
+class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val testMode: Boolean = false, distroVersion: String = "unknown") {
   val resource: Resource = Resource.getDefault().merge(
     Resource.create(
       platformAttributes.toBuilder()
@@ -110,7 +110,8 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
     ),
   )
 
-  val bufferDir = File(cacheDir, "opentelemetry")
+  private val bufferDir = File(cacheDir, "opentelemetry")
+  val instrumentationDir = File(bufferDir, "instrumentation")
 
   private val spanExporter = config.traces?.let { traces ->
     val http = LazyExporter {
@@ -148,11 +149,14 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
     BatchLogRecordProcessor.builder(it)
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
   }
+  private val immediateLogProcessor =
+    logProcessor?.let { ImmediateLogRecordProcessor(it, config.logRecordLimits, config.logRecordProcessors) }
 
   private val jsMetrics = JsMetrics()
 
   val meterProvider: SdkMeterProvider? = metricExporter?.let {
     SdkMeterProvider.builder().setResource(resource).setExemplarFilter(ExemplarFilter.alwaysOff())
+      .apply { config.views.forEach { (selector, view) -> registerView(selector, view) } }
       .registerMetricProducer(jsMetrics)
       .registerMetricReader(
         PeriodicMetricReader.builder(it).setInternalTelemetryVersion(InternalTelemetryVersion.LEGACY)
@@ -168,30 +172,32 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
 
-  val loggerProvider: SdkLoggerProvider? = logProcessor?.let {
-    SdkLoggerProvider.builder().setResource(resource)
+  val loggerProvider: SdkLoggerProvider? = immediateLogProcessor?.let {
+    SdkLoggerProvider.builder().setResource(resource).setLogLimits { config.logRecordLimits }
       .addLogRecordProcessor { _, record ->
         val stamps = GlobalAttributes.current.toBuilder()
         if (record.getAttribute(SESSION_ID) == null) stamps.putAll(sessions.current().attributes)
         record.setAllAttributes(stamps.putAll(record.attributes).build())
       }
-      .addLogRecordProcessor(it).build()
+      .apply { it.processors.forEach(::addLogRecordProcessor) }.build()
   }
 
-  val sampler: Sampler = Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio)))
+  val sampler: Sampler = Sampler.parentBasedBuilder(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio), config.sampler))
+    .setLocalParentSampled(config.sampler)
+    .setRemoteParentSampled(config.sampler)
+    .build()
 
   fun tracerProviderBuilder() = SdkTracerProvider.builder()
     .setResource(resource)
     .setSampler(sampler)
+    .setSpanLimits(config.spanLimits)
     .addSpanProcessor(GlobalAttributes)
     .addSpanProcessor(sessions)
-    .apply { bsp?.let(::addSpanProcessor) }
+    .apply { (config.spanProcessors + listOfNotNull(bsp)).forEach(::addSpanProcessor) }
 
   val tracerProvider: SdkTracerProvider = tracerProviderBuilder()
     .apply { if (testMode) setIdGenerator(SequentialIds("0b")) }
     .build()
-
-  val appStartIds: IdGenerator = if (testMode) SequentialIds("0d") else IdGenerator.random()
 
   val startedInBackground =
     RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance != RunningAppProcessInfo.IMPORTANCE_FOREGROUND
@@ -210,10 +216,10 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
     provider.forceFlush()
   }
 
-  internal val bufferedLogs = logExporter as? BufferedLogExporter
+  internal val bufferedLogs = immediateLogProcessor?.takeIf { logExporter is BufferedLogExporter }
 
-  private val propagators =
-    ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance()))
+  private val propagators = config.propagators
+    ?: ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance()))
 
   val openTelemetry: OpenTelemetry = object : OpenTelemetry by OpenTelemetry.noop() {
     override fun getTracerProvider() = this@OtelCore.tracerProvider
@@ -223,7 +229,7 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
   }
 
   fun forceFlush(): CompletableResultCode =
-    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), loggerProvider?.forceFlush(), meterProvider?.forceFlush()))
+    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), loggerProvider?.forceFlush(), logProcessor?.forceFlush(), meterProvider?.forceFlush()))
 
   fun flush(timeoutMs: Long) {
     val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
@@ -234,7 +240,7 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
 
   private fun shutdown() {
     flush(SHUTDOWN_TIMEOUT_MS)
-    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.shutdown(), loggerProvider?.shutdown(), meterProvider?.shutdown()))
+    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.shutdown(), loggerProvider?.shutdown(), logProcessor?.shutdown(), meterProvider?.shutdown()))
       .join(SHUTDOWN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     deleteBuffers(cacheDir)
   }

@@ -1,0 +1,199 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "verify"
+          },
+          "spans": [
+            {
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "name": "js",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000020000",
+              "endTimeUnixNano": "1767225600000030000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        },
+        {
+          "scope": {
+            "name": "test-native"
+          },
+          "spans": [
+            {
+              "traceId": "0b000000000000000000000000000001",
+              "spanId": "0b00000000000001",
+              "name": "over_limits",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225600000010000",
+              "attributes": [
+                {
+                  "key": "note",
+                  "value": {
+                    "stringValue": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "events": [
+                {
+                  "timeUnixNano": "1767225600000000000",
+                  "name": "first"
+                }
+              ],
+              "droppedEventsCount": 1,
+              "status": {},
+              "flags": 257
+            },
+            {
+              "traceId": "0b000000000000000000000000000001",
+              "spanId": "0b00000000000002",
+              "parentSpanId": "0b00000000000001",
+              "name": "over_limits.child",
+              "kind": 1,
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225600000010000",
+              "attributes": [
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "status": {},
+              "flags": 257
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {
+            "name": "shop.native"
+          },
+          "logRecords": [
+            {
+              "severityNumber": 9,
+              "body": {
+                "stringValue": "over limits"
+              },
+              "attributes": [
+                {
+                  "key": "note",
+                  "value": {
+                    "stringValue": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "own"
+                  }
+                },
+                {
+                  "key": "session.id",
+                  "value": {
+                    "stringValue": "0c000000000000000000000000000001"
+                  }
+                }
+              ],
+              "flags": 1,
+              "traceId": "0a000000000000000000000000000001",
+              "spanId": "0a00000000000001",
+              "observedTimeUnixNano": "now"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "verify"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "scope": {
+            "name": "test-native"
+          },
+          "metrics": [
+            {
+              "name": "over_limits.duration",
+              "histogram": {
+                "dataPoints": [
+                  {
+                    "startTimeUnixNano": "now",
+                    "timeUnixNano": "now",
+                    "count": "1",
+                    "sum": 7,
+                    "bucketCounts": [
+                      "1",
+                      "0"
+                    ],
+                    "explicitBounds": [
+                      10
+                    ],
+                    "min": 7,
+                    "max": 7
+                  }
+                ],
+                "aggregationTemporality": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

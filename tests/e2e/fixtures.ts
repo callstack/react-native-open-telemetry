@@ -1,5 +1,5 @@
 import {execFileSync, spawn} from 'node:child_process';
-import fs from 'node:fs';
+import fs, {existsSync, readdirSync} from 'node:fs';
 import path from 'node:path';
 import type {Device} from '@e2e-dev/mobile';
 import type {Browser} from '@e2e-dev/web';
@@ -154,6 +154,12 @@ export const relaunchAsNewVersion = (app: App, device: Device, target: string) =
 
 export const appData = (device: Device, target: string) =>
   execFileSync('xcrun', ['simctl', 'get_app_container', device.unstable_raw.deviceId, bundleIdOf(target), 'data'], {encoding: 'utf8'}).trim();
+
+export const storedFiles = (device: Device, target: string) => {
+  if (platformOf(target) === 'android') return inStorage(device, target, 'find . -type f').split('\n').filter(Boolean);
+  const folder = path.join(appData(device, target), 'Library/Caches/opentelemetry');
+  return existsSync(folder) ? readdirSync(folder, {recursive: true, withFileTypes: true}).filter(entry => entry.isFile()).map(entry => entry.name) : [];
+};
 
 export async function appExit(device: Device, target: string) {
   const {deviceId} = device.unstable_raw;

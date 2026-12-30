@@ -3,6 +3,7 @@ import type {UserActionInstrumentationConfig} from '../../src/user-action/UserAc
 
 export interface TestNative {
   doWork(traceparent: string, start: HrTime, end: HrTime): string;
+  doNestedWork(name: string, start: HrTime, end: HrTime): void;
   request(url: string, traceparent: string): Promise<string>;
   crash(kind: string): void;
   count(meter: string, name: string, value: number, attributes: Record<string, string>): void;

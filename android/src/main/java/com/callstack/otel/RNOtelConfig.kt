@@ -5,7 +5,15 @@ import com.callstack.otel.core.EVERY_URL
 import com.callstack.otel.core.SignalExport
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.api.common.Attributes
+import io.opentelemetry.context.propagation.ContextPropagators
+import io.opentelemetry.sdk.logs.LogLimits
+import io.opentelemetry.sdk.logs.LogRecordProcessor
+import io.opentelemetry.sdk.metrics.InstrumentSelector
+import io.opentelemetry.sdk.metrics.View
 import io.opentelemetry.sdk.metrics.data.AggregationTemporality
+import io.opentelemetry.sdk.trace.SpanLimits
+import io.opentelemetry.sdk.trace.SpanProcessor
+import io.opentelemetry.sdk.trace.samplers.Sampler
 import kotlin.time.Duration
 
 class RNOtelConfig {
@@ -13,8 +21,15 @@ class RNOtelConfig {
   var serviceVersion: String? = null
   var resourceAttributes: Map<String, String> = emptyMap()
   var traceRatio: Double = 1.0
+  var sampler: Sampler = Sampler.alwaysOn()
   var ignoreUrls: List<String> = emptyList()
   var propagateTraceHeaderCorsUrls: List<String> = EVERY_URL
+  var propagators: ContextPropagators? = null
+  var spanProcessors: List<SpanProcessor> = emptyList()
+  var logRecordProcessors: (sdkProcessor: LogRecordProcessor) -> List<LogRecordProcessor> = { listOf(it) }
+  var views: List<Pair<InstrumentSelector, View>> = emptyList()
+  var spanLimits: SpanLimits = SpanLimits.getDefault()
+  var logRecordLimits: LogLimits = LogLimits.getDefault()
   var instrumentations: List<AndroidInstrumentation> = emptyList()
   private var export = Export()
   private var session = Session()
@@ -96,5 +111,12 @@ class RNOtelConfig {
     ignoreUrls = ignoreUrls,
     propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls,
     diskBuffering = diskBuffering.enabled,
+    sampler = sampler,
+    spanProcessors = spanProcessors,
+    logRecordProcessors = logRecordProcessors,
+    views = views,
+    spanLimits = spanLimits,
+    logRecordLimits = logRecordLimits,
+    propagators = propagators,
   )
 }

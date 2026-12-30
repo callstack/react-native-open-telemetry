@@ -17,8 +17,8 @@ private nonisolated(unsafe) var isCrashReporterInstalled = false
 
 func installCrashReporter() -> Bool {
   if isCrashReporterInstalled { return true }
-  guard let core = OtelCore.instance, let processor = core.logProcessor, core.config.diskBuffering,
-        let folder = try? createBufferFolder("crashes") else { return false }
+  guard let core = OtelCore.instance, let logs = core.logs, core.config.diskBuffering,
+        let folder = try? createBufferFolder("instrumentation/crashes") else { return false }
   isCrashReporterInstalled = true
   let reportsCrashes = core.instrumentations.contains { $0 is CrashInstrumentation }
   let reportsFreezes = core.instrumentations.contains { $0 is AnrInstrumentation }
@@ -30,7 +30,7 @@ func installCrashReporter() -> Bool {
   let launches: [Launch] = stored.suffix(config.reportStoreConfiguration.maxReportCount) + [Launch(start: Date(), resource: resource)]
   try? JSONEncoder().encode(launches).write(to: launchesFile, options: .atomic)
 
-  core.receiveUpstreamLogs(CrashProcessor(next: processor, sessions: sessions, launches: launches))
+  core.receiveUpstreamLogs(CrashProcessor(next: logs.processors, batch: logs.batch, sessions: sessions, launches: launches))
 
   config.installPath = folder.path
   config.userInfoJSON = ["session.id": sessions.current().id]
@@ -53,6 +53,7 @@ private struct Launch: Codable {
 
 private struct CrashProcessor: LogRecordProcessor {
   let next: LogRecordProcessor
+  let batch: LogRecordProcessor
   let sessions: SessionTracker
   let launches: [Launch]
 
@@ -62,8 +63,8 @@ private struct CrashProcessor: LogRecordProcessor {
     let crashed = launches.last { $0.start <= logRecord.timestamp }
     next.onEmit(logRecord: ReadableLogRecord(
       resource: crashed?.resource ?? logRecord.resource, instrumentationScopeInfo: logRecord.instrumentationScopeInfo, timestamp: logRecord.timestamp,
-      observedTimestamp: logRecord.observedTimestamp, severity: .fatal, attributes: attributes, eventName: "app.crash"))
-    _ = next.forceFlush()
+      observedTimestamp: logRecord.observedTimestamp, severity: .fatal, attributes: attributes, eventName: "app.crash", logLimits: logRecord.logLimits))
+    _ = batch.forceFlush()
   }
 
   func forceFlush(explicitTimeout: TimeInterval?) -> ExportResult { next.forceFlush(explicitTimeout: explicitTimeout) }

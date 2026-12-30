@@ -6,8 +6,15 @@ public final class RNOtelConfig {
   public var serviceVersion: String?
   public var resourceAttributes: [String: String] = [:]
   public var traceRatio = 1.0
+  public var sampler: any Sampler = Samplers.alwaysOn
   public var ignoreUrls: [String] = []
   public var propagateTraceHeaderCorsUrls = everyUrl
+  public var propagators: (any ContextPropagators)?
+  public var spanProcessors: [any SpanProcessor] = []
+  public var logRecordProcessors: (_ sdkProcessor: any LogRecordProcessor) -> [any LogRecordProcessor] = { [$0] }
+  public var views: [(InstrumentSelector, View)] = []
+  public var spanLimits = SpanLimits()
+  public var logRecordLimits = LogLimits()
   public var instrumentations: [any RNOtelInstrumentation] = []
   public var export = Export()
   public var session = Session()
@@ -84,6 +91,8 @@ public final class RNOtelConfig {
                backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime,
                sampleRatio: session.sampleRatio, traceRatio: traceRatio,
                ignoreUrls: ignoreUrls, propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls,
-               diskBuffering: diskBuffering.enabled)
+               diskBuffering: diskBuffering.enabled,
+               sampler: sampler, spanProcessors: spanProcessors, logRecordProcessors: logRecordProcessors, views: views,
+               spanLimits: spanLimits, logRecordLimits: logRecordLimits, propagators: propagators)
   }
 }

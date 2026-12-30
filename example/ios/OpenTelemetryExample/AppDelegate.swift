@@ -1,3 +1,5 @@
+import OpenTelemetryApi
+import OpenTelemetrySdk
 import ReactNativeOpenTelemetryCore
 import UIKit
 
@@ -21,6 +23,8 @@ func startOtel() {
     c.traceRatio = testOption("trace-ratio").flatMap(Double.init) ?? 1
     c.ignoreUrls = ["*/echo?ignored"]
     if let url = testOption("propagate-urls") { c.propagateTraceHeaderCorsUrls = [url] }
+    if testOption("native-settings") == "on" { useNativeSettings(c) }
+    if testOption("native-limits") == "on" { useNativeLimits(c) }
     c.session = .init(sampleRatio: testOption("session-sample-ratio").flatMap(Double.init) ?? 1)
     c.diskBuffering = .init(enabled: testOption("disk-buffering") != "off")
     let listed = testOption("instrumentations")?.split(separator: ",").map(String.init)
@@ -39,6 +43,60 @@ func startOtel() {
   if testOption("observable-counter") == "on" {
     _ = RNOtel.meter("shop.native").counterBuilder(name: "native.total").ofDoubles().buildWithCallback { $0.record(value: 10) }
   }
+}
+
+private func useNativeSettings(_ c: RNOtelConfig) {
+  c.sampler = DropNoise()
+  c.spanProcessors = [MarkSpans()]
+  c.logRecordProcessors = { sdkProcessor in
+    [MarkLogs(next: FilteringLogRecordProcessor(sdkProcessor) { $0.body != .string("noise") && !"\($0.attributes["exception.message"]?.description ?? "")".contains("noise") })]
+  }
+  c.views = [
+    (InstrumentSelector.builder().setInstrument(type: .histogram).build(),
+     View.builder().withAggregation(aggregation: Aggregations.explicitBucketHistogram(buckets: [5, 10])).build()),
+    (InstrumentSelector.builder().setInstrument(name: "^kept.duration$").build(), View.builder().withName(name: "shop.duration").build()),
+    (InstrumentSelector.builder().setInstrument(name: "^untouched$").build(), View.builder().build()),
+    (InstrumentSelector.builder().setInstrument(name: "^taps$").build(), View.builder().addAttributeFilter { $0 == "screen" }.build()),
+    (InstrumentSelector.builder().setInstrument(name: "^noise$").build(), View.builder().withAggregation(aggregation: Aggregations.drop()).build()),
+  ]
+  c.propagators = DefaultContextPropagators(textPropagators: [], baggagePropagator: W3CBaggagePropagator())
+}
+
+private func useNativeLimits(_ c: RNOtelConfig) {
+  c.spanLimits = SpanLimits().settingAttributeValueLengthLimit(40).settingEventCountLimit(1)
+  c.logRecordLimits = LogLimits(maxAttributeLength: 40)
+}
+
+private final class DropNoise: Sampler {
+  let description = "DropNoise"
+
+  func shouldSample(parentContext: SpanContext?, traceId: TraceId, name: String, kind: SpanKind, attributes: [String: AttributeValue],
+                    parentLinks: [SpanData.Link]) -> any Decision {
+    (name == "noise" ? Samplers.alwaysOff : Samplers.alwaysOn)
+      .shouldSample(parentContext: parentContext, traceId: traceId, name: name, kind: kind, attributes: attributes, parentLinks: parentLinks)
+  }
+}
+
+private struct MarkSpans: SpanProcessor {
+  let isStartRequired = true
+  let isEndRequired = false
+  func onStart(parentContext: SpanContext?, span: any ReadableSpan) { span.setAttribute(key: "processed", value: true) }
+  func onEnd(span: any ReadableSpan) {}
+  func shutdown(explicitTimeout: TimeInterval?) {}
+  func forceFlush(timeout: TimeInterval?) {}
+}
+
+private struct MarkLogs: LogRecordProcessor {
+  let next: any LogRecordProcessor
+
+  func onEmit(logRecord: ReadableLogRecord) {
+    var record = logRecord
+    record.setAttribute(key: "processed", value: "yes")
+    next.onEmit(logRecord: record)
+  }
+
+  func forceFlush(explicitTimeout: TimeInterval?) -> ExportResult { next.forceFlush(explicitTimeout: explicitTimeout) }
+  func shutdown(explicitTimeout: TimeInterval?) -> ExportResult { next.shutdown(explicitTimeout: explicitTimeout) }
 }
 
 private func testOption(_ name: String) -> String? {

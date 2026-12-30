@@ -36,6 +36,10 @@ abstract class HybridTestNativeSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun doNestedWork(name: String, start: DoubleArray, end: DoubleArray): Unit
+  
+  @DoNotStrip
+  @Keep
   abstract fun request(url: String, traceparent: String): Promise<String>
   
   @DoNotStrip

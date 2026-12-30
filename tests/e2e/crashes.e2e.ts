@@ -10,9 +10,9 @@ for (const name of ['crash-android-next-launch', 'crash-android-after-js-error',
       afterTap: async () => {
         if (['crash-android-next-launch', 'crash-android-cpp'].includes(name)) await goAwayAndBack(device, screen, target);
         await appExit(device, target);
-        if (platformOf(target) === 'android' && name !== 'crash-android-cpp') inStorage(device, target, `cd crashes && mv * ${STORED_IN_1970}`);
+        if (platformOf(target) === 'android' && name !== 'crash-android-cpp') inStorage(device, target, `cd instrumentation/crashes && mv * ${STORED_IN_1970}`);
         if (name === 'crash-android-cpp') {
-          await collector.refuse(503, Infinity);
+          await collector.refuse(500, Infinity);
           inStorage(device, target, 'rm -rf logs && touch logs');
           await relaunchAsNewVersion(app, device, target);
           await wait(DUPLICATE_OR_LEFTOVER_MS);
@@ -23,7 +23,7 @@ for (const name of ['crash-android-next-launch', 'crash-android-after-js-error',
       },
       crashes: true,
       afterDone: async () => {
-        if (platformOf(target) === 'android') await expect.poll(() => inStorage(device, target, 'find . -type f ! -path "./launches/*"'), {timeout: 15_000}).toBe('');
+        if (platformOf(target) === 'android') await expect.poll(() => inStorage(device, target, 'find . -type f ! -path "./instrumentation/launches/*"'), {timeout: 15_000}).toBe('');
         await app.restart();
         await wait(DUPLICATE_OR_LEFTOVER_MS);
       },

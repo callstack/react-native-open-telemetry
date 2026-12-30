@@ -20,7 +20,7 @@ func deleteSignalBufferFolders(_ config: CoreConfig) {
   if config.traces == nil { names.append("spans") }
   if config.logs == nil {
     names.append("logs")
-    names.append("crashes")
+    names.append("instrumentation")
   }
   if config.metrics == nil { names.append("metrics") }
   deleteBufferFolders(names)

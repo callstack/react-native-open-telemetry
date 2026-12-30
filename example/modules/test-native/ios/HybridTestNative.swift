@@ -14,6 +14,17 @@ class HybridTestNative: HybridTestNativeSpec {
     return RNOtel.traceparentOf(span)
   }
 
+  func doNestedWork(name: String, start: [Double], end: [Double]) throws {
+    let tracer = RNOtel.tracer("test-native")
+    let span = tracer.spanBuilder(spanName: name).setNoParent().setStartTime(time: date(start)).startSpan()
+    span.setAttribute(key: "note", value: String(repeating: "x", count: 50))
+    for event in ["first", "second"] { span.addEvent(name: event, timestamp: date(start)) }
+    tracer.spanBuilder(spanName: "\(name).child").setParent(span).setStartTime(time: date(start)).startSpan().end(time: date(end))
+    span.end(time: date(end))
+    var histogram = RNOtel.meter("test-native").histogramBuilder(name: "\(name).duration").setExplicitBucketBoundariesAdvice([10]).build()
+    histogram.record(value: 7)
+  }
+
   func request(url: String, traceparent: String) throws -> Promise<String> {
     guard let url = URL(string: url) else { throw URLError(.badURL) }
     var request = URLRequest(url: url)

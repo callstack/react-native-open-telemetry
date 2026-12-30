@@ -34,6 +34,18 @@ class HybridTestNative : HybridTestNativeSpec() {
     return RNOtel.traceparentOf(span)
   }
 
+  override fun doNestedWork(name: String, start: DoubleArray, end: DoubleArray) {
+    val tracer = RNOtel.tracer("test-native")
+    val span = tracer.spanBuilder(name).setNoParent().setStartTimestamp(nanos(start), TimeUnit.NANOSECONDS).startSpan()
+    span.setAttribute("note", "x".repeat(50))
+    for (event in listOf("first", "second")) span.addEvent(event, nanos(start), TimeUnit.NANOSECONDS)
+    span.makeCurrent().use {
+      tracer.spanBuilder("$name.child").setStartTimestamp(nanos(start), TimeUnit.NANOSECONDS).startSpan().end(nanos(end), TimeUnit.NANOSECONDS)
+    }
+    span.end(nanos(end), TimeUnit.NANOSECONDS)
+    RNOtel.meter("test-native").histogramBuilder("$name.duration").setExplicitBucketBoundariesAdvice(listOf(10.0)).build().record(7.0)
+  }
+
   private val http = RNOtel.callFactory(OkHttpClient())
 
   override fun request(url: String, traceparent: String): Promise<String> {

@@ -5,7 +5,7 @@ import com.callstack.otel.core.CoreRum
 import com.callstack.otel.core.DeviceClock
 import com.callstack.otel.core.OtelCore
 import com.callstack.otel.core.core
-import com.callstack.otel.core.crashesForNextLaunch
+import com.callstack.otel.core.logsForNextLaunch
 import com.facebook.react.common.JavascriptException
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
@@ -15,7 +15,10 @@ import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.api.logs.LoggerBuilder
 import io.opentelemetry.api.logs.LoggerProvider
 import io.opentelemetry.api.logs.Severity
+import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.logs.SdkLoggerProvider
+import io.opentelemetry.sdk.logs.data.LogRecordData
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 class CrashInstrumentation : AndroidInstrumentation {
@@ -23,8 +26,10 @@ class CrashInstrumentation : AndroidInstrumentation {
 
   override fun install(context: Context, openTelemetryRum: OpenTelemetryRum) {
     val core = openTelemetryRum.core
+    val logs = core.bufferedLogs ?: return
+    val send = { crashes: Collection<LogRecordData> -> CompletableResultCode.ofAll(crashes.map(logs::exportNow)) }
     val stored = SdkLoggerProvider.builder().setResource(core.resource)
-      .addLogRecordProcessor(crashesForNextLaunch(core.bufferDir, core.bufferedLogs ?: return)).build()
+      .addLogRecordProcessor(logsForNextLaunch(File(core.instrumentationDir, "crashes"), send)).build()
     reportUncaughtExceptions(context, stored, core)
     NativeCrashInstrumentation().install(context, openTelemetryRum)
   }

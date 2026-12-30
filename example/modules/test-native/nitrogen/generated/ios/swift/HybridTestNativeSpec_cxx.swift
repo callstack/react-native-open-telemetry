@@ -137,6 +137,17 @@ open class HybridTestNativeSpec_cxx {
   }
   
   @inline(__always)
+  public final func doNestedWork(name: std.string, start: bridge.std__vector_double_, end: bridge.std__vector_double_) -> bridge.Result_void_ {
+    do {
+      try self.__implementation.doNestedWork(name: String(name), start: start.map({ __item in __item }), end: end.map({ __item in __item }))
+      return bridge.create_Result_void_()
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_void_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
   public final func request(url: std.string, traceparent: std.string) -> bridge.Result_std__shared_ptr_Promise_std__string___ {
     do {
       let __result = try self.__implementation.request(url: String(url), traceparent: String(traceparent))

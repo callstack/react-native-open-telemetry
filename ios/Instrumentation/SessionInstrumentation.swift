@@ -9,8 +9,8 @@ public final class SessionInstrumentation: RNOtelInstrumentation {
   public init() {}
 
   public func install() {
-    guard let core = OtelCore.instance, let processor = core.logProcessor else { return }
-    core.receiveUpstreamLogs(SessionEventProcessor(next: StampLogs(sessions: core.sessions, next: processor), sessions: core.sessions))
+    guard let core = OtelCore.instance, let logs = core.logs else { return }
+    core.receiveUpstreamLogs(SessionEventProcessor(next: StampLogs(sessions: core.sessions, next: logs.processors), sessions: core.sessions))
     SessionEventInstrumentation.install()
   }
 }
@@ -26,7 +26,7 @@ private struct SessionEventProcessor: LogRecordProcessor {
     if logRecord.eventName == SessionConstants.sessionEndEvent { attributes["session.previous_id"] = nil }
     next.onEmit(logRecord: ReadableLogRecord(
       resource: logRecord.resource, instrumentationScopeInfo: logRecord.instrumentationScopeInfo, timestamp: logRecord.timestamp,
-      observedTimestamp: logRecord.observedTimestamp, severity: logRecord.severity, attributes: attributes, eventName: logRecord.eventName))
+      observedTimestamp: logRecord.observedTimestamp, severity: logRecord.severity, attributes: attributes, eventName: logRecord.eventName, logLimits: logRecord.logLimits))
   }
 
   func forceFlush(explicitTimeout: TimeInterval?) -> ExportResult { next.forceFlush(explicitTimeout: explicitTimeout) }

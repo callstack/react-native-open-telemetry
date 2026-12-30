@@ -226,7 +226,7 @@ interface Otel extends HybridObject<{ ios: 'swift'; android: 'kotlin' }> {
 }
 ```
 
-No `io.opentelemetry.*` or OpenTelemetrySdk types appear here; every field maps 1:1 to the
+No `io.opentelemetry.*` or OpenTelemetrySdk types appear in the seam; every field maps 1:1 to the
 OTel data model.
 - `initialize(config?)` — sync, idempotent. Returns `alreadyInitialized: true` when native
   init already ran (config ignored), and `error` when init failed (e.g. an invalid URL) or
@@ -241,8 +241,8 @@ OTel data model.
   batch is deleted after the server's answer, so a kill in between sends it twice: a duplicate is better than a loss. Network
   errors and the statuses OTLP calls retryable (429, 502, 503, 504) keep it; any other status drops only that batch.
   A batch that cannot be stored is sent directly. With the option off, `initialize` deletes the buffers of earlier launches, also when the export config is invalid, and sends nothing:
-  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans`, `logs`, `metrics`,
-  `crashes` and `launches` are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
+  whoever turned storage off, for example for lack of consent, gets neither a stored copy nor a late export. Only `spans`, `logs`, `metrics`
+  and `instrumentation` are deleted, because opentelemetry-android stores next to them, in `opentelemetry/signals`.
   - **Android:** `opentelemetry-disk-buffering` stores, and we send (upstream has no sender). Every batch gets its own storage
     instance, closed at once: an open file cannot be read until its 30 s write window ends. Its files are named by
     millisecond, so the writer waits 1 ms. Opening a storage promotes temporary files, so opening and writing share a lock.
@@ -270,22 +270,28 @@ OTel data model.
   - **The answer is not stored.** Turning telemetry back on in the same process is #129.
 - **Native crashes are `app.crash` log records, sent on the next launch** (#68, #69). `app.crash` is the semantic convention and
   what opentelemetry-android sends. The points below are about iOS; Android follows them.
-  - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. The core renames its
-    `device.crash`, sets the severity and passes the record to the log pipeline, which has it on disk before KSCrash deletes the report.
+  - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. `CrashInstrumentation` renames its
+    `device.crash`, sets the severity and passes the record to the log record processors. It waits until our copy is on disk, not for the app's own exporters, before KSCrash deletes the report.
   - **The global logger provider:** the module logs only through opentelemetry-swift's global one, so the core registers one that takes
     crashes, and session events when `SessionInstrumentation` is listed, and drops the rest. It replaces a provider the app registered
     before. Native logs (#60) can build on it.
   - **Its defaults don't fit.** They report a killed app as a crash, hence five monitors instead of all. They cut the report at 25 KB,
     which drops the image UUIDs a backend needs to symbolicate, hence compact images (282 KB became 9 KB) and 100 KB.
   - **Resource:** upstream uses the resource of the launch that reports. The convention wants the one that crashed, so each launch
-    adds its start time and resource to `opentelemetry/crashes/launches.json`, and a crash takes the last one that started before it.
+    adds its start time and resource to `opentelemetry/instrumentation/crashes/launches.json`, and a crash takes the last one that started before it.
     One stored resource is not enough: an app that crashes at every start has several launches' reports waiting.
-  - **Session:** upstream hands KSCrash the session later, on a background queue. The core sets it in the config, so a crash right after
+  - **Session:** upstream hands KSCrash the session later, on a background queue. `CrashInstrumentation` sets it in the config, so a crash right after
     `start` has one too. Without it upstream also gives the crash the time of the next launch.
   - **Fatal JS errors:** React Native raises an `NSException` for them, and while it closes the app another thread sometimes segfaults first.
     So once JS has reported a fatal error, through `flushSync`, nothing writes a crash report until JS starts again (an app can recover by
     reloading). An error raised before the JS SDK started is still reported as a crash.
   - **`diskBuffering` off** means no crash reports, and deletes stored ones: a crash can only be sent if it was stored.
+  - **The app's log record processors see a crash on the next launch** (#146), before it is sent, on both platforms. One they drop is deleted then, so
+    it stays on disk until that launch. Filtering at the crash was rejected: a C or C++ crash on Android and every crash on iOS has no log
+    record yet, and the app's code would run in a dying process. On Android a filter that waited for the main thread kept the app from
+    closing in 8 of 10 crashes, and one that threw lost the crash in 10 of 10. On Android a processor that throws on the
+    next launch loses that crash only. In Swift nothing can catch a fatal error, such as an unwrapped `nil`: a processor with one on a crash
+    record closes the app on every launch, until the app fixes it.
   - **The package trait:** `Crash` is behind the trait `CrashReporting`. CocoaPods cannot write traits yet, so the core podspec adds
     them to the Pods project. Drop that once [fastlane/Xcodeproj#1049](https://github.com/fastlane/Xcodeproj/pull/1049) is released.
   - **`@_implementationOnly import`:** with a plain import, the adapter pod and the app would need KSCrash's module maps to compile.
@@ -307,7 +313,7 @@ OTel data model.
 - **Android crashes** (#68) are uncaught JVM exceptions, caught by opentelemetry-android's `crash` instrumentation.
   - **What it leaves out:** the severity, the time and the session, so `CrashInstrumentation` hands it a logger that sets them. It writes from the dying
     process, so session and resource are those of the launch that crashed. Global attributes are left out, as on iOS.
-  - **Its own folder,** `opentelemetry/crashes`, read once per start and passed to the log pipeline. In the `logs` folder the dying process
+  - **Its own folder,** `opentelemetry/instrumentation/crashes`, read once per start and passed to the log record processors. In the `logs` folder the dying process
     could send the crash and close before deleting it, which sends it twice, and a crash older than 18 hours would be dropped.
   - **Other crash handlers:** upstream calls the previous handler last, but not when it fails itself. With a full heap it did, and the app
     froze instead of closing. `CrashInstrumentation` wraps it, so the previous handler always runs. The record can still be lost then.
@@ -481,6 +487,7 @@ OTel data model.
   - **On iOS the crash reporter is installed once,** by whichever of `CrashInstrumentation` and `AnrInstrumentation` comes first, with the
     monitors both need. So the core keeps the list.
   - **Crash storage is deleted** when nothing listed reads it, as a signal's is without its URL. Otherwise it would stay on the device forever.
+  - **Instrumentations store log records in `opentelemetry/instrumentation`,** which the core deletes together with `logs`, without knowing which instrumentation wrote them.
   - **App start is native only:** from JS it is too late to measure.
 - **`instrumentations` in JS** takes the `Instrumentation` interface of `@opentelemetry/browser-api`, on every platform. The SDK calls
   `enable({tracerProvider, loggerProvider})`, and `disable()` on shutdown, as `startBrowserSdk` does. Ours extend its
@@ -488,15 +495,17 @@ OTel data model.
 - **Network URL lists:** `ignoreUrls` and `propagateTraceHeaderCorsUrls`, same names in JS, Kotlin and Swift. Strings that
   match the whole URL, with `*` for any characters: JS, Java and Swift regexes differ. Native resolves them and
   `initialize` returns them to JS. Unset, trace headers go to every URL on mobile and to the own origin on web.
-- **`spanLimits` and `logRecordLimits`** are the options of `TracerProvider` and `LoggerProvider`, passed on unchanged. They apply in
-  JS only, so each span, event, link and log crosses the seam with its dropped counts, and native adds no limit of its own.
+- **`spanLimits` and `logRecordLimits`** are the options of `TracerProvider` and `LoggerProvider`, passed on unchanged. The JS ones apply in
+  JS only, so each span, event, link and log crosses the seam with its dropped counts, and native adds no limit of its own. The
+  native ones (`SpanLimits` and `LogLimits` of each SDK) apply to what native code records.
   otel-java can't set the count through its log API, so a JS log is handed to the batch processor as `LogRecordData`, like a JS span. Its
   exporters group records by scope instance, so equal scopes share one.
   opentelemetry-swift exports the counts of a span, but has no field for those of an event, a link or a log.
 - **`propagators`** takes OpenTelemetry's propagators, with the name and default (Trace Context, Baggage) of `startBrowserSdk`,
   as [the specification asks](https://opentelemetry.io/docs/specs/otel/context/api-propagators/#global-propagators). The core
   registers them, so they are there without the network instrumentation. Native requests send both headers; choosing
-  others there is #146.
+  others there takes `ContextPropagators` of each SDK. On iOS the core registers them globally, because `URLSessionInstrumentation` reads the
+  global ones; unset, it leaves those alone.
 - **Disk buffering** is on by default and has one option, `enabled`, named as in opentelemetry-android's DSL. The limits
   (10 MB per signal, 18 h) are fixed until someone needs others.
 - **Native requests on iOS** are traced, once `NetworkInstrumentation` is listed, by upstream's `URLSessionInstrumentation`, which swizzles `URLSession`.
@@ -508,8 +517,8 @@ OTel data model.
 - Option names mirror upstream (`startBrowserSdk`, declarative config schema) wherever
   upstream has a name. Rejected: OTel declarative config YAML (not supported by
   opentelemetry-swift or opentelemetry-android); a build-time baked config file (sugar).
-- Native init is our own thin API wrapping the vendor SDKs; clients never call vendor
-  builders directly. iOS and Android each declare config in their own language; accepted.
+- Native init is our own thin API wrapping the vendor SDKs. The SDK builds the providers, and clients never do, but the extension
+  points take the types of opentelemetry-java and opentelemetry-swift (#146), as `RNOtel.tracer`, `meter` and `logger` return them. iOS and Android each declare config in their own language; accepted.
 
 Usage, roughly (names are placeholders):
 
@@ -523,6 +532,10 @@ RNOtel.start(this) {
     metrics { url = "https://collector.example.com:4318/v1/metrics" }
   }
   resourceAttributes = mapOf("deployment.environment.name" to "prod")
+  sampler = /* opentelemetry-java Sampler */
+  spanProcessors = listOf(/* opentelemetry-java SpanProcessor */)
+  logRecordProcessors = { sdkProcessor -> listOf(sdkProcessor) }
+  views = listOf(/* InstrumentSelector to View */)
 }
 ```
 
@@ -557,7 +570,25 @@ startReactNativeSdk({
 `sampler` runs after `session.sampleRatio` and `traceRatio`, and only for spans they keep, because native reads the same ratios.
 `logRecordProcessors` as a function gets our exporting processor, because one processor can't stop the next: to filter, an app
 wraps it. `FilteringLogRecordProcessor` is opentelemetry-java-contrib's, which JS lacks, and also forwards `forceFlush` and
-`shutdown`. Both cover JS only.
+`shutdown`.
+
+**The same options in Kotlin and Swift** (#146) have the same names, order and meaning, and cover what native code records. JS records
+reach the native exporters directly, so no record passes both.
+- **`logRecordProcessors` has only the function form.** In Swift a record is a value, so a processor can change it only by wrapping the next one.
+- **Order:** the session and global attributes, the app's processors, the SDK's batch processor. The core also flushes and shuts down its batch
+  processor itself, because java-contrib's filter forwards neither. Without that, the queued logs are lost.
+  On iOS, where a flush blocks, ours goes first: a slow exporter of the app would otherwise use up the time iOS gives to reach the disk.
+- **Android uses java-contrib's `FilteringLogRecordProcessor`.** opentelemetry-swift has none, so `ios/RNOtel` has one of the same name.
+- **A crash goes through the same processors.** `ImmediateLogRecordProcessor` marks it in the context, so that our processor exports it at once and knows whether it
+  was stored: a crash that could not be stored is kept for the next launch. The batch processor can't tell, because its `forceFlush` succeeds
+  even when the export failed or the record came too late for it. On iOS KSCrash deletes the report either way.
+- **`views`** go to the meter provider unchanged. In opentelemetry-swift a metric that matches no view is lost, a view can't rename a sum, and two
+  views with the same aggregation on one metric double its values. The specification says SHOULD for the first two, and the README says how to
+  write views that avoid all three. Without views we register one that matches everything. The upstream fix is to use the default only when no
+  view matches, `descriptor.name` in the two sum aggregators, and the attribute processor in `MetricDescriptor`'s equality.
+- **App start asks the sampler twice:** when JS needs the context, before the span exists and without its attributes, and when the span starts.
+  `traceRatio` and samplers that go by name answer the same both times.
+- **Exemplars stay off**, and an exponential histogram needs a Kotlin view: opentelemetry-swift keeps that aggregation internal.
 
 The seam config follows the same shape: `SeamConfig` loses `exportUrl`/`exportHeaders` and
 gains `traces?: SeamSignal`, `metrics?: SeamSignal` with
@@ -635,7 +666,7 @@ so a JS integer counter exports as `asInt`. Sums, gauges and explicit-bucket his
 | Setting | Choice | Why |
 |---|---|---|
 | Temporality | cumulative; `metrics.temporalityPreference` takes each SDK's own `AggregationTemporality`, and delta means upstream's delta preference (up-down counters stay cumulative, and on iOS native observable counters too: opentelemetry-swift's `AsynchronousMetricStorage` exports their total as if it were a delta) | The option [the specification requires](https://opentelemetry.io/docs/specs/otel/metrics/sdk_exporters/otlp/). The name is OTel JS's. `initialize` returns it, so JS and native agree. |
-| Default aggregation | no option of its own | A view with `instrumentType` sets it in JS. Native views are #146. |
+| Default aggregation | no option of its own | A view with an instrument type sets it, in JS, Kotlin and Swift. |
 | Export interval | 60 s, not configurable | The default of `sdk-metrics` and otel-java. opentelemetry-swift's builder defaults to 1 s, so iOS sets it. Test mode: 120 s. |
 | Background, mobile | JS: an `AppState` `'background'` listener flushes the reader. Native: the existing background flush includes metrics | JS is best effort: iOS can suspend the JS thread before the listener runs. |
 | Background, web | flushed on `visibilitychange` to hidden | The stock browser span and log processors do the same; the metric reader does not. |
@@ -746,6 +777,16 @@ pipeline errors already use (§4.3): one `handOffLogs` call per record on mobile
   has to wrap the next processor instead of standing before it in the list.
 - **Times are upstream's.** otel-java leaves `timeUnixNano` empty unless the app sets it, which the data model allows, and backends
   then read `observedTimeUnixNano`. JS and Swift fill in both.
+
+### 4.9 Workarounds to replace later
+
+Each one is a single class or call, so it can be replaced without touching the rest. The tests describe what the
+app gets, not how, so they stay and prove the replacement.
+
+| Workaround | Why it is needed | Replace it when | How | Tests |
+| --- | --- | --- | --- | --- |
+| `ImmediateLogRecordProcessor` (Android), #170 | `BatchLogRecordProcessor.forceFlush` succeeds even when the export failed; the specification says it [SHOULD report that](https://opentelemetry.io/docs/specs/otel/logs/sdk/#forceflush-1) | it returns the real result | inside `ImmediateLogRecordProcessor.kt`: delete `Delivery`, hand every record to the batch processor and return its `forceFlush`. Rebuilding the record stays | `crash-android-cpp` |
+| Second flush and shutdown of the batch processor (`forceFlush` and `shutdown` in `OtelCore`, Android and iOS), #171 | the SDK flushes and shuts down every processor it knows, but java-contrib's `FilteringLogRecordProcessor` does not pass either on to the one it wraps. JS logs skip the app's processors, so an app that leaves `sdkProcessor` out needs these calls too | it forwards both, and JS logs are flushed another way. On iOS also the order matters: ours goes first | delete those calls | `native-settings` on Android; none for the order on iOS |
 
 ## 5. Trace model
 

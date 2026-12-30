@@ -3,10 +3,11 @@ package com.callstack.otel.instrumentation
 import android.os.Process
 import android.util.Log
 import com.callstack.otel.core.DISTRO_NAME
-import com.callstack.otel.core.LAUNCH_STORAGE
 import com.callstack.otel.core.LinkedSession
+import com.callstack.otel.core.NEVER_EXPIRE_MILLIS
 import com.callstack.otel.core.OtelCore
 import com.callstack.otel.core.SEND_TIMEOUT_SECONDS
+import com.callstack.otel.core.batchStorage
 import io.opentelemetry.android.session.Session
 import io.opentelemetry.android.session.SessionObserver
 import io.opentelemetry.api.common.AttributeKey.longKey
@@ -14,29 +15,30 @@ import io.opentelemetry.api.logs.LoggerProvider
 import io.opentelemetry.contrib.disk.buffering.storage.impl.FileLogRecordStorage
 import io.opentelemetry.sdk.logs.SdkLoggerProvider
 import io.opentelemetry.sdk.logs.data.LogRecordData
-import io.opentelemetry.sdk.logs.export.LogRecordExporter
+import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.resources.Resource
 import java.io.File
 import java.util.concurrent.TimeUnit
 
 internal val PROCESS_PID = longKey("process.pid")
+private const val MAX_LAUNCH_BYTES = 64 * 1024
+private val LAUNCH_STORAGE = batchStorage().setMaxFileAgeForReadMillis(NEVER_EXPIRE_MILLIS)
+  .setMaxFileSize(MAX_LAUNCH_BYTES).setMaxFolderSize(2 * MAX_LAUNCH_BYTES).build()
 
 private var previousLaunches: LoggerProvider? = null
 
 internal fun previousLaunchesOf(core: OtelCore): LoggerProvider? = previousLaunches ?: core.bufferedLogs?.let { logs ->
-  val launches = Launches(core.bufferDir, core.resource)
+  val launches = Launches(File(core.instrumentationDir, "launches"), core.resource)
   core.sessions.addObserver(object : SessionObserver {
     override fun onSessionStarted(newSession: Session, previousSession: Session) {
       if (OtelCore.instance === core) launches.remember(newSession as LinkedSession)
     }
     override fun onSessionEnded(session: Session) {}
   })
-  launches.previousLaunchLogs(logs).also { previousLaunches = it }
+  launches.previousLaunchLogs(logs::exportNow).also { previousLaunches = it }
 }
 
-private class Launches(bufferDir: File, private val resource: Resource) {
-  private val folder = File(bufferDir, "launches")
-
+private class Launches(private val folder: File, private val resource: Resource) {
   private fun storage() = FileLogRecordStorage.create(folder, LAUNCH_STORAGE)
 
   fun remember(session: LinkedSession) {
@@ -49,13 +51,13 @@ private class Launches(bufferDir: File, private val resource: Resource) {
       .emit()
   }
 
-  fun previousLaunchLogs(logs: LogRecordExporter): SdkLoggerProvider = SdkLoggerProvider.builder()
+  fun previousLaunchLogs(send: (LogRecordData, Resource) -> CompletableResultCode): SdkLoggerProvider = SdkLoggerProvider.builder()
     .addLogRecordProcessor { _, record ->
       val pid = record.getAttribute(PROCESS_PID)
       val launch = find(pid, record.timestampEpochNanos) ?: return@addLogRecordProcessor
       record.setAllAttributes(launch.attributes)
-      val stored = logs.export(listOf(LogOfLaunch(record.toLogRecordData(), launch.resource)))
-      if (stored.join(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS).isSuccess) forget(pid, record.timestampEpochNanos)
+      val sent = send(record.toLogRecordData(), launch.resource)
+      if (sent.join(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS).isSuccess) forget(pid, record.timestampEpochNanos)
     }.build()
 
   @Synchronized private fun store(launch: LogRecordData) {
@@ -75,8 +77,3 @@ private class Launches(bufferDir: File, private val resource: Resource) {
 
 private fun LogRecordData.isLaunchOf(pid: Long?, atNanos: Long) =
   attributes.get(PROCESS_PID) == pid && timestampEpochNanos <= atNanos
-
-private class LogOfLaunch(private val log: LogRecordData, private val resource: Resource) : LogRecordData by log {
-  override fun getResource() = resource
-  override fun getEventName() = log.eventName
-}

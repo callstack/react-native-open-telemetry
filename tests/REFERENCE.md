@@ -205,9 +205,14 @@ On Android:
 - `crash-android-unreportable` throws an exception whose message cannot be read, so upstream's handler fails. The app must still close: if
   the previous handler is not called, it freezes. A full heap does the same, but not every time.
 - `crash-android-cpp` throws a C++ exception on its own thread. `normalize.ts` pins its stack to `stack with build IDs` only when a frame of
-  `libTestNative.so` has one. The first relaunch can neither store nor send the crash, so the second one must report it. The poll skips `launches`, because the running app has its own launch stored there.
+  `libTestNative.so` has one. The first relaunch can neither store nor send the crash, so the second one must report it. The server answers 500, which fails at once:
+  a 503 is retried for 8 s, longer than the test waits. The poll skips `launches`, because the running app has its own launch stored there.
 - `crash-android-after-js-error` handles a fatal JS error in the app's own `ErrorUtils` handler, then crashes natively. Both are reported.
 - TestNative crashes one second after the tap, because the e2e tool fails a tap that closes the app at once.
+
+The `*-changed`, `*-dropped` and `*-poison` tests launch the bare apps with `native-settings=on`, before and after the crash. The last two have no expected
+file: they check that the crash was on disk after it happened, is gone after the next launch, and that the collector received nothing. For C and C++ crashes
+that is the stored launch, because Android keeps the crash itself.
 
 ## App freezes
 
@@ -478,6 +483,9 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `crash-android-unreportable` | the app still closes when the crash cannot be reported |
 | `crash-ios-at-launch` | two crashes in a row, the second at launch, keep their own sessions and versions |
 | `crash-ios-next-launch`, `crash-ios-mach`, `crash-ios-signal` | a native crash is one `app.crash` log record on the next launch, with the session and resource of the launch that crashed |
+| `crash-android-changed`, `crash-ios-changed` | a log record processor of the app changes a native crash |
+| `crash-android-poison` | a processor of the app that fails on a stored crash doesn't close the app on every launch, and the crash is deleted |
+| `crash-android-dropped`, `crash-android-cpp-dropped`, `crash-ios-dropped` | a crash the app's filter drops is not sent, and what the SDK stored for it is deleted on the next launch |
 | `freeze-android` | a freeze the app recovered from is one `device.anr` log record on the next launch, with the main thread's stack and the session and resource of the freeze, not of the exit |
 | `freeze-android-ignored` | a freeze in the background, for which Android closes the app, is not reported |
 | `freeze-ios` | a frozen main thread is one `device.anr` log record, stored while the app is still frozen, and closing the app then is not a crash; also with `CrashInstrumentation` left out |
@@ -495,5 +503,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `metrics-off` | without a metrics url nothing is exported and nothing fails |
 | `logs-js` | records from the global logging API are exported with their body, severity, attributes, event name, scope and the trace ID of the active span |
 | `logs-native` | a record from native code (`RNOtel.logger`) is exported under one resource with `session.id` and the global attributes it doesn't set itself, and inside a span it carries that span's trace ID |
+| `native-settings` | the options of `RNOtel.start` change what native code exports: the sampler drops a span with its child, a processor marks spans and logs, a filter drops a log, views rename, trim, drop and rebucket metrics, and requests send only the chosen headers. JS records are untouched |
+| `native-limits` | a native span and log over the limits of `RNOtel.start` are cut |
 | `logs-off` | without a logs url nothing is exported and nothing fails |
 | `no-instrumentations` | with no native instrumentation listed, a crash, the app start and a change to the background are not reported, and the app's own span, log and counter still are |

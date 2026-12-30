@@ -13,7 +13,7 @@ test('no-instrumentations', {platforms: MOBILE}, async ({app, screen, collector,
           await crash.tap();
           if (android) await goAwayAndBack(device, screen, target);
           await appExit(device, target);
-          if (start !== launch) expect(bufferFiles(device, target, 'crashes')).not.toEqual([]);
+          if (start !== launch) expect(bufferFiles(device, target, 'instrumentation/crashes')).not.toEqual([]);
         }
         await launch();
       },
@@ -21,7 +21,7 @@ test('no-instrumentations', {platforms: MOBILE}, async ({app, screen, collector,
         await device.home();
         await wait(DUPLICATE_OR_LEFTOVER_MS);
         await device.openApp(bundleIdOf(target));
-        for (const folder of ['crashes', 'launches']) expect(bufferFiles(device, target, folder)).toEqual([]);
+        for (const folder of ['instrumentation/crashes', 'instrumentation/launches']) expect(bufferFiles(device, target, folder)).toEqual([]);
       },
     });
   });
