@@ -67,7 +67,7 @@ A press on **Pay** gives you this:
 
 ### Core
 
-OpenTelemetry's own API, in JS, Kotlin and Swift:
+**The core is OpenTelemetry itself.** We ship its SDKs for [JS](https://github.com/open-telemetry/opentelemetry-js), [Java and Kotlin](https://github.com/open-telemetry/opentelemetry-java) and [Swift](https://github.com/open-telemetry/opentelemetry-swift), and connect them so one trace can run through JS and native code. You use OpenTelemetry's own API, so [its docs](https://opentelemetry.io/docs/) apply here too:
 
 - [Traces](docs/core/traces.md)
 - [Metrics](docs/core/metrics.md)
@@ -78,7 +78,7 @@ OpenTelemetry's own API, in JS, Kotlin and Swift:
 
 ### Instrumentations
 
-They record what happens in your app, so you don't have to. You choose which ones run:
+They record what happens in your app, so you don't have to. Many come from OpenTelemetry too, such as [opentelemetry-android](https://github.com/open-telemetry/opentelemetry-android) and [opentelemetry-browser](https://github.com/open-telemetry/opentelemetry-browser). You choose which ones run:
 
 - [Requests](docs/instrumentations/network.md)
 - [JS errors](docs/instrumentations/errors.md)

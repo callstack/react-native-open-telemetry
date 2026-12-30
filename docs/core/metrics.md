@@ -1,5 +1,7 @@
 # Metrics
 
+> **OpenTelemetry docs:** [What are metrics?](https://opentelemetry.io/docs/concepts/signals/metrics/) · [JS](https://opentelemetry.io/docs/languages/js/instrumentation/) · [Java and Kotlin](https://opentelemetry.io/docs/languages/java/api/) · [Swift](https://opentelemetry.io/docs/languages/swift/instrumentation/) · [Specification](https://opentelemetry.io/docs/specs/otel/metrics/api/)
+
 With a `metrics` url set, every instrument of OpenTelemetry's [Metrics API](https://opentelemetry.io/docs/specs/otel/metrics/api/) works: counters, up-down counters, gauges, histograms and the observable ones. In Swift, build observable ones with `ofDoubles()`: with an `Int` they [export 0](#known-limitations).
 
 ```ts

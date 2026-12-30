@@ -23,6 +23,10 @@ That is all the text inside the component, so it can be long and contain persona
 
 It covers `Pressable`, `Button`, the `Touchable*` components and `Text`, also inside libraries that use them. Taps that focus a `TextInput` are not recorded.
 
+## Built on
+
+The names are OpenTelemetry's [app conventions](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/app.md#appwidgetclick).
+
 ## Known limitations
 
 * `react-native-gesture-handler` buttons and, on web, `<Text onPress>` are not traced.

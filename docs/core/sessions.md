@@ -1,5 +1,7 @@
 # Sessions and users
 
+> **OpenTelemetry docs:** [What is a resource?](https://opentelemetry.io/docs/concepts/resources/) · [Session attributes](https://opentelemetry.io/docs/specs/semconv/general/session/) · [User attributes](https://opentelemetry.io/docs/specs/semconv/registry/attributes/user/)
+
 Every span and log says which session and app it came from, on Android and iOS also which device, and most also [which user](#users-and-other-global-attributes). [Metrics](metrics.md) carry no session or user.
 
 ## Sessions
@@ -98,3 +100,7 @@ Every span, log and metric says which app and platform it came from. The SDK add
 | `telemetry.sdk.language` | `java` | `swift` | `webjs` |
 
 The SDK doesn't collect a device or installation ID.
+
+## Built on
+
+OpenTelemetry's sessions for [Android](https://github.com/open-telemetry/opentelemetry-android/tree/main/instrumentation/sessions) and [iOS](https://github.com/open-telemetry/opentelemetry-swift/tree/main/Sources/Instrumentation/Sessions), and its [session events](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/session.md).

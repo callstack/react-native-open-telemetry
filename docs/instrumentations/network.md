@@ -95,3 +95,10 @@ http.newCall(request).enqueue(callback)
 ```
 
 The request is a child of the span that is current where `newCall` runs. For work started from JS, make its context current with `RNOtel.contextFrom(traceparent).makeCurrent().use { … }`. React Native's and Expo's own clients are left alone: their JS requests are already traced, and their images and WebSockets are not.
+
+## Built on
+
+- **JS and web:** `fetch` and `XMLHttpRequest` from [opentelemetry-browser](https://github.com/open-telemetry/opentelemetry-browser/tree/main/packages/instrumentation)
+- **Android:** [OkHttp](https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/okhttp/okhttp-3.0/library) from opentelemetry-java-instrumentation
+- **iOS:** [URLSession](https://github.com/open-telemetry/opentelemetry-swift/tree/main/Sources/Instrumentation/URLSession) from opentelemetry-swift
+- **Names:** OpenTelemetry's [HTTP conventions](https://opentelemetry.io/docs/specs/semconv/http/http-spans/)

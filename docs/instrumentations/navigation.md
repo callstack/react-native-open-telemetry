@@ -60,6 +60,10 @@ From SDK 58, Expo Router reports when a navigation started only through this exp
 
 The screen name is the path of route names, never param values: `Details`, `Main/Details`, `users/[id]`.
 
+## Built on
+
+`app.screen.name` is one of OpenTelemetry's [app attributes](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/attributes/app.md).
+
 ## Known limitations
 
 * **Expo Router** (SDK 58) queues navigations in React state and runs them later, so the active span is lost: the `navigation` span and the new screen's first spans start new traces, even when a press span opened the screen. To see one flow together, search by `session.id`; in a Grafana dashboard, query each trace in one Traces panel and add the Merge transformation. If you sample, use `session.sampleRatio` instead of `traceRatio`, so related traces are kept or dropped together.

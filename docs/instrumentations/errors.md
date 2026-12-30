@@ -34,6 +34,10 @@ Hermes has a single handler for unhandled rejections: if another SDK in your app
 
 Release builds need a source map to [show files and lines](../readable-stack-traces.md).
 
+## Built on
+
+On web, the errors instrumentation of [opentelemetry-browser](https://github.com/open-telemetry/opentelemetry-browser/tree/main/packages/instrumentation). The names are OpenTelemetry's [exception conventions](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/).
+
 ## Known limitations
 
 * On web, a render error caught by an error boundary is not reported, because React only prints it to the console. [Report it yourself](#report-an-error-yourself) in your boundary's `componentDidCatch`, on web only: on Android and iOS it would be reported twice.

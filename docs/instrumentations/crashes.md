@@ -29,3 +29,8 @@ ndk-stack -sym android/app/build/intermediates/merged_native_libs/release/mergeR
 ```
 
 Keep that folder for every version you release; the `ABI` line in the stack says which subfolder of `lib` to use: `arm64-v8a` for `arm64`, `armeabi-v7a` for `arm32`. React Native and Hermes are published without these symbols, so their frames show only the function names Android could read.
+
+## Built on
+
+- **Android:** the [crash instrumentation](https://github.com/open-telemetry/opentelemetry-android/tree/main/instrumentation/crash) of opentelemetry-android
+- **iOS:** the [crash instrumentation](https://github.com/open-telemetry/opentelemetry-swift/tree/main/Sources/Instrumentation/Crash) of opentelemetry-swift, which uses [KSCrash](https://github.com/kstenerud/KSCrash)

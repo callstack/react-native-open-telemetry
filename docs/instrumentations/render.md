@@ -30,3 +30,7 @@ Debug builds report with no setup. Release builds have React's profiler stripped
 3. Wrap your Metro config: `module.exports = withInspector(config, true);` with `const { withInspector } = require('@callstack/inspector/metro');`
 
 Without that setup, release builds report nothing and the SDK warns once at first mount. With it, every render number is a profiling-build number, slightly inflated by the profiling renderer, like React's profiling builds on web. Web release builds have no equivalent yet and stay silent.
+
+## Built on
+
+React's own [`<Profiler>`](https://react.dev/reference/react/Profiler).

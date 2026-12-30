@@ -64,6 +64,11 @@ if (startTime) tracer.startSpan('home.data_loaded', { startTime }, context).end(
 | **Android** (`start.type`) | always `cold` | `AppStart` span, `hot`, or `warm` if Android had closed the activity |
 | **iOS** (`app.start.type`) | `cold` if the app's code had to be read from disk, otherwise `warm`; `prewarmed` if iOS started the app ahead of time | `app.resume` span |
 
+## Built on
+
+- **Android:** the [activity instrumentation](https://github.com/open-telemetry/opentelemetry-android/tree/main/instrumentation/activity) of opentelemetry-android
+- **iOS:** the [app launch instrumentation](https://github.com/open-telemetry/opentelemetry-swift/tree/main/Sources/Instrumentation/AppLaunch) of opentelemetry-swift
+
 ## Known limitations
 
 * The native spans need the SDK to be started in native code. Started from JS, `app.ready` still has the real start time, and starts its own trace. On Android it then can't tell that a push started the app shortly before someone opened it, so those starts look too long. Android records no `AppStart` when a push started the app, or for a return once the app has opened a second activity (an image picker or a login screen from a library, for example), and on a return its `app.screen.name` is the activity, not your screen. On iOS, OpenTelemetry's app start uses the provider registered with `OpenTelemetry.registerTracerProvider`: the SDK registers itself, and with a provider of your own there are no native spans from this SDK.

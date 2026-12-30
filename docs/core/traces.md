@@ -1,5 +1,7 @@
 # Traces
 
+> **OpenTelemetry docs:** [What is a trace?](https://opentelemetry.io/docs/concepts/signals/traces/) · [JS](https://opentelemetry.io/docs/languages/js/instrumentation/) · [Java and Kotlin](https://opentelemetry.io/docs/languages/java/api/) · [Swift](https://opentelemetry.io/docs/languages/swift/instrumentation/) · [Specification](https://opentelemetry.io/docs/specs/otel/trace/api/)
+
 A trace shows one flow, such as a press and everything it caused, as a tree of spans. A span is one piece of work, with its start and end. Traces are exported once you set a [`traces` url](../setup.md#export-settings).
 
 ## Trace your own code

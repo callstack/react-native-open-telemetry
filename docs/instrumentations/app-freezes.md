@@ -15,3 +15,8 @@ With `AnrInstrumentation`, when the main thread is stuck for 5 seconds, it is re
 A freeze that lasts longer is still one record, and it is reported whether the app recovers or is closed. On Android, a launch that freezes more than once gives one record, because Android keeps one stack per launch, and a launch that later ends with a [C or C++ crash](crashes.md#c-and-c-crashes-on-android) gives only the crash.
 
 Not reported: freezes on Android 8 to 10, freezes in the background, freezes while a debugger is attached (on Android, in any debuggable build), and a busy JS thread, because the main thread still reacts.
+
+## Built on
+
+- **Android:** the system's own [exit reports](https://developer.android.com/reference/android/app/ApplicationExitInfo)
+- **iOS:** [KSCrash](https://github.com/kstenerud/KSCrash), which opentelemetry-swift also uses for crashes

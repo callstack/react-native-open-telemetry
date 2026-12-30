@@ -1,5 +1,7 @@
 # Sampling and processing
 
+> **OpenTelemetry docs:** [What is sampling?](https://opentelemetry.io/docs/concepts/sampling/) · [Java SDK](https://opentelemetry.io/docs/languages/java/sdk/) · Specification: [traces](https://opentelemetry.io/docs/specs/otel/trace/sdk/), [metrics](https://opentelemetry.io/docs/specs/otel/metrics/sdk/), [logs](https://opentelemetry.io/docs/specs/otel/logs/sdk/)
+
 Send less, or change what is sent.
 
 ## Sampling

@@ -1,5 +1,7 @@
 # Privacy and offline
 
+> **OpenTelemetry docs:** [Handling sensitive data](https://opentelemetry.io/docs/security/handling-sensitive-data/)
+
 ## Consent
 
 There are two ways, depending on what you may collect before the user answers: [nothing](#collect-nothing-before-consent), or what native code records. For the second, start native on every launch, and JS once the user has agreed. When they withdraw, call `shutdown()`.
@@ -65,3 +67,7 @@ startReactNativeSdk({
 Each signal keeps about 10 MB for up to 18 hours, unencrypted in the app's cache folder: once it holds more, a new batch (4 MB at most) replaces the oldest. Android can hold more for a while, because each new batch removes only one old one. What cannot be stored, for example on a full disk, is sent directly, and lost if that fails. Starting the SDK with `diskBuffering` off deletes what earlier launches stored, crash reports included, without sending it; from JS, this needs an export `url`.
 
 Spans and logs reach the disk within 5 seconds, metrics within 60 seconds, and all of them when the app goes to the background (JS metrics on iOS: [if there is time](metrics.md)): what is newer is lost if the app is killed. If the app is killed between a send and its answer, that batch is sent twice.
+
+## Built on
+
+Storage on the device is OpenTelemetry's own: [disk-buffering](https://github.com/open-telemetry/opentelemetry-java-contrib/tree/main/disk-buffering) on Android and [PersistenceExporter](https://github.com/open-telemetry/opentelemetry-swift/tree/main/Sources/Exporters/Persistence) on iOS.

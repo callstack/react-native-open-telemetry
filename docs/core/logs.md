@@ -1,5 +1,7 @@
 # Logs
 
+> **OpenTelemetry docs:** [What are logs?](https://opentelemetry.io/docs/concepts/signals/logs/) · [Java and Kotlin](https://opentelemetry.io/docs/languages/java/api/) · [Swift](https://opentelemetry.io/docs/languages/swift/instrumentation/) · [Specification](https://opentelemetry.io/docs/specs/otel/logs/api/)
+
 With a `logs` url set, send any log record with OpenTelemetry's own [Logging API](https://opentelemetry.io/docs/specs/otel/logs/api/). [Sampling](processing.md#sampling) doesn't apply: every session exports its logs.
 
 ```ts
