@@ -5,18 +5,30 @@
 With a `logs` url set, send any log record with OpenTelemetry's own [Logging API](https://opentelemetry.io/docs/specs/otel/logs/api/). [Sampling](processing.md#sampling) doesn't apply: every session exports its logs.
 
 ```ts
-import { logs, SeverityNumber } from '@opentelemetry/api';
+import { logs, SeverityNumber, trace } from '@opentelemetry/api';
+import { wrapTracer } from '@opentelemetry/api/experimental';
+import { postOrder, type Order } from './orders';
 
+const tracer = wrapTracer(trace.getTracer('shop.checkout'));
 const logger = logs.getLogger('shop.checkout', '1.0.0');
 
-logger.emit({
-  body: 'order saved',
-  severityNumber: SeverityNumber.INFO,
-  attributes: {
-    'order.id': 'o-123',
-  },
-});
+const saveOrder = (order: Order) =>
+  tracer.withActiveSpan('save-order', async () => {
+    await postOrder(order);
+
+    logger.emit({
+      body: 'order saved',
+      severityNumber: SeverityNumber.INFO,
+      attributes: {
+        'order.id': order.id,
+      },
+    });
+  });
 ```
+
+The log belongs to the span it was created in. With [requests](../instrumentations/network.md) on, the request is there too:
+
+![A save-order span with a request inside it, and the log record order saved at its end, with its severity and order.id](../images/logs.svg)
 
 Native code logs the same way, next to [`RNOtel.tracer`](traces.md#connect-js-and-native-spans):
 

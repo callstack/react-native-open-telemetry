@@ -2,6 +2,24 @@
 
 With `ErrorsInstrumentation` and a `logs` url, uncaught JS errors, render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. An error thrown inside a span, including a press, carries that span's trace ID; so does a rejection, except on web. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
 
+```tsx
+// PayButton.tsx
+import { Button } from 'react-native';
+import type { Cart } from './cart';
+
+const checkout = (cart: Cart) => {
+  if (cart.items.length === 0) throw new RangeError('The cart is empty');
+};
+
+export function PayButton({ cart }: { cart: Cart }) {
+  return <Button title="Pay" accessibilityLabel="Pay" onPress={() => checkout(cart)} />;
+}
+```
+
+With [presses](user-actions.md) on, the error leads you to the press that caused it:
+
+![A press on Pay marked as failed, with the exception record it caused: RangeError, The cart is empty](../images/errors.svg)
+
 On Android and iOS an uncaught error has the severity `FATAL`. A render error caught by an [error boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) has the severity `ERROR`, and so does an unhandled rejection. On web, caught render errors [are not reported](#known-limitations).
 
 ## Report an error yourself

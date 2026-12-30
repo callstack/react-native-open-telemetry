@@ -2,6 +2,8 @@
 
 With `CrashInstrumentation` and a `logs` url, a crash in native code is stored on the device and exported the next time the app starts, as one [`app.crash` log record](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/app.md#appcrash) with the severity `FATAL`. The record has the time, session and resource of the launch that crashed, so a crash in version 1.0 stays a crash in 1.0 even if the user has updated since. List it [where the SDK starts](README.md#where-to-list-them): in native code if you start it there, otherwise in JS.
 
+![Version 1.0 crashes and the crash is stored. On the next launch, already version 1.1, it is sent as an app.crash record that still says 1.0](../images/crashes.svg)
+
 | | Android | iOS |
 | --- | --- | --- |
 | Reported | uncaught Kotlin and Java exceptions, on any thread; crashes in C and C++ code, on Android 11 and later | signals, Mach exceptions, uncaught Objective-C and C++ exceptions |

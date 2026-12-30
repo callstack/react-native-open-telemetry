@@ -1,6 +1,8 @@
 # App freezes
 
-With `AnrInstrumentation`, when the main thread is stuck for 5 seconds, it is reported as one `device.anr` log record with the severity `ERROR`. Like crashes, it needs a `logs` url and `diskBuffering`. It has the session and resource of the launch that froze. List it [where the SDK starts](README.md#where-to-list-them): in native code if you start it there, otherwise in JS.
+With `AnrInstrumentation`, a main thread that is stuck for 5 seconds is reported as one `device.anr` log record with the severity `ERROR`. Like crashes, it needs a `logs` url and `diskBuffering`. It has the session and resource of the launch that froze. List it [where the SDK starts](README.md#where-to-list-them): in native code if you start it there, otherwise in JS.
+
+![The main thread is stuck for 8 seconds. iOS records it after 5 seconds and sends it right away. Android records it 5 seconds after an unanswered touch and sends it on the next launch](../images/app-freezes.svg)
 
 | | Android 11 and later | iOS |
 | --- | --- | --- |

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="248" viewBox="0 0 860 248" role="img" aria-label="Telemetry recorded without a connection is stored on the device and sent when the connection is back" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="247" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">Offline for a while</text>
+<text x="24" y="79" fill="#aab4d0" font-size="13">connection</text>
+<path d="M150 74H836" stroke="#1f2740"/>
+<rect x="150" y="60" width="206" height="28" rx="6" fill="#5ad19a"/>
+<text x="253" y="79" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">online</text>
+<rect x="616" y="60" width="220" height="28" rx="6" fill="#5ad19a"/>
+<text x="726" y="79" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">online</text>
+<text x="24" y="123" fill="#aab4d0" font-size="13">recorded</text>
+<path d="M150 118H836" stroke="#1f2740"/>
+<path d="M184 109l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M260 109l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M335 109l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M411 109l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M486 109l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M562 109l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M637 109l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M713 109l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M788 109l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<text x="24" y="167" fill="#aab4d0" font-size="13">on the device</text>
+<path d="M150 162H836" stroke="#1f2740"/>
+<rect x="397" y="148" width="233" height="28" rx="6" fill="#38508a"/>
+<text x="24" y="211" fill="#aab4d0" font-size="13">sent</text>
+<path d="M150 206H836" stroke="#1f2740"/>
+<path d="M198 197l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M273 197l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M349 197l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M637 197l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M654 197l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M671 197l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M689 197l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M726 197l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+<path d="M802 197l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+</svg>

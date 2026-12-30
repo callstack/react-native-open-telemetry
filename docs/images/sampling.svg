@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="250" viewBox="0 0 860 250" role="img" aria-label="Four sessions with ten traces each. One session is kept, and one of its traces is sent" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="249" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">sampleRatio 0.25, traceRatio 0.1</text>
+<text x="836" y="34" fill="#8d98b8" font-size="13" text-anchor="end">each box is a trace</text>
+<text x="24" y="79" fill="#8d98b8" font-size="13">session 1</text>
+<rect x="150" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="194" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="238" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="282" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="326" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="370" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="414" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="458" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="502" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="546" y="62" width="34" height="24" rx="5" fill="#1a2136"/>
+<text x="606" y="79" fill="#8d98b8" font-size="12.5">dropped</text>
+<text x="24" y="115" fill="#e6eaf8" font-size="13">session 2</text>
+<rect x="150" y="98" width="34" height="24" rx="5" fill="#38508a"/>
+<rect x="194" y="98" width="34" height="24" rx="5" fill="#38508a"/>
+<rect x="238" y="98" width="34" height="24" rx="5" fill="#38508a"/>
+<rect x="282" y="98" width="34" height="24" rx="5" fill="#38508a"/>
+<rect x="326" y="98" width="34" height="24" rx="5" fill="#38508a"/>
+<rect x="370" y="98" width="34" height="24" rx="5" fill="#38508a"/>
+<rect x="414" y="98" width="34" height="24" rx="5" fill="#4cc2ff"/>
+<rect x="458" y="98" width="34" height="24" rx="5" fill="#38508a"/>
+<rect x="502" y="98" width="34" height="24" rx="5" fill="#38508a"/>
+<rect x="546" y="98" width="34" height="24" rx="5" fill="#38508a"/>
+<text x="606" y="115" fill="#e6eaf8" font-size="12.5">kept: 1 of its 10 traces is sent</text>
+<text x="24" y="151" fill="#8d98b8" font-size="13">session 3</text>
+<rect x="150" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="194" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="238" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="282" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="326" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="370" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="414" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="458" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="502" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="546" y="134" width="34" height="24" rx="5" fill="#1a2136"/>
+<text x="606" y="151" fill="#8d98b8" font-size="12.5">dropped</text>
+<text x="24" y="187" fill="#8d98b8" font-size="13">session 4</text>
+<rect x="150" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="194" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="238" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="282" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="326" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="370" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="414" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="458" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="502" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<rect x="546" y="170" width="34" height="24" rx="5" fill="#1a2136"/>
+<text x="606" y="187" fill="#8d98b8" font-size="12.5">dropped</text>
+<rect x="24" y="220" width="12" height="12" rx="3" fill="#4cc2ff"/>
+<text x="43" y="230" fill="#aab4d0" font-size="12">sent</text>
+<rect x="95" y="220" width="12" height="12" rx="3" fill="#38508a"/>
+<text x="114" y="230" fill="#aab4d0" font-size="12">not sent</text>
+</svg>

@@ -62,24 +62,38 @@ OpenTelemetry still marks `withActiveSpan` as experimental, so a minor release m
 Native code creates spans with `RNOtel.tracer`, which gives you a tracer of OpenTelemetry's [Java](https://opentelemetry.io/docs/languages/java/api/#tracerprovider) or [Swift](https://opentelemetry.io/docs/languages/swift/) API. To put them in the same trace as your JS spans, pass a W3C `traceparent` across your own native module. Parent the native span with `RNOtel.contextFrom(traceparent)`, or return `RNOtel.traceparentOf(span)` to JS to continue from native.
 
 ```ts
-const { traceId, spanId, traceFlags } = span.spanContext();
-MyNative.doWork(`00-${traceId}-${spanId}-${traceFlags.toString(16).padStart(2, '0')}`);
+const uploadPhoto = (uri: string) =>
+  tracer.withActiveSpan('upload-photo', async span => {
+    const { traceId, spanId, traceFlags } = span.spanContext();
+    const flags = traceFlags.toString(16).padStart(2, '0');
+
+    const photo = await PhotoModule.resize(uri, `00-${traceId}-${spanId}-${flags}`);
+    await postPhoto(photo);
+  });
 ```
 
 ```kt
-val span = RNOtel.tracer("my.module")
-    .spanBuilder("native.work")
+val span = RNOtel.tracer("photos")
+    .spanBuilder("resize-photo")
     .setParent(RNOtel.contextFrom(traceparent))
     .startSpan()
+// … resize the photo
+span.end()
 ```
 
 ```swift
-let builder = RNOtel.tracer("my.module").spanBuilder(spanName: "native.work")
+let builder = RNOtel.tracer("photos").spanBuilder(spanName: "resize-photo")
 if let parent = RNOtel.contextFrom(traceparent: traceparent) {
   builder.setParent(parent)
 }
 let span = builder.startSpan()
+// … resize the photo
+span.end()
 ```
+
+With [requests](../instrumentations/network.md) on, all of it is one trace:
+
+![upload-photo in JS, with resize-photo in native code and then a POST request inside it](../images/js-and-native.svg)
 
 ## Known limitations
 

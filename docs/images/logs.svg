@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="240" viewBox="0 0 860 240" role="img" aria-label="A save-order span with a request inside it, and the log record order saved at its end, with its severity and order.id" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="239" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">save-order</text>
+<text x="836" y="34" fill="#8d98b8" font-size="13" text-anchor="end">1 trace</text>
+<path d="M330 58V194" stroke="#1f2740"/>
+<text x="330" y="52" fill="#66718f" font-size="11" text-anchor="middle">0 ms</text>
+<path d="M475 58V194" stroke="#1f2740"/>
+<text x="475" y="52" fill="#66718f" font-size="11" text-anchor="middle">100 ms</text>
+<path d="M620 58V194" stroke="#1f2740"/>
+<text x="620" y="52" fill="#66718f" font-size="11" text-anchor="middle">200 ms</text>
+<path d="M765 58V194" stroke="#1f2740"/>
+<text x="765" y="52" fill="#66718f" font-size="11" text-anchor="middle">300 ms</text>
+<text x="24" y="93" fill="#e6eaf8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13">save-order</text>
+<rect x="330" y="79" width="284" height="18" rx="4" fill="#b48cff"/>
+<text x="622" y="93" fill="#aab4d0" font-size="12">196 ms</text>
+<path d="M30 98V120Q30 126 36 126H42" fill="none" stroke="#3a4568"/>
+<text x="46" y="131" fill="#e6eaf8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13">POST<tspan fill="#8d98b8" dx="8">/orders</tspan></text>
+<rect x="331" y="117" width="284" height="18" rx="4" fill="#4cc2ff"/>
+<text x="624" y="131" fill="#aab4d0" font-size="12">196 ms</text>
+<path d="M30 98V158Q30 164 36 164H42" fill="none" stroke="#3a4568"/>
+<text x="46" y="169" fill="#e6eaf8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13">order saved</text>
+<path d="M614 155l9 9l-9 9l-9 -9z" fill="#ffc857"/>
+<text x="630" y="169" fill="#aab4d0" font-size="12">INFO, order.id = o-123</text>
+<rect x="24" y="210" width="12" height="12" rx="3" fill="#4cc2ff"/>
+<text x="43" y="220" fill="#aab4d0" font-size="12">recorded for you</text>
+<rect x="175" y="210" width="12" height="12" rx="3" fill="#b48cff"/>
+<text x="194" y="220" fill="#aab4d0" font-size="12">your code</text>
+<rect x="279" y="210" width="12" height="12" rx="3" fill="#ffc857"/>
+<text x="298" y="220" fill="#aab4d0" font-size="12">your log</text>
+</svg>

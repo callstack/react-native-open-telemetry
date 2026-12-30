@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="244" viewBox="0 0 860 244" role="img" aria-label="A counter that gets 3, 2 and 4 in three minutes: cumulative exports 3, 5 and 9, delta exports 3, 2 and 4" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="243" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">cart.adds: 3 adds, then 2, then 4</text>
+<text x="24" y="64" fill="#f2f5ff" font-size="13" font-weight="600">Cumulative (default)</text>
+<text x="24" y="84" fill="#8d98b8" font-size="12">the total since launch</text>
+<rect x="28" y="171" width="46" height="33" rx="4" fill="#4cc2ff"/>
+<text x="51" y="165" fill="#e6eaf8" font-size="13" text-anchor="middle">3</text>
+<text x="51" y="224" fill="#66718f" font-size="11" text-anchor="middle">min 1</text>
+<rect x="98" y="149" width="46" height="55" rx="4" fill="#4cc2ff"/>
+<text x="121" y="143" fill="#e6eaf8" font-size="13" text-anchor="middle">5</text>
+<text x="121" y="224" fill="#66718f" font-size="11" text-anchor="middle">min 2</text>
+<rect x="168" y="105" width="46" height="99" rx="4" fill="#4cc2ff"/>
+<text x="191" y="99" fill="#e6eaf8" font-size="13" text-anchor="middle">9</text>
+<text x="191" y="224" fill="#66718f" font-size="11" text-anchor="middle">min 3</text>
+<text x="434" y="64" fill="#f2f5ff" font-size="13" font-weight="600">Delta</text>
+<text x="434" y="84" fill="#8d98b8" font-size="12">what was added since the last export</text>
+<rect x="438" y="171" width="46" height="33" rx="4" fill="#b48cff"/>
+<text x="461" y="165" fill="#e6eaf8" font-size="13" text-anchor="middle">3</text>
+<text x="461" y="224" fill="#66718f" font-size="11" text-anchor="middle">min 1</text>
+<rect x="508" y="182" width="46" height="22" rx="4" fill="#b48cff"/>
+<text x="531" y="176" fill="#e6eaf8" font-size="13" text-anchor="middle">2</text>
+<text x="531" y="224" fill="#66718f" font-size="11" text-anchor="middle">min 2</text>
+<rect x="578" y="160" width="46" height="44" rx="4" fill="#b48cff"/>
+<text x="601" y="154" fill="#e6eaf8" font-size="13" text-anchor="middle">4</text>
+<text x="601" y="224" fill="#66718f" font-size="11" text-anchor="middle">min 3</text>
+</svg>

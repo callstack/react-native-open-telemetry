@@ -8,8 +8,31 @@ import { UserActionInstrumentation } from 'react-native-open-telemetry/user-acti
 
 startReactNativeSdk({
   instrumentations: [new UserActionInstrumentation()],
+  // … serviceName and exportConfig
 });
 ```
+
+```tsx
+// OrderRow.tsx
+import { Pressable, Text } from 'react-native';
+import { archiveOrder, reorder, type Order } from './orders';
+
+export function OrderRow({ order }: { order: Order }) {
+  return (
+    <Pressable
+      accessibilityLabel="Order"
+      onPress={() => reorder(order)}
+      onLongPress={() => archiveOrder(order)}
+    >
+      <Text>{order.title}</Text>
+    </Pressable>
+  );
+}
+```
+
+With [requests](network.md) on too, a press and a long press each give a trace with the request its handler made:
+
+![Two traces: app.widget.click on Order with a POST request inside it, and app.widget.longpress on Order with a DELETE request inside it](../images/presses.svg)
 
 The `app.widget.click` span starts when the finger leaves the screen, `app.widget.longpress` when the hold completes. Both end when the handler returns, so they also show how long a busy JS thread kept the user waiting. Work that the handler awaits is in its child spans. When the handler throws, the span has the status `ERROR`. An `async` handler rejects after its span has ended, so that span keeps its status.
 

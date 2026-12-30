@@ -37,13 +37,17 @@ startReactNativeSdk({
 
 `session.id` is an uppercase UUID on every platform. OpenTelemetry's own tools can read the same session: on Android pass `RNOtel.sessionProvider` (opentelemetry-android's `SessionProvider`); on iOS it is registered with opentelemetry-swift's `SessionManagerProvider`, which its `SessionSpanProcessor` and `SessionLogRecordProcessor` use by default.
 
+![A session starts when the app opens. After 16 minutes in the background it ends, and a new one starts that names it in session.previous_id](../images/sessions.svg)
+
 **To count sessions**, list `SessionInstrumentation` and set a `logs` url. Every new session then sends a [`session.start`](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/session.md) event, so the number of sessions is the number of these events. When a session is replaced while the app runs, `session.end` is sent for it first, and the new `session.start` names it in `session.previous_id`.
 
 ```ts
+import { startReactNativeSdk } from 'react-native-open-telemetry';
 import { SessionInstrumentation } from 'react-native-open-telemetry/session';
 
 startReactNativeSdk({
   instrumentations: [new SessionInstrumentation()],
+  // … serviceName and exportConfig
 });
 ```
 

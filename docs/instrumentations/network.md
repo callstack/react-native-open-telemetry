@@ -2,6 +2,24 @@
 
 `NetworkInstrumentation` records a client span per request and adds trace headers to it.
 
+```ts
+import { startReactNativeSdk } from 'react-native-open-telemetry';
+import { NetworkInstrumentation } from 'react-native-open-telemetry/network';
+
+startReactNativeSdk({
+  instrumentations: [new NetworkInstrumentation()],
+  // … serviceName and exportConfig
+});
+
+fetch('https://api.my-app.com/orders');
+```
+
+When your server uses OpenTelemetry too, its work joins the same trace. On web, first list a server on another origin in [`propagateTraceHeaderCorsUrls`](#choose-which-requests-are-traced).
+
+![A GET request to /orders as a span with its method, URL and status code, and the span of the server that handled it inside](../images/requests.svg)
+
+## Choose which requests are traced
+
 * **`ignoreUrls`**: requests to these URLs create no span and carry no trace headers.
 * **`propagateTraceHeaderCorsUrls`**: only these URLs receive the trace headers, which are `traceparent`, and `baggage` when your code has set some. Without this list, on Android and iOS every URL receives them: list your own servers to keep trace IDs away from third parties. On web, the page's own origin always receives them, and any other URL only when listed.
 
@@ -29,6 +47,8 @@ startReactNativeSdk({
 ```
 
 An entry must match the whole URL, and `*` stands for any characters, `/` included. The export URLs are never traced.
+
+## Send data with your requests
 
 **Baggage** is data your servers receive with each request, such as a tenant. Set it with OpenTelemetry's [Baggage API](https://opentelemetry.io/docs/concepts/signals/baggage/):
 

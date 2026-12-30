@@ -2,6 +2,8 @@
 
 In a release build on Android and iOS, a JS stack trace has addresses in the bundle instead of files and lines: `parsePrice (address at index.android.bundle:1:624487)`. The source map of that exact bundle turns it into `price.ts:6`. Give each bundle an ID, and every error tells you which source map to use.
 
+![A stack trace with bundle addresses, and the same one with file names and line numbers](images/stack-traces.svg)
+
 **1. Give the bundle an ID.** Run this before every release build and every over-the-air update:
 
 ```sh

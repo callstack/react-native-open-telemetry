@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="204" viewBox="0 0 860 204" role="img" aria-label="Native code records from launch, JS only once the user agrees, and both stop when the user withdraws" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="203" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">Native code records what you listed there, JS waits for the answer</text>
+<text x="24" y="79" fill="#aab4d0" font-size="13">native code</text>
+<path d="M150 74H836" stroke="#1f2740"/>
+<rect x="150" y="60" width="494" height="28" rx="6" fill="#4cc2ff"/>
+<text x="397" y="79" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">recording</text>
+<text x="24" y="123" fill="#aab4d0" font-size="13">JS</text>
+<path d="M150 118H836" stroke="#1f2740"/>
+<rect x="356" y="104" width="288" height="28" rx="6" fill="#b48cff"/>
+<text x="500" y="123" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">recording</text>
+<text x="24" y="167" fill="#aab4d0" font-size="13">user</text>
+<path d="M150 162H836" stroke="#1f2740"/>
+<path d="M356 153l9 9l-9 9l-9 -9z" fill="#5ad19a" stroke="#0d1220" stroke-width="1.5"/>
+<text x="370" y="167" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">agrees</text>
+<path d="M644 153l9 9l-9 9l-9 -9z" fill="#ff6b7d" stroke="#0d1220" stroke-width="1.5"/>
+<text x="658" y="167" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">withdraws: shutdown()</text>
+</svg>

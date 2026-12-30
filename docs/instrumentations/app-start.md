@@ -31,11 +31,9 @@ Only the first call after the SDK has started counts, also when the JS reloads (
 | `js.bundle` (Android and iOS) | React Native starts running your JS bundle | its top-level code has run once, **before** React renders anything | `markAppReady()` |
 | `app.ready`, the total | the process starts | you call `markAppReady()` | `markAppReady()` |
 
-```
-app.start   ████████████████                 native, automatic
-js.bundle                  ██████████        your JS loads
-app.ready   ██████████████████████████████   the whole wait
-```
+![app.start covers the native start, js.bundle the loading of your JS, and app.ready the whole wait until you call markAppReady](../images/app-start.svg)
+
+On iOS, `app.start` also has child spans for its own phases, which this picture leaves out.
 
 For the native spans, [start the SDK in native code](../setup.md#start-in-native-code-recommended) and list `AppStartInstrumentation` there.
 

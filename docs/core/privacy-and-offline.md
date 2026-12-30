@@ -15,6 +15,8 @@ const onAgree = () => {
 const onWithdraw = () => sdk?.shutdown();
 ```
 
+![Native code records from launch, JS only once the user agrees, and both stop when the user withdraws](../images/consent.svg)
+
 **Native collects and sends what you listed there before the user answers**, and keeps doing so if they decline. With every native instrumentation on, that is:
 
 * how long the app took to start, and when it goes to the background and comes back
@@ -63,6 +65,8 @@ startReactNativeSdk({
   },
 });
 ```
+
+![Telemetry recorded without a connection is stored on the device and sent when the connection is back](../images/offline.svg)
 
 Each signal keeps about 10 MB for up to 18 hours, unencrypted in the app's cache folder: once it holds more, a new batch (4 MB at most) replaces the oldest. Android can hold more for a while, because each new batch removes only one old one. What cannot be stored, for example on a full disk, is sent directly, and lost if that fails. Starting the SDK with `diskBuffering` off deletes what earlier launches stored, crash reports included, without sending it; from JS, this needs an export `url`.
 

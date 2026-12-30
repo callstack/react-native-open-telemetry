@@ -3,14 +3,19 @@
 `RenderProfiler` measures React renders with React itself. Each commit that renders a profiled subtree is one `app.component.render` span, `app.component.phase` is `mount` or `update`, and `app.component.changed_props` lists the keys of the wrapped element whose values changed (`app.component.name` only when you pass `name`).
 
 ```tsx
-import { RenderProfiler } from 'react-native-open-telemetry/render';
-import { RenderInstrumentation } from 'react-native-open-telemetry/render';
+import { startReactNativeSdk } from 'react-native-open-telemetry';
+import {
+  RenderInstrumentation,
+  RenderProfiler,
+} from 'react-native-open-telemetry/render';
+import { OrderList, type Order } from './orders';
 
 startReactNativeSdk({
   instrumentations: [new RenderInstrumentation()],
+  // … serviceName and exportConfig
 });
 
-function Checkout() {
+function Checkout({ items }: { items: Order[] }) {
   return (
     <RenderProfiler name="Checkout">
       <OrderList items={items} />
@@ -18,6 +23,10 @@ function Checkout() {
   );
 }
 ```
+
+With [presses](user-actions.md) on too, a press that changes `items` gives this trace:
+
+![A press on Add, with an app.component.render span for Checkout: an update because items changed](../images/renders.svg)
 
 Render spans parent through the ambient context: a render caused by a traced press nests under the press span. Renders whose context was lost, such as state set after an `await`, become roots of their own trace.
 

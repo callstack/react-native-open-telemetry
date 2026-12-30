@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="170" viewBox="0 0 860 170" role="img" aria-label="A log record with an email address goes in, and leaves the device with user.email set to [redacted]" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="169" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">redactEmail</text>
+<rect x="24" y="54" width="386" height="96" rx="8" fill="#131a2e" stroke="#2a3350"/>
+<text x="40" y="78" fill="#8d98b8" font-size="12">In your app</text>
+<text x="40" y="104" fill="#e6eaf8" font-size="12.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">body        = signed in</text>
+<text x="40" y="128" fill="#ff6b7d" font-size="12.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">user.email  = ada@example.com</text>
+<rect x="450" y="54" width="386" height="96" rx="8" fill="#131a2e" stroke="#2a3350"/>
+<text x="466" y="78" fill="#8d98b8" font-size="12">Sent</text>
+<text x="466" y="104" fill="#e6eaf8" font-size="12.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">body        = signed in</text>
+<text x="466" y="128" fill="#5ad19a" font-size="12.5" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">user.email  = [redacted]</text>
+<path d="M420 102h18m-6 -6l6 6l-6 6" fill="none" stroke="#8d98b8" stroke-width="2"/>
+</svg>

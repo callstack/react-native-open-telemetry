@@ -35,6 +35,10 @@ startReactNativeSdk({
 });
 ```
 
+For example, with one session in four and one trace in ten:
+
+![Four sessions with ten traces each. One session is kept, and one of its traces is sent](../images/sampling.svg)
+
 With the ratios, child spans always follow their parent, across JS and native, so a trace that is open when the session changes is kept or dropped as a whole. On iOS, `traceRatio` always keeps a new native trace that links to a sampled span (opentelemetry-swift's own rule).
 
 To drop spans that JS starts by name or by the attributes they start with, pass an OpenTelemetry [sampler](https://opentelemetry.io/docs/specs/otel/trace/sdk/#sampler):
@@ -108,6 +112,8 @@ startReactNativeSdk({
   ],
 });
 ```
+
+![A log record with an email address goes in, and leaves the device with user.email set to [redacted]](../images/redaction.svg)
 
 To drop logs or errors, pass a function instead of a list. It gets the SDK's own exporting processor, which you wrap in a `FilteringLogRecordProcessor`. Return `true` to keep a record:
 

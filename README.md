@@ -69,6 +69,8 @@ A press on **Pay** gives you this:
 
 **The core is OpenTelemetry itself.** We ship its SDKs for [JS](https://github.com/open-telemetry/opentelemetry-js), [Java and Kotlin](https://github.com/open-telemetry/opentelemetry-java) and [Swift](https://github.com/open-telemetry/opentelemetry-swift), and connect them so one trace can run through JS and native code. You use OpenTelemetry's own API, so [its docs](https://opentelemetry.io/docs/) apply here too:
 
+![Your code and the instrumentations send traces, metrics and logs to the OpenTelemetry SDKs for JS, Java and Swift, which send them to any backend over OTLP](docs/images/layers.svg)
+
 - [Traces](docs/core/traces.md)
 - [Metrics](docs/core/metrics.md)
 - [Logs](docs/core/logs.md)

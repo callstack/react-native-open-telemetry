@@ -14,6 +14,7 @@ import { NavigationInstrumentation } from 'react-native-open-telemetry/navigatio
 export const navigation = new NavigationInstrumentation();
 startReactNativeSdk({
   instrumentations: [navigation],
+  // … serviceName and exportConfig
 });
 ```
 
@@ -57,6 +58,10 @@ export default function Layout() {
 ```
 
 From SDK 58, Expo Router reports when a navigation started only through this experimental integration. Without it, navigation spans have no duration.
+
+With [presses](user-actions.md) and [requests](network.md) on too, a press that opens a screen with React Navigation gives this trace:
+
+![A press on Open order, with the navigation span to the Details screen and the request that screen made](../images/navigation.svg)
 
 The screen name is the path of route names, never param values: `Details`, `Main/Details`, `users/[id]`.
 
