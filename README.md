@@ -180,15 +180,15 @@ An instrumentation records something for you. **Only the ones you list run**, an
 | --- | --- | --- | --- |
 | [Requests](#network) | `NetworkInstrumentation` from `/network` | [wrap your client](#network) | `NetworkInstrumentation` |
 | [JS errors](#errors) | `ErrorsInstrumentation` from `/errors` | | |
-| [Native crashes](#native-crashes) | `CrashInstrumentation` from `/crash` | `CrashInstrumentation` | `CrashInstrumentation` |
-| [App freezes](#app-freezes) | `AnrInstrumentation` from `/anr` | `AnrInstrumentation` | `AnrInstrumentation` |
-| [Foreground and background](#foreground-and-background) | `LifecycleInstrumentation` from `/lifecycle` | `LifecycleInstrumentation` | `LifecycleInstrumentation` |
+| [Native crashes](#native-crashes) | only if JS starts the SDK: `CrashInstrumentation` from `/crash` | `CrashInstrumentation` | `CrashInstrumentation` |
+| [App freezes](#app-freezes) | only if JS starts the SDK: `AnrInstrumentation` from `/anr` | `AnrInstrumentation` | `AnrInstrumentation` |
+| [Foreground and background](#foreground-and-background) | only if JS starts the SDK: `LifecycleInstrumentation` from `/lifecycle` | `LifecycleInstrumentation` | `LifecycleInstrumentation` |
 | [Native app start](#app-start) | | `AppStartInstrumentation` | `AppStartInstrumentation` |
 | [Navigation](#navigation-optional) | `NavigationInstrumentation` from `/navigation` | | |
 | [Presses](#user-actions-optional) | `UserActionInstrumentation` from `/user-action` | | |
 | [Renders](#render-optional) | `RenderInstrumentation` from `/render` | | |
 
-* **List crashes, freezes and lifecycle events where the SDK starts first.** If you start it in native code, list them there: in JS they are then ignored, with a warning. If only JS starts it, list them in JS. On web they do nothing.
+* **List crashes, freezes and lifecycle events once, where the SDK starts.** That is native code if you call `RNOtel.start`. The JS classes are for apps that don't, such as an Expo app without native code: they only tell native what to run. After a native start they are ignored, with a warning. On web they do nothing.
 * **`NetworkInstrumentation` is separate for JS and native requests.** On iOS, add it in Swift for `URLSession` and in JS for `fetch` and `XMLHttpRequest`. If JS starts the SDK, listing it in JS covers both.
 * **Add your own or someone else's.** JS takes any `Instrumentation` of [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser), and Kotlin any `AndroidInstrumentation` of [opentelemetry-android](https://github.com/open-telemetry/opentelemetry-android). Swift takes types that implement `RNOtelInstrumentation`: a `name`, and an `install()` that runs once the SDK has started and can use `RNOtel.tracer` and `RNOtel.logger`.
 * **In JS, `shutdown()` turns them off.** What you don't import isn't in your bundle.
