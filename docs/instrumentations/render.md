@@ -38,6 +38,22 @@ Debug builds report with no setup. Release builds have React's profiler stripped
 2. Import it first in your entry file: `import '@callstack/inspector';`
 3. Wrap your Metro config: `module.exports = withInspector(config, true);` with `const { withInspector } = require('@callstack/inspector/metro');`
 
+With [Re.Pack](../setup.md#repack), import `@callstack/inspector` right after `react-native-open-telemetry/setup`. In place of step 3, add the second plugin to `rspack.config.mjs`:
+
+```js
+import { rspack } from '@rspack/core';
+
+plugins: [
+  new Repack.RepackPlugin(),
+  new rspack.NormalModuleReplacementPlugin(
+    /implementations\/ReactFabric-prod(\.js)?$/,
+    resource => {
+      resource.request = resource.request.replace('-prod', '-profiling');
+    },
+  ),
+],
+```
+
 Without that setup, release builds report nothing and the SDK warns once at first mount. With it, every render number is a profiling-build number, slightly inflated by the profiling renderer, like React's profiling builds on web. Web release builds have no equivalent yet and stay silent.
 
 ## Built on

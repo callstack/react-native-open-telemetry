@@ -44,6 +44,15 @@ const { withOtel } = require('react-native-open-telemetry/metro');
 module.exports = withOtel(getDefaultConfig(__dirname));
 ```
 
+### Re.Pack
+
+With [Re.Pack](https://re-pack.dev), set `Repack.getResolveOptions({ enablePackageExports: true })` in `rspack.config.mjs`, and import the setup file on the first line of `index.js`. Without the import, spans started after a press opens a screen or runs an effect can lose their parent:
+
+```js
+import 'react-native-open-telemetry/setup';
+import './telemetry';
+```
+
 ### Expo web
 
 Also compile `async` functions in `babel.config.js`, otherwise spans lose their parent after `await`:
