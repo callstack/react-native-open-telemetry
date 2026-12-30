@@ -60,7 +60,7 @@ nesting**, to a collector — on iOS, Android and web.
   experimental 0.301.x (`@opentelemetry/sdk-trace` replaced `sdk-trace-base`/`-web` in 3.0),
   `@opentelemetry/browser-sdk` (lives in `open-telemetry/opentelemetry-browser`, pre-1.0),
   otel-java (stable), opentelemetry-swift 3.0 (a later revision, §4.6.5).
-- Nitro Modules 0.37.x (pre-1.0). Requires Xcode ≥ 27.0 (the opentelemetry-swift dependencies need Swift 6.4), NDK ≥ 27. Pin the supported range
+- Nitro Modules ^0.37.2 (pre-1.0). Requires Xcode ≥ 27.0 (the opentelemetry-swift dependencies need Swift 6.4), NDK ≥ 27. Pin the supported range
   and document it; `react-native-nitro-modules` is a peer dependency the app installs.
 - Bare RN and Expo must both work. Expo config plugins only run in `expo prebuild`, so
   nothing essential may depend on a plugin.

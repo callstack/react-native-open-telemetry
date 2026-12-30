@@ -1,6 +1,6 @@
 # Setup
 
-You need React Native 0.88 or later with the New Architecture and Hermes, Xcode 27 or later, and Android minSdk 26.
+You need React Native 0.88 or later with the New Architecture and Hermes, Xcode 27 or later, Android minSdk 26, and `react-native-nitro-modules` 0.37.2 or a later 0.37 release.
 
 ## Install
 
