@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="180" viewBox="0 0 860 180" role="img" aria-label="Version 1.0 crashes and the crash is stored. On the next launch, already version 1.1, it is sent as an app.crash record that still says 1.0" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="179" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">A native crash</text>
+<text x="24" y="79" fill="#aab4d0" font-size="13">version 1.0</text>
+<path d="M150 74H836" stroke="#1f2740"/>
+<rect x="150" y="60" width="261" height="28" rx="6" fill="#4cc2ff"/>
+<text x="280" y="79" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">first launch</text>
+<path d="M411 65l9 9l-9 9l-9 -9z" fill="#ff6b7d" stroke="#0d1220" stroke-width="1.5"/>
+<text x="425" y="79" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">crash, stored on the device</text>
+<text x="24" y="123" fill="#aab4d0" font-size="13">version 1.1</text>
+<path d="M150 118H836" stroke="#1f2740"/>
+<rect x="603" y="104" width="233" height="28" rx="6" fill="#4cc2ff"/>
+<text x="719" y="123" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">next launch</text>
+<path d="M616 109l9 9l-9 9l-9 -9z" fill="#ff6b7d" stroke="#0d1220" stroke-width="1.5"/>
+<text x="24" y="162" fill="#8d98b8" font-size="12.5">Sent on the next launch as app.crash, with the time, session and version (1.0) of the launch that crashed.</text>
+</svg>

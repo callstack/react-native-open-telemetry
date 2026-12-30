@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="244" viewBox="0 0 860 244" role="img" aria-label="A session starts when the app opens. After 16 minutes in the background it ends, and a new one starts that names it in session.previous_id" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="243" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">One user, two sessions</text>
+<text x="24" y="79" fill="#aab4d0" font-size="13">app</text>
+<path d="M150 74H836" stroke="#1f2740"/>
+<rect x="150" y="60" width="233" height="28" rx="6" fill="#4cc2ff"/>
+<text x="267" y="79" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">open</text>
+<rect x="603" y="60" width="233" height="28" rx="6" fill="#4cc2ff"/>
+<text x="719" y="79" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">open</text>
+<text x="24" y="123" fill="#aab4d0" font-size="13">session</text>
+<path d="M150 118H836" stroke="#1f2740"/>
+<rect x="150" y="104" width="453" height="28" rx="6" fill="#38508a"/>
+<rect x="603" y="104" width="233" height="28" rx="6" fill="#b48cff"/>
+<text x="24" y="167" fill="#aab4d0" font-size="13">events</text>
+<path d="M150 162H836" stroke="#1f2740"/>
+<path d="M157 153l9 9l-9 9l-9 -9z" fill="#ffc857" stroke="#0d1220" stroke-width="1.5"/>
+<text x="171" y="167" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">session.start</text>
+<path d="M589 153l9 9l-9 9l-9 -9z" fill="#ff6b7d" stroke="#0d1220" stroke-width="1.5"/>
+<text x="575" y="167" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="end">session.end</text>
+<path d="M610 153l9 9l-9 9l-9 -9z" fill="#ffc857" stroke="#0d1220" stroke-width="1.5"/>
+<text x="624" y="167" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">session.start</text>
+<text x="24" y="206" fill="#8d98b8" font-size="12.5">16 minutes in the background: over the limit of 15, so the next record belongs to a new session.</text>
+<text x="24" y="226" fill="#8d98b8" font-size="12.5">The new session names the old one in session.previous_id.</text>
+</svg>

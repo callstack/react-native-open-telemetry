@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="160" viewBox="0 0 860 160" role="img" aria-label="A timeline of the app: a foreground event when it opens, a background event when the user leaves, and a foreground event when they return" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="159" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">device.app.lifecycle</text>
+<text x="24" y="79" fill="#aab4d0" font-size="13">app</text>
+<path d="M150 74H836" stroke="#1f2740"/>
+<rect x="150" y="60" width="274" height="28" rx="6" fill="#4cc2ff"/>
+<text x="287" y="79" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">open</text>
+<rect x="603" y="60" width="233" height="28" rx="6" fill="#4cc2ff"/>
+<text x="719" y="79" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">open</text>
+<text x="24" y="123" fill="#aab4d0" font-size="13">events</text>
+<path d="M150 118H836" stroke="#1f2740"/>
+<path d="M157 109l9 9l-9 9l-9 -9z" fill="#ffc857" stroke="#0d1220" stroke-width="1.5"/>
+<text x="171" y="123" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">foreground</text>
+<path d="M424 109l9 9l-9 9l-9 -9z" fill="#ffc857" stroke="#0d1220" stroke-width="1.5"/>
+<text x="438" y="123" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">background</text>
+<path d="M610 109l9 9l-9 9l-9 -9z" fill="#ffc857" stroke="#0d1220" stroke-width="1.5"/>
+<text x="624" y="123" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">foreground</text>
+</svg>

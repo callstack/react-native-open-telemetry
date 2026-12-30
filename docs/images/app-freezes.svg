@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="204" viewBox="0 0 860 204" role="img" aria-label="The main thread is stuck for 8 seconds. iOS records it after 5 seconds and sends it right away. Android records it 5 seconds after an unanswered touch and sends it on the next launch" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="203" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">A freeze of 8 seconds</text>
+<text x="24" y="79" fill="#aab4d0" font-size="13">main thread</text>
+<path d="M150 74H836" stroke="#1f2740"/>
+<rect x="205" y="60" width="439" height="28" rx="6" fill="#ff6b7d"/>
+<text x="424" y="79" fill="#0d1220" font-size="12" text-anchor="middle" font-weight="600">stuck</text>
+<text x="24" y="123" fill="#aab4d0" font-size="13">iOS</text>
+<path d="M150 118H836" stroke="#1f2740"/>
+<path d="M479 109l9 9l-9 9l-9 -9z" fill="#ffc857" stroke="#0d1220" stroke-width="1.5"/>
+<text x="493" y="123" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">after 5 s: recorded and sent</text>
+<text x="24" y="167" fill="#aab4d0" font-size="13">Android</text>
+<path d="M150 162H836" stroke="#1f2740"/>
+<path d="M287 153l9 9l-9 9l-9 -9z" fill="#4cc2ff" stroke="#0d1220" stroke-width="1.5"/>
+<text x="301" y="167" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">a touch</text>
+<path d="M562 153l9 9l-9 9l-9 -9z" fill="#ffc857" stroke="#0d1220" stroke-width="1.5"/>
+<text x="576" y="167" fill="#e6eaf8" font-size="12" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" text-anchor="start">after 5 s: sent on next launch</text>
+</svg>

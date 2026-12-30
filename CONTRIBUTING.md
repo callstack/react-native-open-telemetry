@@ -63,6 +63,20 @@ bun run check
 See [tests/README.md](./tests/README.md) for device tests and how to add a test, and
 [this oxlint doc](https://oxc.rs/docs/guide/usage/linter/automatic-fixes.html#automatic-fixes) for automatic fixes.
 
+### See the telemetry of the example app
+
+Run the OpenTelemetry Collector with Jaeger, which shows traces at http://localhost:16686:
+
+```sh
+docker compose -f example/collector/docker-compose.yaml up
+```
+
+Or run the [backends our tests use](example/backends/docker-compose.yaml), which also take logs and metrics: VictoriaLogs, Tempo and Prometheus, with Grafana at http://localhost:3000/explore. [Queries to try](docs/queries.md).
+
+```sh
+docker compose -f example/backends/docker-compose.yaml up
+```
+
 ### Commit message convention
 
 We follow the [conventional commits specification](https://www.conventionalcommits.org/en) for our commit messages:

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="202" viewBox="0 0 860 202" role="img" aria-label="A press on Add, with an app.component.render span for Checkout: an update because items changed" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="201" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">Press on Add</text>
+<text x="836" y="34" fill="#8d98b8" font-size="13" text-anchor="end">1 trace, 41 ms</text>
+<path d="M330 58V156" stroke="#1f2740"/>
+<text x="330" y="52" fill="#66718f" font-size="11" text-anchor="middle">0 ms</text>
+<path d="M475 58V156" stroke="#1f2740"/>
+<text x="475" y="52" fill="#66718f" font-size="11" text-anchor="middle">20 ms</text>
+<path d="M620 58V156" stroke="#1f2740"/>
+<text x="620" y="52" fill="#66718f" font-size="11" text-anchor="middle">40 ms</text>
+<path d="M765 58V156" stroke="#1f2740"/>
+<text x="765" y="52" fill="#66718f" font-size="11" text-anchor="middle">60 ms</text>
+<text x="24" y="93" fill="#e6eaf8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13">app.widget.click<tspan fill="#8d98b8" dx="8">Add</tspan></text>
+<rect x="330" y="79" width="29" height="18" rx="4" fill="#4cc2ff"/>
+<text x="367" y="93" fill="#aab4d0" font-size="12">4 ms</text>
+<path d="M30 98V120Q30 126 36 126H42" fill="none" stroke="#3a4568"/>
+<text x="46" y="131" fill="#e6eaf8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13">app.component.render<tspan fill="#8d98b8" dx="8">Checkout</tspan></text>
+<rect x="381" y="117" width="246" height="18" rx="4" fill="#4cc2ff"/>
+<text x="635" y="131" fill="#aab4d0" font-size="12">34 ms, changed: items</text>
+<rect x="24" y="172" width="12" height="12" rx="3" fill="#4cc2ff"/>
+<text x="43" y="182" fill="#aab4d0" font-size="12">recorded for you</text>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="352" viewBox="0 0 860 352" role="img" aria-label="Your code and the instrumentations send traces, metrics and logs to the OpenTelemetry SDKs for JS, Java and Swift, which send them to any backend over OTLP" font-family="ui-sans-serif,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<rect x=".5" y=".5" width="859" height="351" rx="12" fill="#0d1220" stroke="#2a3350"/>
+<text x="24" y="34" fill="#f2f5ff" font-size="14" font-weight="600">How it fits together</text>
+<rect x="24" y="54" width="396" height="58" rx="8" fill="#131a2e" stroke="#b48cff"/>
+<text x="222" y="79" fill="#e6eaf8" font-size="14" text-anchor="middle" font-weight="600">Your code</text>
+<text x="222" y="98" fill="#8d98b8" font-size="12" text-anchor="middle">spans, metrics and logs you create</text>
+<rect x="440" y="54" width="396" height="58" rx="8" fill="#131a2e" stroke="#4cc2ff"/>
+<text x="638" y="79" fill="#e6eaf8" font-size="14" text-anchor="middle" font-weight="600">Instrumentations</text>
+<text x="638" y="98" fill="#8d98b8" font-size="12" text-anchor="middle">requests, errors, crashes, presses and more</text>
+<path d="M222 120v22m-6 -6l6 6l6 -6" fill="none" stroke="#8d98b8" stroke-width="2"/>
+<path d="M638 120v22m-6 -6l6 6l6 -6" fill="none" stroke="#8d98b8" stroke-width="2"/>
+<rect x="24" y="152" width="812" height="98" rx="8" fill="#131a2e" stroke="#ffc857"/>
+<text x="430" y="178" fill="#e6eaf8" font-size="15" text-anchor="middle" font-weight="600">OpenTelemetry</text>
+<rect x="44" y="192" width="248" height="42" rx="6" fill="#1c2540"/>
+<text x="168" y="218" fill="#e6eaf8" font-size="13" text-anchor="middle">JS SDK</text>
+<rect x="306" y="192" width="248" height="42" rx="6" fill="#1c2540"/>
+<text x="430" y="218" fill="#e6eaf8" font-size="13" text-anchor="middle">Java SDK on Android</text>
+<rect x="568" y="192" width="248" height="42" rx="6" fill="#1c2540"/>
+<text x="692" y="218" fill="#e6eaf8" font-size="13" text-anchor="middle">Swift SDK on iOS</text>
+<path d="M430 258v22m-6 -6l6 6l6 -6" fill="none" stroke="#8d98b8" stroke-width="2"/>
+<text x="450" y="275" fill="#8d98b8" font-size="12">OTLP</text>
+<rect x="24" y="290" width="812" height="44" rx="8" fill="#131a2e" stroke="#5ad19a"/>
+<text x="430" y="317" fill="#e6eaf8" font-size="14" text-anchor="middle" font-weight="600">Any OpenTelemetry backend</text>
+</svg>
