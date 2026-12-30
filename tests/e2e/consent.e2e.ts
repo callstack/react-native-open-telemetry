@@ -1,14 +1,5 @@
-import {existsSync, readdirSync} from 'node:fs';
-import path from 'node:path';
-import type {Device} from '@e2e-dev/mobile';
 import {expect} from 'e2e';
-import {appData, appExit, DUPLICATE_OR_LEFTOVER_MS, expectScenario, inStorage, MOBILE, platformOf, test, wait, withLaunchOptions} from './fixtures';
-
-const storedFiles = (device: Device, target: string) => {
-  if (platformOf(target) === 'android') return inStorage(device, target, 'find . -type f').split('\n').filter(Boolean);
-  const folder = path.join(appData(device, target), 'Library/Caches/opentelemetry');
-  return existsSync(folder) ? readdirSync(folder, {recursive: true, withFileTypes: true}).filter(entry => entry.isFile()).map(entry => entry.name) : [];
-};
+import {appExit, DUPLICATE_OR_LEFTOVER_MS, expectScenario, MOBILE, storedFiles, test, wait, withLaunchOptions} from './fixtures';
 
 test('consent-agreed-later', async ({app, screen, collector, target, device, browser}) => {
   await withLaunchOptions({device, browser}, target, {start: 'later'}, launch =>
