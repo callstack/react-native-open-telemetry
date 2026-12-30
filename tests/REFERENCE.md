@@ -484,7 +484,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `crash-ios-at-launch` | two crashes in a row, the second at launch, keep their own sessions and versions |
 | `crash-ios-next-launch`, `crash-ios-mach`, `crash-ios-signal` | a native crash is one `app.crash` log record on the next launch, with the session and resource of the launch that crashed |
 | `crash-android-changed`, `crash-ios-changed` | a log record processor of the app changes a native crash |
-| `crash-android-poison`, `crash-ios-poison` | a processor of the app that fails on a stored crash doesn't close the app on every launch, and the crash is deleted |
+| `crash-android-poison` | a processor of the app that fails on a stored crash doesn't close the app on every launch, and the crash is deleted |
 | `crash-android-dropped`, `crash-android-cpp-dropped`, `crash-ios-dropped` | a crash the app's filter drops is not sent, and is deleted from the device on the next launch |
 | `freeze-android` | a freeze the app recovered from is one `device.anr` log record on the next launch, with the main thread's stack and the session and resource of the freeze, not of the exit |
 | `freeze-android-ignored` | a freeze in the background, for which Android closes the app, is not reported |

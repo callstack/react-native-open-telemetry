@@ -30,7 +30,7 @@ func installCrashReporter() -> Bool {
   let launches: [Launch] = stored.suffix(config.reportStoreConfiguration.maxReportCount) + [Launch(start: Date(), resource: resource)]
   try? JSONEncoder().encode(launches).write(to: launchesFile, options: .atomic)
 
-  core.receiveUpstreamLogs(CrashProcessor(next: CrashLoopGuard(processor, folder: folder), sessions: sessions, launches: launches))
+  core.receiveUpstreamLogs(CrashProcessor(next: processor, sessions: sessions, launches: launches))
 
   config.installPath = folder.path
   config.userInfoJSON = ["session.id": sessions.current().id]

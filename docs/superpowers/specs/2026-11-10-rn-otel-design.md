@@ -290,8 +290,8 @@ OTel data model.
     it stays on disk until that launch. Filtering at the crash was rejected: a C or C++ crash on Android and every crash on iOS has no log
     record yet, and the app's code would run in a dying process. On Android a filter that waited for the main thread kept the app from
     closing in 8 of 10 crashes, and one that threw lost the crash in 10 of 10. On Android a processor that throws on the
-    next launch loses that crash only. In Swift it closes the app before KSCrash deletes the report, and would do so on every launch, so
-    `CrashLoopGuard` leaves a file (`handling`) while the processors run and skips the stored reports of the launch that finds it.
+    next launch loses that crash only. In Swift nothing can catch a fatal error, such as an unwrapped `nil`: a processor with one on a crash
+    record closes the app on every launch, until the app fixes it.
   - **The package trait:** `Crash` is behind the trait `CrashReporting`. CocoaPods cannot write traits yet, so the core podspec adds
     them to the Pods project. Drop that once [fastlane/Xcodeproj#1049](https://github.com/fastlane/Xcodeproj/pull/1049) is released.
   - **`@_implementationOnly import`:** with a plain import, the adapter pod and the app would need KSCrash's module maps to compile.
@@ -586,8 +586,8 @@ reach the native exporters directly, so no record passes both.
   views with the same aggregation on one metric double its values. The specification says SHOULD for the first two, and the README says how to
   write views that avoid all three. Without views we register one that matches everything. The upstream fix is to use the default only when no
   view matches, `descriptor.name` in the two sum aggregators, and the attribute processor in `MetricDescriptor`'s equality.
-- **App start is sampled once.** JS gets the context of the app start before the span exists, so `AppStartInstrumentation` asks the sampler then, without attributes, and
-  the span takes that answer. A random sampler would otherwise export children without their parent.
+- **App start asks the sampler twice:** when JS needs the context, before the span exists and without its attributes, and when the span starts.
+  `traceRatio` and samplers that go by name answer the same both times.
 - **Exemplars stay off**, and an exponential histogram needs a Kotlin view: opentelemetry-swift keeps that aggregation internal.
 
 The seam config follows the same shape: `SeamConfig` loses `exportUrl`/`exportHeaders` and
@@ -785,9 +785,7 @@ app gets, not how, so they stay and prove the replacement.
 
 | Workaround | Why it is needed | Replace it when | How | Tests |
 | --- | --- | --- | --- | --- |
-| `CrashLoopGuard` (iOS) | KSCrash deletes a report only after our processors ran, and Swift can't catch a trap | reports are deleted before they are handed over | delete the file and pass the log pipeline to `CrashProcessor` directly | `crash-ios-poison` |
 | `ImmediateExport` (Android) | `BatchLogRecordProcessor.forceFlush` succeeds even when the export failed; the specification says it [SHOULD report that](https://opentelemetry.io/docs/specs/otel/logs/sdk/#forceflush-1) | it returns the real result | inside `ImmediateExport.kt`: delete `Delivery`, hand every record to the batch processor and return its `forceFlush`. Rebuilding the record stays | `crash-android-cpp` |
-| `ReservedDecision` (`AppStartInstrumentation`, Android and iOS) | not an upstream bug: JS needs the context of the app start span before upstream creates that span | upstream creates it at launch | delete the class and use the context of that span | `app-start-cold`, `app-start-cold-ios` with a sampler that reads attributes |
 | Second flush and shutdown of the batch processor (`LogPipeline`, Android and iOS) | the SDK flushes and shuts down every processor it knows, but java-contrib's `FilteringLogRecordProcessor` does not pass either on to the one it wraps | it forwards both. On iOS also the order matters: ours goes first | drop `batch` from both methods | `native-settings` on Android; none for the order on iOS |
 
 ## 5. Trace model

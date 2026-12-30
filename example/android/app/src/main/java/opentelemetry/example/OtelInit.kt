@@ -41,7 +41,6 @@ internal fun Application.startOtel() {
     ignoreUrls = listOf("*/echo?ignored")
     testOption("propagate-urls")?.let { propagateTraceHeaderCorsUrls = listOf(it) }
     if (testOption("native-settings") == "on") useNativeSettings()
-    if (testOption("sampler") == "no-cold-start") sampler = samplerOf { _, attributes -> attributes.get(stringKey("start.type")) != "cold" }
     if (testOption("native-limits") == "on") useNativeLimits()
     session { sampleRatio = testOption("session-sample-ratio")?.toDouble() ?: 1.0 }
     diskBuffering { enabled = testOption("disk-buffering") != "off" }
@@ -63,15 +62,13 @@ internal fun Application.startOtel() {
   RNOtel.tracer("opentelemetry.example")
 }
 
-private fun samplerOf(isKept: (name: String, attributes: Attributes) -> Boolean) = object : Sampler {
-  override fun shouldSample(c: Context, traceId: String, name: String, kind: SpanKind, attributes: Attributes, links: List<LinkData>) =
-    if (isKept(name, attributes)) SamplingResult.recordAndSample() else SamplingResult.drop()
-
-  override fun getDescription() = "TestSampler"
-}
-
 private fun RNOtelConfig.useNativeSettings() {
-  sampler = samplerOf { name, _ -> name != "noise" }
+  sampler = object : Sampler {
+    override fun shouldSample(c: Context, traceId: String, name: String, kind: SpanKind, attributes: Attributes, links: List<LinkData>) =
+      if (name == "noise") SamplingResult.drop() else SamplingResult.recordAndSample()
+
+    override fun getDescription() = "DropNoise"
+  }
   spanProcessors = listOf(object : SpanProcessor {
     override fun onStart(context: Context, span: ReadWriteSpan) {
       span.setAttribute("processed", true)

@@ -21,10 +21,7 @@ import io.opentelemetry.api.trace.Tracer
 import io.opentelemetry.api.trace.TracerProvider
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.trace.IdGenerator
-import io.opentelemetry.sdk.trace.data.LinkData
-import io.opentelemetry.sdk.trace.samplers.Sampler
 import io.opentelemetry.sdk.trace.samplers.SamplingDecision
-import io.opentelemetry.sdk.trace.samplers.SamplingResult
 import java.util.concurrent.atomic.AtomicReference
 import io.opentelemetry.context.Context as OtelContext
 
@@ -40,35 +37,19 @@ private class ReservedIds(private val ids: IdGenerator) : IdGenerator {
   override fun generateSpanId() = nextSpanId.getAndSet(null) ?: ids.generateSpanId()
 }
 
-private class ReservedDecision(private val sampler: Sampler, private val reservedTraceId: String) : Sampler by sampler {
-  val result: SamplingResult by lazy {
-    sampler.shouldSample(OtelContext.root(), reservedTraceId, APP_START, SpanKind.INTERNAL, Attributes.empty(), emptyList())
-  }
-
-  override fun shouldSample(
-    parentContext: OtelContext,
-    traceId: String,
-    name: String,
-    spanKind: SpanKind,
-    attributes: Attributes,
-    parentLinks: List<LinkData>,
-  ) = if (traceId == reservedTraceId && name == APP_START) result
-    else sampler.shouldSample(parentContext, traceId, name, spanKind, attributes, parentLinks)
-}
-
 class AppStartInstrumentation : AndroidInstrumentation {
   override val name = "app-start"
 
   override fun install(context: Context, openTelemetryRum: OpenTelemetryRum) {
     val core = openTelemetryRum.core
     val ids = ReservedIds(if (core.testMode) SequentialIds("0d") else IdGenerator.random())
-    val sampler = ReservedDecision(core.sampler, ids.traceId)
-    val tracerProvider = core.tracerProviderBuilder().setIdGenerator(ids).setSampler(sampler).build()
+    val tracerProvider = core.tracerProviderBuilder().setIdGenerator(ids).build()
     val coldStartMissed = core.startedInBackground || ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     var coldStart = OpenTelemetry.noop()
     if (!coldStartMissed) {
       coldStart = OpenTelemetrySdk.builder().setTracerProvider(tracerProvider).build()
-      val flags = if (sampler.result.decision == SamplingDecision.RECORD_AND_SAMPLE) TraceFlags.getSampled() else TraceFlags.getDefault()
+      val decision = core.sampler.shouldSample(OtelContext.root(), ids.traceId, APP_START, SpanKind.INTERNAL, Attributes.empty(), emptyList()).decision
+      val flags = if (decision == SamplingDecision.RECORD_AND_SAMPLE) TraceFlags.getSampled() else TraceFlags.getDefault()
       spanContext = SpanContext.create(ids.traceId, ids.spanId, flags, TraceState.getDefault())
     }
     val kept = tracerProvider.get(LIFECYCLE_SCOPE)

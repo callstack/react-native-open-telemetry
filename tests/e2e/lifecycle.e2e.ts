@@ -1,5 +1,5 @@
 import {expect} from 'e2e';
-import {away, expectScenario, goAwayAndBack, MOBILE, test, withLaunchOptions} from './fixtures';
+import {away, expectScenario, goAwayAndBack, MOBILE, test} from './fixtures';
 
 test('lifecycle-background-foreground', {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
   await expectScenario('lifecycle-background-foreground', target, {app, screen, collector}, {
@@ -12,11 +12,9 @@ test('lifecycle-background-foreground', {platforms: MOBILE}, async ({app, screen
 });
 
 for (const name of ['app-start-cold', 'app-start-cold-ios'])
-  for (const [title, options] of [[name, {}], [`${name} with a sampler that reads attributes`, {sampler: 'no-cold-start'}]] as const)
-    test(title, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
-      await withLaunchOptions({device}, target, options, launch =>
-        expectScenario(name, target, {app, screen, collector}, {launch, afterTap: () => goAwayAndBack(device, screen, target)}));
-    });
+  test(name, {platforms: MOBILE}, async ({app, screen, collector, device, target}) => {
+    await expectScenario(name, target, {app, screen, collector}, {afterTap: () => goAwayAndBack(device, screen, target)});
+  });
 
 test('app-start-cold-js-init', {platforms: MOBILE}, async ({app, screen, collector, target}) => {
   await expectScenario('app-start-cold-js-init', target, {app, screen, collector}, {

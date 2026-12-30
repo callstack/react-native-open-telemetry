@@ -24,7 +24,6 @@ func startOtel() {
     c.ignoreUrls = ["*/echo?ignored"]
     if let url = testOption("propagate-urls") { c.propagateTraceHeaderCorsUrls = [url] }
     if testOption("native-settings") == "on" { useNativeSettings(c) }
-    if testOption("sampler") == "no-cold-start" { c.sampler = TestSampler { _, attributes in !attributes.keys.contains { $0.hasPrefix("app.start.") } } }
     if testOption("native-limits") == "on" { useNativeLimits(c) }
     c.session = .init(sampleRatio: testOption("session-sample-ratio").flatMap(Double.init) ?? 1)
     c.diskBuffering = .init(enabled: testOption("disk-buffering") != "off")
@@ -47,7 +46,7 @@ func startOtel() {
 }
 
 private func useNativeSettings(_ c: RNOtelConfig) {
-  c.sampler = TestSampler { name, _ in name != "noise" }
+  c.sampler = DropNoise()
   c.spanProcessors = [MarkSpans()]
   c.logRecordProcessors = { sdkProcessor in
     [MarkLogs(next: FilteringLogRecordProcessor(sdkProcessor) { $0.body != .string("noise") && !"\($0.attributes["exception.message"]?.description ?? "")".contains("noise") })]
@@ -68,14 +67,12 @@ private func useNativeLimits(_ c: RNOtelConfig) {
   c.logRecordLimits = LogLimits(maxAttributeLength: 40)
 }
 
-private final class TestSampler: Sampler {
-  let description = "TestSampler"
-  private let isKept: (_ name: String, _ attributes: [String: AttributeValue]) -> Bool
-  init(isKept: @escaping (_ name: String, _ attributes: [String: AttributeValue]) -> Bool) { self.isKept = isKept }
+private final class DropNoise: Sampler {
+  let description = "DropNoise"
 
   func shouldSample(parentContext: SpanContext?, traceId: TraceId, name: String, kind: SpanKind, attributes: [String: AttributeValue],
                     parentLinks: [SpanData.Link]) -> any Decision {
-    (isKept(name, attributes) ? Samplers.alwaysOn : Samplers.alwaysOff)
+    (name == "noise" ? Samplers.alwaysOff : Samplers.alwaysOn)
       .shouldSample(parentContext: parentContext, traceId: traceId, name: name, kind: kind, attributes: attributes, parentLinks: parentLinks)
   }
 }
@@ -93,7 +90,6 @@ private struct MarkLogs: LogRecordProcessor {
   let next: any LogRecordProcessor
 
   func onEmit(logRecord: ReadableLogRecord) {
-    if "\(logRecord.attributes["exception.message"]?.description ?? "")".contains("poison") { fatalError("poison") }
     var record = logRecord
     record.setAttribute(key: "processed", value: "yes")
     next.onEmit(logRecord: record)
