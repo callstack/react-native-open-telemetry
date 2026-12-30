@@ -32,13 +32,13 @@
         "oxlint": "^1.95.0",
         "protobufjs": "^8.8.1",
         "react-native-builder-bob": "^0.40.6",
-        "react-native-nitro-modules": "~0.37.0",
+        "react-native-nitro-modules": "^0.37.2",
         "typescript": "^5.8.3",
       },
       "peerDependencies": {
         "@opentelemetry/api": "^1.10.0",
         "react-native": ">=0.88",
-        "react-native-nitro-modules": "~0.37.0",
+        "react-native-nitro-modules": "^0.37.2",
         "react-native-web": ">=0.21",
       },
       "optionalPeers": [

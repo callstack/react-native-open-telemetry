@@ -1,13 +1,13 @@
 # Setup
 
-You need React Native 0.88 or later with the New Architecture and Hermes, Xcode 27 or later, and Android minSdk 26.
+You need React Native 0.88 or later with the New Architecture and Hermes, Xcode 27 or later, Android minSdk 26, and `react-native-nitro-modules` 0.37.2 or a later 0.37 release.
 
 ## Install
 
 v1 isn't on npm yet: until it is, this command installs 0.2.0.
 
 ```sh
-npm install react-native-open-telemetry react-native-nitro-modules @opentelemetry/api
+npm install react-native-open-telemetry "react-native-nitro-modules@^0.37.2" @opentelemetry/api
 ```
 
 ### iOS pod
