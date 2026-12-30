@@ -12,7 +12,7 @@ for (const name of ['crash-android-next-launch', 'crash-android-after-js-error',
         await appExit(device, target);
         if (platformOf(target) === 'android' && name !== 'crash-android-cpp') inStorage(device, target, `cd instrumentation/crashes && mv * ${STORED_IN_1970}`);
         if (name === 'crash-android-cpp') {
-          await collector.refuse(503, Infinity);
+          await collector.refuse(500, Infinity);
           inStorage(device, target, 'rm -rf logs && touch logs');
           await relaunchAsNewVersion(app, device, target);
           await wait(DUPLICATE_OR_LEFTOVER_MS);
