@@ -342,8 +342,8 @@ The bare app renders `ScenariosScreen` inside a React Navigation native stack, t
 only whether they lasted. The unit tests in `NavigationInstrumentation.test.ts` check exact durations.
 
 The scenarios navigate from a task (`setTimeout`), as a press does. From inside an effect, React renders the new screen
-before the tracker's microtask runs, so with React Navigation `details.mounted` would carry the previous screen (README,
-known limitations; seen on android-bare).
+before the tracker's microtask runs, so with React Navigation `details.mounted` would carry the previous screen ([known
+limitations](../docs/instrumentations/navigation.md#known-limitations); seen on android-bare).
 
 ## Presses
 

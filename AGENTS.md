@@ -63,7 +63,7 @@ The author reads these. A PR and a hand-back name the changed ones first, with w
 
 - **Public API:** what the `exports` in `package.json` lead to, `src/sdk/config.ts`, `src/native/Otel.nitro.ts`,
   the `RNOtel` and `RNOtelConfig` files (Kotlin and Swift), `metro/index.js`, `app.plugin.js`.
-- **`README.md`.**
+- **`README.md` and `docs/`.** A PR that changes a feature updates its page.
 - **Where we depend on others:** new dependencies, `patches/`, `src/context/patch.ts`, and code that wraps React Native's internals.
 - **Expected files** (`tests/expected/`), new or changed.
 

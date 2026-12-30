@@ -26,5 +26,5 @@ Not covered:
 
 - [ ] Every command that AGENTS.md lists for this change passes
 - [ ] Each new test fails when the code it covers is broken
-- [ ] The README matches the change
+- [ ] The README and the pages in `docs/` match the change
 - [ ] A fresh agent reviewed it, and what it confirmed is fixed
