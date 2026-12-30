@@ -778,17 +778,17 @@ pipeline errors already use (§4.3): one `handOffLogs` call per record on mobile
 - **Times are upstream's.** otel-java leaves `timeUnixNano` empty unless the app sets it, which the data model allows, and backends
   then read `observedTimeUnixNano`. JS and Swift fill in both.
 
-### 4.9 Workarounds for upstream gaps
+### 4.9 Workarounds to replace later
 
 Each one is a single class or method with one place that uses it, so it can be replaced without touching the rest. The tests describe what the
 app gets, not how, so they stay and prove the replacement.
 
-| Workaround | Upstream gap | Replace it when | How | Tests |
+| Workaround | Why it is needed | Replace it when | How | Tests |
 | --- | --- | --- | --- | --- |
 | `CrashLoopGuard` (iOS) | KSCrash deletes a report only after our processors ran, and Swift can't catch a trap | reports are deleted before they are handed over | delete the file and pass the log pipeline to `CrashProcessor` directly | `crash-ios-poison` |
-| `ImmediateExport` (Android) | `BatchLogRecordProcessor.forceFlush` succeeds even when the export failed | it returns the real result | inside `ImmediateExport.kt`: delete `Delivery`, hand every record to the batch processor and return its `forceFlush`. Rebuilding the record stays | `crash-android-cpp` |
-| `ReservedDecision` (`AppStartInstrumentation`, Android and iOS) | the app start span is created after JS needs its context | upstream creates it at launch | delete the class and use the context of that span | `app-start-cold`, `app-start-cold-ios` with a sampler that reads attributes |
-| Second flush and shutdown of the batch processor (`LogPipeline`, Android and iOS) | java-contrib's `FilteringLogRecordProcessor` forwards neither | it forwards both. On iOS also the order matters: ours goes first | drop `batch` from both methods | `native-settings` on Android; none for the order on iOS |
+| `ImmediateExport` (Android) | `BatchLogRecordProcessor.forceFlush` succeeds even when the export failed; the specification says it [SHOULD report that](https://opentelemetry.io/docs/specs/otel/logs/sdk/#forceflush-1) | it returns the real result | inside `ImmediateExport.kt`: delete `Delivery`, hand every record to the batch processor and return its `forceFlush`. Rebuilding the record stays | `crash-android-cpp` |
+| `ReservedDecision` (`AppStartInstrumentation`, Android and iOS) | not an upstream bug: JS needs the context of the app start span before upstream creates that span | upstream creates it at launch | delete the class and use the context of that span | `app-start-cold`, `app-start-cold-ios` with a sampler that reads attributes |
+| Second flush and shutdown of the batch processor (`LogPipeline`, Android and iOS) | the SDK flushes and shuts down every processor it knows, but java-contrib's `FilteringLogRecordProcessor` does not pass either on to the one it wraps | it forwards both. On iOS also the order matters: ours goes first | drop `batch` from both methods | `native-settings` on Android; none for the order on iOS |
 
 ## 5. Trace model
 
