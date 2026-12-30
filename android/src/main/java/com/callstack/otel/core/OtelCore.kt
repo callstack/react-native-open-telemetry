@@ -144,15 +144,17 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
   }
 
-  private val logProcessor = logExporter?.let {
-    BatchLogRecordProcessor.builder(it)
+  private val logPipeline = logExporter?.let {
+    val batch = BatchLogRecordProcessor.builder(it)
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
+    LogPipeline(batch, it, config.logRecordLimits, config.logRecordProcessors)
   }
 
   private val jsMetrics = JsMetrics()
 
   val meterProvider: SdkMeterProvider? = metricExporter?.let {
     SdkMeterProvider.builder().setResource(resource).setExemplarFilter(ExemplarFilter.alwaysOff())
+      .apply { config.views.forEach { (selector, view) -> registerView(selector, view) } }
       .registerMetricProducer(jsMetrics)
       .registerMetricReader(
         PeriodicMetricReader.builder(it).setInternalTelemetryVersion(InternalTelemetryVersion.LEGACY)
@@ -168,8 +170,8 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
 
-  val loggerProvider: SdkLoggerProvider? = logProcessor?.let {
-    SdkLoggerProvider.builder().setResource(resource)
+  val loggerProvider: SdkLoggerProvider? = logPipeline?.let {
+    SdkLoggerProvider.builder().setResource(resource).setLogLimits { config.logRecordLimits }
       .addLogRecordProcessor { _, record ->
         val stamps = GlobalAttributes.current.toBuilder()
         if (record.getAttribute(SESSION_ID) == null) stamps.putAll(sessions.current().attributes)
@@ -178,14 +180,18 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
       .addLogRecordProcessor(it).build()
   }
 
-  val sampler: Sampler = Sampler.parentBased(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio)))
+  val sampler: Sampler = Sampler.parentBasedBuilder(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio), config.sampler))
+    .setLocalParentSampled(config.sampler)
+    .setRemoteParentSampled(config.sampler)
+    .build()
 
   fun tracerProviderBuilder() = SdkTracerProvider.builder()
     .setResource(resource)
     .setSampler(sampler)
+    .setSpanLimits(config.spanLimits)
     .addSpanProcessor(GlobalAttributes)
     .addSpanProcessor(sessions)
-    .apply { bsp?.let(::addSpanProcessor) }
+    .apply { (config.spanProcessors + listOfNotNull(bsp)).forEach(::addSpanProcessor) }
 
   val tracerProvider: SdkTracerProvider = tracerProviderBuilder()
     .apply { if (testMode) setIdGenerator(SequentialIds("0b")) }
@@ -201,7 +207,7 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
   }
 
   fun handOffLogs(logs: Array<SeamLog>) {
-    logProcessor?.let { for (log in logs) it.onEmit(Context.root(), JsLogRecord(log, resource)) }
+    logPipeline?.batch?.let { for (log in logs) it.onEmit(Context.root(), JsLogRecord(log, resource)) }
   }
 
   fun handOffMetrics(metrics: Array<SeamScopeMetrics>) {
@@ -210,10 +216,10 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, testMode: Boo
     provider.forceFlush()
   }
 
-  internal val bufferedLogs = logExporter as? BufferedLogExporter
+  internal val bufferedLogs = logPipeline?.takeIf { logExporter is BufferedLogExporter }
 
-  private val propagators =
-    ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance()))
+  private val propagators = config.propagators
+    ?: ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance()))
 
   val openTelemetry: OpenTelemetry = object : OpenTelemetry by OpenTelemetry.noop() {
     override fun getTracerProvider() = this@OtelCore.tracerProvider

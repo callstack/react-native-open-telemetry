@@ -164,9 +164,9 @@ internal class BufferedLogExporter(dir: File, private val http: LogRecordExporte
   override fun shutdown(): CompletableResultCode = http.shutdown().also { buffer.close() }
 }
 
-internal fun crashesForNextLaunch(dir: File, logs: LogRecordExporter): LogRecordProcessor {
+internal fun crashesForNextLaunch(dir: File, send: (Collection<LogRecordData>) -> CompletableResultCode): LogRecordProcessor {
   val folder = File(dir, "crashes")
-  val buffer = DiskBuffer(folder, { FileLogRecordStorage.create(folder, CRASH_STORAGE) }, NEVER_EXPIRE_MILLIS, logs::export, sendOnlyAtStart = true)
+  val buffer = DiskBuffer(folder, { FileLogRecordStorage.create(folder, CRASH_STORAGE) }, NEVER_EXPIRE_MILLIS, send, sendOnlyAtStart = true)
   return LogRecordProcessor { _, crash -> buffer.store(listOf(crash.toLogRecordData())) }
 }
 

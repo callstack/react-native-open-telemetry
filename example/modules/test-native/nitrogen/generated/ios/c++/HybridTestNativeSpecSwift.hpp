@@ -77,6 +77,12 @@ namespace margelo::nitro::callstack::testnative {
       auto __value = std::move(__result.value());
       return __value;
     }
+    inline void doNestedWork(const std::string& name, const std::vector<double>& start, const std::vector<double>& end) override {
+      auto __result = _swiftPart.doNestedWork(name, start, end);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
     inline std::shared_ptr<Promise<std::string>> request(const std::string& url, const std::string& traceparent) override {
       auto __result = _swiftPart.request(url, traceparent);
       if (__result.hasError()) [[unlikely]] {

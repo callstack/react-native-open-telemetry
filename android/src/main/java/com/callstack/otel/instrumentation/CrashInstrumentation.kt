@@ -15,7 +15,9 @@ import io.opentelemetry.api.logs.Logger
 import io.opentelemetry.api.logs.LoggerBuilder
 import io.opentelemetry.api.logs.LoggerProvider
 import io.opentelemetry.api.logs.Severity
+import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.logs.SdkLoggerProvider
+import io.opentelemetry.sdk.logs.data.LogRecordData
 import java.util.concurrent.TimeUnit
 
 class CrashInstrumentation : AndroidInstrumentation {
@@ -23,8 +25,10 @@ class CrashInstrumentation : AndroidInstrumentation {
 
   override fun install(context: Context, openTelemetryRum: OpenTelemetryRum) {
     val core = openTelemetryRum.core
+    val logs = core.bufferedLogs ?: return
+    val send = { crashes: Collection<LogRecordData> -> CompletableResultCode.ofAll(crashes.map(logs::sendFromPreviousLaunch)) }
     val stored = SdkLoggerProvider.builder().setResource(core.resource)
-      .addLogRecordProcessor(crashesForNextLaunch(core.bufferDir, core.bufferedLogs ?: return)).build()
+      .addLogRecordProcessor(crashesForNextLaunch(core.bufferDir, send)).build()
     reportUncaughtExceptions(context, stored, core)
     NativeCrashInstrumentation().install(context, openTelemetryRum)
   }

@@ -112,6 +112,7 @@ dependencies {
   api "io.opentelemetry:opentelemetry-sdk"
   implementation "io.opentelemetry:opentelemetry-exporter-common"
   implementation "io.opentelemetry.contrib:opentelemetry-disk-buffering:1.63.0-alpha"
+  api "io.opentelemetry.contrib:opentelemetry-processors:1.63.0-alpha"
   implementation "io.opentelemetry.instrumentation:opentelemetry-okhttp-3.0:2.34.0-alpha"
   implementation("io.opentelemetry:opentelemetry-exporter-otlp") {
     exclude group: "com.squareup.okhttp3", module: "okhttp"

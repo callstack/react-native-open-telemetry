@@ -63,6 +63,20 @@ namespace margelo::nitro::callstack::testnative {
     }());
     return __result->toStdString();
   }
+  void JHybridTestNativeSpec::doNestedWork(const std::string& name, const std::vector<double>& start, const std::vector<double>& end) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<jni::JString> /* name */, jni::alias_ref<jni::JArrayDouble> /* start */, jni::alias_ref<jni::JArrayDouble> /* end */)>("doNestedWork");
+    method(_javaPart, jni::make_jstring(name), [&]() {
+      size_t __size = start.size();
+      jni::local_ref<jni::JArrayDouble> __array = jni::JArrayDouble::newArray(__size);
+      __array->setRegion(0, __size, start.data());
+      return __array;
+    }(), [&]() {
+      size_t __size = end.size();
+      jni::local_ref<jni::JArrayDouble> __array = jni::JArrayDouble::newArray(__size);
+      __array->setRegion(0, __size, end.data());
+      return __array;
+    }());
+  }
   std::shared_ptr<Promise<std::string>> JHybridTestNativeSpec::request(const std::string& url, const std::string& traceparent) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<jni::JString> /* url */, jni::alias_ref<jni::JString> /* traceparent */)>("request");
     auto __result = method(_javaPart, jni::make_jstring(url), jni::make_jstring(traceparent));

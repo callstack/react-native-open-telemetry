@@ -1,6 +1,14 @@
 package com.callstack.otel.core
 
 import io.opentelemetry.api.common.Attributes
+import io.opentelemetry.context.propagation.ContextPropagators
+import io.opentelemetry.sdk.logs.LogLimits
+import io.opentelemetry.sdk.logs.LogRecordProcessor
+import io.opentelemetry.sdk.metrics.InstrumentSelector
+import io.opentelemetry.sdk.metrics.View
+import io.opentelemetry.sdk.trace.SpanLimits
+import io.opentelemetry.sdk.trace.SpanProcessor
+import io.opentelemetry.sdk.trace.samplers.Sampler
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -26,6 +34,13 @@ data class CoreConfig(
   val ignoreUrls: List<String> = emptyList(),
   val propagateTraceHeaderCorsUrls: List<String> = EVERY_URL,
   val diskBuffering: Boolean = true,
+  val sampler: Sampler = Sampler.alwaysOn(),
+  val spanProcessors: List<SpanProcessor> = emptyList(),
+  val logRecordProcessors: (LogRecordProcessor) -> List<LogRecordProcessor> = ::listOf,
+  val views: List<Pair<InstrumentSelector, View>> = emptyList(),
+  val spanLimits: SpanLimits = SpanLimits.getDefault(),
+  val logRecordLimits: LogLimits = LogLimits.getDefault(),
+  val propagators: ContextPropagators? = null,
 )
 
 data class InitResult(
