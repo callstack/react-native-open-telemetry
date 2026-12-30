@@ -91,7 +91,8 @@ Set up a new worktree once: `export PATH="$HOME/.bun/bin:$PATH"`, then `bun inst
 3. **For every new test:** break the change, run the same command and see that test fail. Restore the change and run it again.
 4. **Once, when the code is final** (after cleanup, review and rebase): the full suite for every target in the table. If
    shipped code changes after that, run it again.
-5. **On the PR:** every CI job is green. CI runs all five targets, and `main` requires them.
+5. **On the PR:** every CI job is green. CI runs all five targets, and `main` requires them. A PR that changes only `.md` files and
+   `docs/` skips them.
 
 | Changed | Targets |
 | --- | --- |

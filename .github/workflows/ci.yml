@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - '**.md'
+      - docs/**
   pull_request:
     branches:
       - main
@@ -24,7 +27,34 @@ env:
   E2E_TELEMETRY_DISABLED: '1'
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs-only: ${{ steps.diff.outputs.docs-only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: diff
+        if: github.event_name == 'pull_request'
+        run: if git diff --quiet HEAD^1 HEAD -- ':!*.md' ':!docs'; then echo docs-only=true >> "$GITHUB_OUTPUT"; fi
+
+  docs-only:
+    name: ${{ matrix.required-check }}
+    needs: changes
+    if: needs.changes.outputs.docs-only == 'true'
+    strategy:
+      matrix:
+        required-check: [e2e-android-bare, e2e-android-expo, e2e-ios (ios-bare), e2e-ios (ios-expo)]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "Only docs changed, nothing to test"
+
   check:
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -51,6 +81,8 @@ jobs:
 
   e2e-android:
     name: e2e-android-${{ matrix.app }}
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -138,6 +170,8 @@ jobs:
 
   build-ios:
     name: build-ios-${{ matrix.app }}
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -266,6 +300,8 @@ jobs:
           include-hidden-files: true
 
   e2e-web:
+    needs: changes
+    if: needs.changes.outputs.docs-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

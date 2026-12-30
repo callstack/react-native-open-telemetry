@@ -103,6 +103,8 @@ IDs of the wrong length, but accepts an ID of zeros and a span that ends before 
   ([actions/runner-images#15553](https://github.com/actions/runner-images/issues/15553)).
 - **Infrastructure or test failure:** see the result table in [AGENTS.md](../AGENTS.md#checks).
 - **Caches** are written on `main` only and read by every pull request.
+- **Docs-only pull requests** run no tests. GitHub doesn't expand the matrix of a skipped job, so the checks `main` requires from
+  the Android and iOS jobs would stay pending: the `docs-only` job reports them instead. Add a new required matrix check there too.
 
 ## Network
 
