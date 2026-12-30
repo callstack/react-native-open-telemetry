@@ -785,8 +785,8 @@ app gets, not how, so they stay and prove the replacement.
 
 | Workaround | Why it is needed | Replace it when | How | Tests |
 | --- | --- | --- | --- | --- |
-| `ImmediateExport` (Android) | `BatchLogRecordProcessor.forceFlush` succeeds even when the export failed; the specification says it [SHOULD report that](https://opentelemetry.io/docs/specs/otel/logs/sdk/#forceflush-1) | it returns the real result | inside `ImmediateExport.kt`: delete `Delivery`, hand every record to the batch processor and return its `forceFlush`. Rebuilding the record stays | `crash-android-cpp` |
-| Second flush and shutdown of the batch processor (`LogPipeline`, Android and iOS) | the SDK flushes and shuts down every processor it knows, but java-contrib's `FilteringLogRecordProcessor` does not pass either on to the one it wraps | it forwards both. On iOS also the order matters: ours goes first | drop `batch` from both methods | `native-settings` on Android; none for the order on iOS |
+| `ImmediateExport` (Android), #170 | `BatchLogRecordProcessor.forceFlush` succeeds even when the export failed; the specification says it [SHOULD report that](https://opentelemetry.io/docs/specs/otel/logs/sdk/#forceflush-1) | it returns the real result | inside `ImmediateExport.kt`: delete `Delivery`, hand every record to the batch processor and return its `forceFlush`. Rebuilding the record stays | `crash-android-cpp` |
+| Second flush and shutdown of the batch processor (`LogPipeline`, Android and iOS), #171 | the SDK flushes and shuts down every processor it knows, but java-contrib's `FilteringLogRecordProcessor` does not pass either on to the one it wraps | it forwards both. On iOS also the order matters: ours goes first | drop `batch` from both methods | `native-settings` on Android; none for the order on iOS |
 
 ## 5. Trace model
 
