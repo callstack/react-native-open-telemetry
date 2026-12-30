@@ -58,10 +58,9 @@ package final class OtelCore {
   let sampler: any Sampler
   let tracerProviderBuilder: TracerProviderBuilder
   let testMode: Bool
-  var logPipeline: LogPipeline? { logs?.pipeline }
   package let sessions: SessionTracker
   private var spans: (processor: BatchSpanProcessor, exporter: SpanExporter)?
-  private var logs: (pipeline: LogPipeline, exporter: LogRecordExporter, provider: LoggerProviderSdk)?
+  private(set) var logs: (batch: LogRecordProcessor, processors: LogRecordProcessor, exporter: LogRecordExporter, provider: LoggerProviderSdk)?
   var loggerProvider: LoggerProviderSdk? { logs?.provider }
   private var upstreamLogReceivers: [LogRecordProcessor] = []
   private var metrics: (provider: MeterProviderSdk, exporter: MetricExporter)?
@@ -99,10 +98,10 @@ package final class OtelCore {
       let http = OtlpHttpLogExporter(endpoint: url, config: export.configuration, httpClient: OtlpClient(signal: "logs"), envVarHeaders: export.headers.map { ($0.key, $0.value) },
                                      requeueOnFailure: folder == nil)
       let exporter: LogRecordExporter = folder.map { BufferedLogExporter(folder: $0, http: http) } ?? http
-      let processor = BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay, exportTimeout: export.timeout)
-      let pipeline = LogPipeline(batch: processor, processors: MultiLogRecordProcessor(logRecordProcessors: config.logRecordProcessors(processor)))
-      logs = (pipeline, exporter, LoggerProviderBuilder().with(resource: resource).with(logLimits: config.logRecordLimits)
-        .with(processors: [StampLogs(sessions: sessions, next: pipeline)])
+      let batch = BatchLogRecordProcessor(logRecordExporter: exporter, scheduleDelay: scheduleDelay, exportTimeout: export.timeout)
+      let processors = MultiLogRecordProcessor(logRecordProcessors: config.logRecordProcessors(batch))
+      logs = (batch, processors, exporter, LoggerProviderBuilder().with(resource: resource).with(logLimits: config.logRecordLimits)
+        .with(processors: [StampLogs(sessions: sessions, next: processors)])
         .build())
     }
     if let export = config.metrics, let url = URL(string: export.url) {
@@ -142,7 +141,7 @@ package final class OtelCore {
   }
 
   package func handOffLogs(_ records: [ReadableLogRecord]) {
-    for r in records { logs?.pipeline.batch.onEmit(logRecord: r) }
+    for r in records { logs?.batch.onEmit(logRecord: r) }
   }
 
   package func handOffMetrics(_ handedOff: [MetricData]) {
@@ -156,7 +155,8 @@ package final class OtelCore {
     let queue = DispatchQueue.global(qos: .userInitiated)
     let flushed = DispatchGroup()
     queue.async(group: flushed) { [logs] in
-      _ = logs?.pipeline.forceFlush(explicitTimeout: remaining())
+      _ = logs?.batch.forceFlush(explicitTimeout: remaining())
+      _ = logs?.processors.forceFlush(explicitTimeout: remaining())
       _ = logs?.exporter.forceFlush(explicitTimeout: remaining())
     }
     queue.async(group: flushed) { [spans, tracerProvider] in
@@ -176,7 +176,8 @@ package final class OtelCore {
   private func shutdown() {
     flush(timeoutMs: 10_000)
     tracerProvider.shutdown()
-    _ = logs?.pipeline.shutdown(explicitTimeout: nil)
+    _ = logs?.processors.shutdown(explicitTimeout: nil)
+    _ = logs?.batch.shutdown(explicitTimeout: nil)
     _ = metrics?.provider.shutdown()
     deleteBufferFolders()
   }

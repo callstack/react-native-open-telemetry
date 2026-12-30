@@ -271,7 +271,7 @@ OTel data model.
 - **Native crashes are `app.crash` log records, sent on the next launch** (#68, #69). `app.crash` is the semantic convention and
   what opentelemetry-android sends. The points below are about iOS; Android follows them.
   - **Upstream does the work:** opentelemetry-swift's `Crash` module (KSCrash) catches, stores and formats. `CrashInstrumentation` renames its
-    `device.crash`, sets the severity and passes the record to the log pipeline, which has it on disk before KSCrash deletes the report.
+    `device.crash`, sets the severity and passes the record to the log record processors. It waits until our copy is on disk, not for the app's own exporters, before KSCrash deletes the report.
   - **The global logger provider:** the module logs only through opentelemetry-swift's global one, so the core registers one that takes
     crashes, and session events when `SessionInstrumentation` is listed, and drops the rest. It replaces a provider the app registered
     before. Native logs (#60) can build on it.
@@ -313,7 +313,7 @@ OTel data model.
 - **Android crashes** (#68) are uncaught JVM exceptions, caught by opentelemetry-android's `crash` instrumentation.
   - **What it leaves out:** the severity, the time and the session, so `CrashInstrumentation` hands it a logger that sets them. It writes from the dying
     process, so session and resource are those of the launch that crashed. Global attributes are left out, as on iOS.
-  - **Its own folder,** `opentelemetry/instrumentation/crashes`, read once per start and passed to the log pipeline. In the `logs` folder the dying process
+  - **Its own folder,** `opentelemetry/instrumentation/crashes`, read once per start and passed to the log record processors. In the `logs` folder the dying process
     could send the crash and close before deleting it, which sends it twice, and a crash older than 18 hours would be dropped.
   - **Other crash handlers:** upstream calls the previous handler last, but not when it fails itself. With a full heap it did, and the app
     froze instead of closing. `CrashInstrumentation` wraps it, so the previous handler always runs. The record can still be lost then.
@@ -579,7 +579,7 @@ reach the native exporters directly, so no record passes both.
   processor itself, because java-contrib's filter forwards neither. Without that, the queued logs are lost.
   On iOS, where a flush blocks, ours goes first: a slow exporter of the app would otherwise use up the time iOS gives to reach the disk.
 - **Android uses java-contrib's `FilteringLogRecordProcessor`.** opentelemetry-swift has none, so `ios/RNOtel` has one of the same name.
-- **A crash goes through the same processors.** `ImmediateExport` marks it in the context, so that our processor exports it at once and knows whether it
+- **A crash goes through the same processors.** `ImmediateLogRecordProcessor` marks it in the context, so that our processor exports it at once and knows whether it
   was stored: a crash that could not be stored is kept for the next launch. The batch processor can't tell, because its `forceFlush` succeeds
   even when the export failed or the record came too late for it. On iOS KSCrash deletes the report either way.
 - **`views`** go to the meter provider unchanged. In opentelemetry-swift a metric that matches no view is lost, a view can't rename a sum, and two
@@ -780,13 +780,13 @@ pipeline errors already use (§4.3): one `handOffLogs` call per record on mobile
 
 ### 4.9 Workarounds to replace later
 
-Each one is a single class or method with one place that uses it, so it can be replaced without touching the rest. The tests describe what the
+Each one is a single class or call, so it can be replaced without touching the rest. The tests describe what the
 app gets, not how, so they stay and prove the replacement.
 
 | Workaround | Why it is needed | Replace it when | How | Tests |
 | --- | --- | --- | --- | --- |
-| `ImmediateExport` (Android), #170 | `BatchLogRecordProcessor.forceFlush` succeeds even when the export failed; the specification says it [SHOULD report that](https://opentelemetry.io/docs/specs/otel/logs/sdk/#forceflush-1) | it returns the real result | inside `ImmediateExport.kt`: delete `Delivery`, hand every record to the batch processor and return its `forceFlush`. Rebuilding the record stays | `crash-android-cpp` |
-| Second flush and shutdown of the batch processor (`LogPipeline`, Android and iOS), #171 | the SDK flushes and shuts down every processor it knows, but java-contrib's `FilteringLogRecordProcessor` does not pass either on to the one it wraps | it forwards both. On iOS also the order matters: ours goes first | drop `batch` from both methods | `native-settings` on Android; none for the order on iOS |
+| `ImmediateLogRecordProcessor` (Android), #170 | `BatchLogRecordProcessor.forceFlush` succeeds even when the export failed; the specification says it [SHOULD report that](https://opentelemetry.io/docs/specs/otel/logs/sdk/#forceflush-1) | it returns the real result | inside `ImmediateLogRecordProcessor.kt`: delete `Delivery`, hand every record to the batch processor and return its `forceFlush`. Rebuilding the record stays | `crash-android-cpp` |
+| Second flush and shutdown of the batch processor (`forceFlush` and `shutdown` in `OtelCore`, Android and iOS), #171 | the SDK flushes and shuts down every processor it knows, but java-contrib's `FilteringLogRecordProcessor` does not pass either on to the one it wraps. JS logs skip the app's processors, so an app that leaves `sdkProcessor` out needs these calls too | it forwards both, and JS logs are flushed another way. On iOS also the order matters: ours goes first | delete those calls | `native-settings` on Android; none for the order on iOS |
 
 ## 5. Trace model
 

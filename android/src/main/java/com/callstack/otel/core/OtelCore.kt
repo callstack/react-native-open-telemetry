@@ -145,11 +145,12 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val 
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
   }
 
-  private val logPipeline = logExporter?.let {
-    val batch = BatchLogRecordProcessor.builder(it)
+  private val logProcessor = logExporter?.let {
+    BatchLogRecordProcessor.builder(it)
       .apply { if (testMode) setScheduleDelay(TEST_SCHEDULE_DELAY_SECONDS, TimeUnit.SECONDS) }.build()
-    LogPipeline(batch, it, config.logRecordLimits, config.logRecordProcessors)
   }
+  private val immediateLogProcessor =
+    logProcessor?.let { ImmediateLogRecordProcessor(it, config.logRecordLimits, config.logRecordProcessors) }
 
   private val jsMetrics = JsMetrics()
 
@@ -171,14 +172,14 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val 
     newId = if (testMode) SequentialIds("0c")::generateTraceId else ({ UUID.randomUUID().toString().uppercase() }),
   )
 
-  val loggerProvider: SdkLoggerProvider? = logPipeline?.let {
+  val loggerProvider: SdkLoggerProvider? = immediateLogProcessor?.let {
     SdkLoggerProvider.builder().setResource(resource).setLogLimits { config.logRecordLimits }
       .addLogRecordProcessor { _, record ->
         val stamps = GlobalAttributes.current.toBuilder()
         if (record.getAttribute(SESSION_ID) == null) stamps.putAll(sessions.current().attributes)
         record.setAllAttributes(stamps.putAll(record.attributes).build())
       }
-      .addLogRecordProcessor(it).build()
+      .apply { it.processors.forEach(::addLogRecordProcessor) }.build()
   }
 
   val sampler: Sampler = Sampler.parentBasedBuilder(SessionSampler(sessions, Sampler.traceIdRatioBased(config.traceRatio), config.sampler))
@@ -206,7 +207,7 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val 
   }
 
   fun handOffLogs(logs: Array<SeamLog>) {
-    logPipeline?.batch?.let { for (log in logs) it.onEmit(Context.root(), JsLogRecord(log, resource)) }
+    logProcessor?.let { for (log in logs) it.onEmit(Context.root(), JsLogRecord(log, resource)) }
   }
 
   fun handOffMetrics(metrics: Array<SeamScopeMetrics>) {
@@ -215,7 +216,7 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val 
     provider.forceFlush()
   }
 
-  internal val bufferedLogs = logPipeline?.takeIf { logExporter is BufferedLogExporter }
+  internal val bufferedLogs = immediateLogProcessor?.takeIf { logExporter is BufferedLogExporter }
 
   private val propagators = config.propagators
     ?: ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance()))
@@ -228,7 +229,7 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val 
   }
 
   fun forceFlush(): CompletableResultCode =
-    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), loggerProvider?.forceFlush(), meterProvider?.forceFlush()))
+    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), loggerProvider?.forceFlush(), logProcessor?.forceFlush(), meterProvider?.forceFlush()))
 
   fun flush(timeoutMs: Long) {
     val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs)
@@ -239,7 +240,7 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val 
 
   private fun shutdown() {
     flush(SHUTDOWN_TIMEOUT_MS)
-    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.shutdown(), loggerProvider?.shutdown(), meterProvider?.shutdown()))
+    CompletableResultCode.ofAll(listOfNotNull(tracerProvider.shutdown(), loggerProvider?.shutdown(), logProcessor?.shutdown(), meterProvider?.shutdown()))
       .join(SHUTDOWN_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     deleteBuffers(cacheDir)
   }

@@ -20,21 +20,3 @@ struct StampLogs: LogRecordProcessor {
   func forceFlush(explicitTimeout: TimeInterval?) -> ExportResult { next.forceFlush(explicitTimeout: explicitTimeout) }
   func shutdown(explicitTimeout: TimeInterval?) -> ExportResult { next.shutdown(explicitTimeout: explicitTimeout) }
 }
-
-struct LogPipeline: LogRecordProcessor {
-  let batch: LogRecordProcessor
-  let processors: LogRecordProcessor
-
-  func onEmit(logRecord: ReadableLogRecord) { processors.onEmit(logRecord: logRecord) }
-
-  func forceFlush(explicitTimeout: TimeInterval?) -> ExportResult {
-    let result = batch.forceFlush(explicitTimeout: explicitTimeout)
-    _ = processors.forceFlush(explicitTimeout: explicitTimeout)
-    return result
-  }
-
-  func shutdown(explicitTimeout: TimeInterval?) -> ExportResult {
-    _ = processors.shutdown(explicitTimeout: explicitTimeout)
-    return batch.shutdown(explicitTimeout: explicitTimeout)
-  }
-}
