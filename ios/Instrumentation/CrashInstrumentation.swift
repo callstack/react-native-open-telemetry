@@ -30,10 +30,7 @@ func installCrashReporter() -> Bool {
   let launches: [Launch] = stored.suffix(config.reportStoreConfiguration.maxReportCount) + [Launch(start: Date(), resource: resource)]
   try? JSONEncoder().encode(launches).write(to: launchesFile, options: .atomic)
 
-  let handling = folder.appendingPathComponent("handling")
-  let closedApp = (try? FileManager.default.removeItem(at: handling)) != nil
-
-  core.receiveUpstreamLogs(CrashProcessor(next: processor, sessions: sessions, launches: launches, handling: handling, closedApp: closedApp))
+  core.receiveUpstreamLogs(CrashProcessor(next: CrashLoopGuard(processor, folder: folder), sessions: sessions, launches: launches))
 
   config.installPath = folder.path
   config.userInfoJSON = ["session.id": sessions.current().id]
@@ -58,18 +55,14 @@ private struct CrashProcessor: LogRecordProcessor {
   let next: LogRecordProcessor
   let sessions: SessionTracker
   let launches: [Launch]
-  let handling: URL
-  let closedApp: Bool
 
   func onEmit(logRecord: ReadableLogRecord) {
-    guard logRecord.eventName == "device.crash", !closedApp else { return }
+    guard logRecord.eventName == "device.crash" else { return }
     let attributes = sessions.reportedIds(logRecord.attributes)
     let crashed = launches.last { $0.start <= logRecord.timestamp }
-    FileManager.default.createFile(atPath: handling.path, contents: nil)
     next.onEmit(logRecord: ReadableLogRecord(
       resource: crashed?.resource ?? logRecord.resource, instrumentationScopeInfo: logRecord.instrumentationScopeInfo, timestamp: logRecord.timestamp,
       observedTimestamp: logRecord.observedTimestamp, severity: .fatal, attributes: attributes, eventName: "app.crash", logLimits: logRecord.logLimits))
-    try? FileManager.default.removeItem(at: handling)
     _ = next.forceFlush()
   }
 

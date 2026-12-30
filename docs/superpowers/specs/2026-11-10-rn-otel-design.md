@@ -291,7 +291,7 @@ OTel data model.
     record yet, and the app's code would run in a dying process. On Android a filter that waited for the main thread kept the app from
     closing in 8 of 10 crashes, and one that threw lost the crash in 10 of 10. On Android a processor that throws on the
     next launch loses that crash only. In Swift it closes the app before KSCrash deletes the report, and would do so on every launch, so
-    `CrashInstrumentation` leaves a file (`handling`) while the processors run and skips the stored reports of the launch that finds it.
+    `CrashLoopGuard` leaves a file (`handling`) while the processors run and skips the stored reports of the launch that finds it.
   - **The package trait:** `Crash` is behind the trait `CrashReporting`. CocoaPods cannot write traits yet, so the core podspec adds
     them to the Pods project. Drop that once [fastlane/Xcodeproj#1049](https://github.com/fastlane/Xcodeproj/pull/1049) is released.
   - **`@_implementationOnly import`:** with a plain import, the adapter pod and the app would need KSCrash's module maps to compile.
@@ -579,7 +579,7 @@ reach the native exporters directly, so no record passes both.
   processor itself, because java-contrib's filter forwards neither. Without that, the queued logs are lost.
   On iOS, where a flush blocks, ours goes first: a slow exporter of the app would otherwise use up the time iOS gives to reach the disk.
 - **Android uses java-contrib's `FilteringLogRecordProcessor`.** opentelemetry-swift has none, so `ios/RNOtel` has one of the same name.
-- **A crash goes through the same processors.** `LogPipeline` marks it in the context, so that our processor exports it at once and knows whether it
+- **A crash goes through the same processors.** `ImmediateExport` marks it in the context, so that our processor exports it at once and knows whether it
   was stored: a crash that could not be stored is kept for the next launch. The batch processor can't tell, because its `forceFlush` succeeds
   even when the export failed or the record came too late for it. On iOS KSCrash deletes the report either way.
 - **`views`** go to the meter provider unchanged. In opentelemetry-swift a metric that matches no view is lost, a view can't rename a sum, and two
@@ -777,6 +777,18 @@ pipeline errors already use (§4.3): one `handOffLogs` call per record on mobile
   has to wrap the next processor instead of standing before it in the list.
 - **Times are upstream's.** otel-java leaves `timeUnixNano` empty unless the app sets it, which the data model allows, and backends
   then read `observedTimeUnixNano`. JS and Swift fill in both.
+
+### 4.9 Workarounds for upstream gaps
+
+Each one is a single class or method with one place that uses it, so it can be replaced without touching the rest. The tests describe what the
+app gets, not how, so they stay and prove the replacement.
+
+| Workaround | Upstream gap | Replace it when | How | Tests |
+| --- | --- | --- | --- | --- |
+| `CrashLoopGuard` (iOS) | KSCrash deletes a report only after our processors ran, and Swift can't catch a trap | reports are deleted before they are handed over | delete the file and pass the log pipeline to `CrashProcessor` directly | `crash-ios-poison` |
+| `ImmediateExport` (Android) | `BatchLogRecordProcessor.forceFlush` succeeds even when the export failed | it returns the real result | inside `ImmediateExport.kt`: delete `Delivery`, hand every record to the batch processor and return its `forceFlush`. Rebuilding the record stays | `crash-android-cpp` |
+| `ReservedDecision` (`AppStartInstrumentation`, Android and iOS) | the app start span is created after JS needs its context | upstream creates it at launch | delete the class and use the context of that span | `app-start-cold`, `app-start-cold-ios` with a sampler that reads attributes |
+| Second flush and shutdown of the batch processor (`LogPipeline`, Android and iOS) | java-contrib's `FilteringLogRecordProcessor` forwards neither | it forwards both. On iOS also the order matters: ours goes first | drop `batch` from both methods | `native-settings` on Android; none for the order on iOS |
 
 ## 5. Trace model
 
