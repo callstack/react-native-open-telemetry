@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - '**.md'
-      - docs/**
   pull_request:
     branches:
       - main
@@ -37,7 +34,7 @@ jobs:
         with:
           fetch-depth: 2
       - id: diff
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         run: if git diff --quiet HEAD^1 HEAD -- ':!*.md' ':!docs'; then echo skip-tests=true >> "$GITHUB_OUTPUT"; fi
 
   check:
