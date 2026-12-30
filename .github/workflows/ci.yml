@@ -40,18 +40,6 @@ jobs:
         if: github.event_name == 'pull_request'
         run: if git diff --quiet HEAD^1 HEAD -- ':!*.md' ':!docs'; then echo docs-only=true >> "$GITHUB_OUTPUT"; fi
 
-  docs-only:
-    name: ${{ matrix.required-check }}
-    needs: changes
-    if: needs.changes.outputs.docs-only == 'true'
-    strategy:
-      matrix:
-        required-check: [e2e-android-bare, e2e-android-expo, e2e-ios (ios-bare), e2e-ios (ios-expo)]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: echo "Only docs changed, nothing to test"
-
   check:
     needs: changes
     if: needs.changes.outputs.docs-only != 'true'
@@ -333,3 +321,12 @@ jobs:
           pattern: test-artifacts-*
           path: tests/artifacts/
       - run: bun run test:otlp
+
+  required:
+    needs: [changes, check, e2e-android, build-ios, e2e-ios, e2e-web, otlp]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
