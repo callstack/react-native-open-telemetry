@@ -11,14 +11,18 @@ public enum RNOtel {
   public static func start(_ configure: (RNOtelConfig) -> Void) {
     let c = RNOtelConfig()
     configure(c)
-    let r = initialize(c.toCore())
+    let r = initialize(c.toCore(), instrumentations: c.instrumentations)
     if let err = r.error, !r.alreadyInitialized { NSLog("RNOtel init failed; telemetry is off: %@", err) }
-    if !r.alreadyInitialized, let core = OtelCore.instance { core.appStart.install(appTracerProvider: core.tracerProvider) }
   }
 
-  package static func initialize(_ config: CoreConfig?) -> InitResult {
-    let r = OtelCore.initialize(config, testMode: testMode, distroVersion: packageVersion)
-    if !r.alreadyInitialized, OtelCore.instance != nil { AppLifecycle().observe() }
+  package static func initialize(_ config: CoreConfig?, instrumentations: [any RNOtelInstrumentation]) -> InitResult {
+    let r = OtelCore.initialize(config, instrumentations: instrumentations, testMode: testMode, distroVersion: packageVersion)
+    if !r.alreadyInitialized, let core = OtelCore.instance {
+      if OpenTelemetry.instance.tracerProvider is DefaultTracerProvider { OpenTelemetry.registerTracerProvider(tracerProvider: core.tracerProvider) }
+      if !instrumentations.contains(where: { $0 is CrashInstrumentation || $0 is AnrInstrumentation }) { deleteBufferFolders(["crashes"]) }
+      AppLifecycle().observe()
+      instrumentations.forEach { $0.install() }
+    }
     return r
   }
 

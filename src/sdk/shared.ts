@@ -8,7 +8,7 @@ import {MARKER, type PatchMarker} from '../context/patch';
 import {probeAsyncContext} from '../context/probe';
 import {stampScope} from '../context/scope';
 import type {SdkConfig, SdkHandle} from './config';
-import {networkInstrumentations, type NetworkConfig} from './network';
+import type {SdkInstrumentationDeps} from './instrumentations';
 import {noopHandle, noopLoggerProvider, noopMeterProvider} from './noop';
 
 import {TAG} from '../internal/tag';
@@ -24,7 +24,7 @@ export const recentStart = (start: AppStart): AppStart | undefined =>
 
 export function register(
   provider: TracerProvider,
-  network: NetworkConfig,
+  {propagators, ignoreUrls, propagateTraceHeaderCorsUrls}: Pick<SdkConfig, 'propagators' | 'ignoreUrls' | 'propagateTraceHeaderCorsUrls'>,
   instrumentations: Instrumentation[] = [],
   loggerProvider?: LoggerProvider,
   meterProvider?: MeterProvider,
@@ -41,20 +41,20 @@ export function register(
   if (loggerProvider && !logs.setGlobalLoggerProvider(loggerProvider)) {
     console.error(`${TAG} another logger provider is already registered; logs.getLogger() will not reach this SDK.`);
   }
-  const propagators = network.propagators ?? [new W3CTraceContextPropagator(), new W3CBaggagePropagator()];
-  if (!propagation.setGlobalPropagator(new CompositePropagator({propagators}))) {
+  const propagator = new CompositePropagator({propagators: propagators ?? [new W3CTraceContextPropagator(), new W3CBaggagePropagator()]});
+  if (!propagation.setGlobalPropagator(propagator)) {
     console.error(`${TAG} another propagator is already registered; requests send its headers.`);
   }
-  const all = [...networkInstrumentations(network), ...instrumentations];
   const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {
-    for (const instrumentation of all)
+    for (const instrumentation of instrumentations)
       try {
         call(instrumentation);
       } catch (e) {
         console.error(`${TAG} failed to ${action} instrumentation ${instrumentation.instrumentationName}.`, e);
       }
   };
-  forEachInstrumentation('enable', i => i.enable({tracerProvider: provider, loggerProvider}));
+  const deps: SdkInstrumentationDeps = {tracerProvider: provider, loggerProvider, ignoreUrls, propagateTraceHeaderCorsUrls};
+  forEachInstrumentation('enable', i => i.enable(deps));
   probeAsyncContext().catch(() => {});
   return {
     tracerProvider: provider,

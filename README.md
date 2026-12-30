@@ -17,7 +17,8 @@ Best in class observability brought to React Native.
 * **One trace across JS and Native**, exported together
 * Context carried through `await`, promises and timers
 * **Sessions**: `session.id` and `session.previous_id` on every JS and native span
-* `fetch` and `XMLHttpRequest` traced out of the box: one client span per request. [Choose](#network) which URLs are traced and which receive `traceparent`
+* **You choose what is recorded**: requests, errors, crashes and the rest are [instrumentations](#instrumentations) you list
+* **Requests**: one client span per `fetch` and `XMLHttpRequest`, and for requests made by native code. [Choose](#network) which URLs are traced and which receive `traceparent`
 * **Sampling** by session and by trace, with the same decision in JS and native
 * **App start and lifecycle** on Android and iOS: how long the native start took, and when the app went to the background and came back. [Measure](#app-start) the whole wait until your first screen
 * **Navigation** (optional): a span per navigation and `app.screen.name` on every later span, for React Navigation and Expo Router
@@ -86,6 +87,7 @@ See OpenTelemetry's [Java](https://opentelemetry.io/docs/languages/java/api/#tra
 
 ```kt
 import com.callstack.otel.RNOtel
+import com.callstack.otel.instrumentation.*
 
 class MainApplication : Application(), ReactApplication {
     override fun onCreate() {
@@ -96,6 +98,9 @@ class MainApplication : Application(), ReactApplication {
             serviceName = "my-app"
             serviceVersion = "1.0.0"
             resourceAttributes = mapOf("deployment.environment.name" to "production")
+            instrumentations = listOf(
+                AppStartInstrumentation(), LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(),
+            )
             export {
                 headers = mapOf("x-api-key" to KEY)
                 traces { url = "https://my-collector.com:4318/v1/traces" }
@@ -120,6 +125,9 @@ import ReactNativeOpenTelemetryCore
 RNOtel.start { c in
   c.serviceName = "my-app"
   c.serviceVersion = "1.0.0"
+  c.instrumentations = [
+    AppStartInstrumentation(), LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), NetworkInstrumentation(),
+  ]
   c.export = .init(headers: ["x-api-key": KEY],
                    traces: .init(url: "https://my-collector.com:4318/v1/traces"),
                    logs: .init(url: "https://my-collector.com:4318/v1/logs"),
@@ -129,12 +137,15 @@ RNOtel.start { c in
 
 ### 2. Start the JS SDK
 
-Call it in `index.js`, before the app is registered. When native already started, it attaches to it and `exportConfig` is ignored. Otherwise (web, or an Expo app without native code) it starts everything itself.
+Call it in `index.js`, before the app is registered. When native already started, it attaches to it and `exportConfig` is ignored. Otherwise (web, or an Expo app without native code) it starts everything itself. [`instrumentations`](#instrumentations) says what is recorded for you.
 
 ```js
 import { startReactNativeSdk } from 'react-native-open-telemetry';
+import { ErrorsInstrumentation } from 'react-native-open-telemetry/errors';
+import { NetworkInstrumentation } from 'react-native-open-telemetry/network';
 
 startReactNativeSdk({
+  instrumentations: [new NetworkInstrumentation(), new ErrorsInstrumentation()],
   serviceName: 'my-app',
   serviceVersion: '1.0.0',
   resourceAttributes: { 'deployment.environment.name': 'production' },
@@ -160,6 +171,27 @@ Each `url` is the OTLP/HTTP endpoint of its signal, used as given (no path is ap
 `timeout` is how long one export may take. Browsers can't compress a request, so `compression` has no effect on web.
 
 If the server rejects a batch, for example because of a wrong key or path, that batch is dropped. Logcat and the Xcode console show the HTTP status. On web, the browser console shows the failed request, sometimes as a CORS error without the status.
+
+### Instrumentations
+
+An instrumentation records something for you. **Only the ones you list run**, and without any the SDK exports just the spans, logs and metrics you create yourself.
+
+| Records | JS | Kotlin | Swift |
+| --- | --- | --- | --- |
+| [Requests](#network) | `NetworkInstrumentation` from `/network` | [wrap your client](#network) | `NetworkInstrumentation` |
+| [JS errors](#errors) | `ErrorsInstrumentation` from `/errors` | | |
+| [Native crashes](#native-crashes) | only if JS starts the SDK: `CrashInstrumentation` from `/crash` | `CrashInstrumentation` | `CrashInstrumentation` |
+| [App freezes](#app-freezes) | only if JS starts the SDK: `AnrInstrumentation` from `/anr` | `AnrInstrumentation` | `AnrInstrumentation` |
+| [Foreground and background](#foreground-and-background) | only if JS starts the SDK: `LifecycleInstrumentation` from `/lifecycle` | `LifecycleInstrumentation` | `LifecycleInstrumentation` |
+| [Native app start](#app-start) | | `AppStartInstrumentation` | `AppStartInstrumentation` |
+| [Navigation](#navigation-optional) | `NavigationInstrumentation` from `/navigation` | | |
+| [Presses](#user-actions-optional) | `UserActionInstrumentation` from `/user-action` | | |
+| [Renders](#render-optional) | `RenderInstrumentation` from `/render` | | |
+
+* **List crashes, freezes and lifecycle events once, where the SDK starts.** That is native code if you call `RNOtel.start`. The JS classes are for apps that don't, such as an Expo app without native code: they only tell native what to run. After a native start they are ignored, with a warning. On web they do nothing.
+* **`NetworkInstrumentation` is separate for JS and native requests.** On iOS, add it in Swift for `URLSession` and in JS for `fetch` and `XMLHttpRequest`. If JS starts the SDK, listing it in JS covers both.
+* **Add your own or someone else's.** JS takes any `Instrumentation` of [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser), and Kotlin any `AndroidInstrumentation` of [opentelemetry-android](https://github.com/open-telemetry/opentelemetry-android). Swift takes types that implement `RNOtelInstrumentation`: a `name`, and an `install()` that runs once the SDK has started and can use `RNOtel.tracer` and `RNOtel.logger`.
+* **In JS, `shutdown()` turns them off.** What you don't import isn't in your bundle.
 
 ### Trace your own code
 
@@ -398,7 +430,7 @@ Every record carries `session.id` and your [global attributes](#global-attribute
 
 ### Errors
 
-With a `logs` url set, uncaught JS errors, render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. An error thrown inside a span, including a press, carries that span's trace ID; so does a rejection, except on web. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
+With `ErrorsInstrumentation` and a `logs` url, uncaught JS errors, render errors and unhandled promise rejections are exported as [`exception` log records](https://opentelemetry.io/docs/specs/semconv/exceptions/exceptions-logs/), whatever the sampling ratios are. An error thrown inside a span, including a press, carries that span's trace ID; so does a rejection, except on web. Your own `ErrorUtils` handler, the dev red box and `window.onerror` keep working.
 
 On Android and iOS an uncaught error has the severity `FATAL`. A render error caught by an [error boundary](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary) has the severity `ERROR`, and so does an unhandled rejection. On web, caught render errors [are not reported](#known-limitations).
 
@@ -507,7 +539,7 @@ The original stack trace stays in `exception.stacktrace.original`. Read it there
 
 ### Native crashes
 
-With a `logs` url set, a crash in native code is stored on the device and exported the next time the app starts, as one [`app.crash` log record](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/app.md#appcrash) with the severity `FATAL`. There is nothing to turn on. The record has the time, session and resource of the launch that crashed, so a crash in version 1.0 stays a crash in 1.0 even if the user has updated since.
+With `CrashInstrumentation` and a `logs` url, a crash in native code is stored on the device and exported the next time the app starts, as one [`app.crash` log record](https://github.com/open-telemetry/semantic-conventions-client-side/blob/main/docs/events/app.md#appcrash) with the severity `FATAL`. The record has the time, session and resource of the launch that crashed, so a crash in version 1.0 stays a crash in 1.0 even if the user has updated since.
 
 | | Android | iOS |
 | --- | --- | --- |
@@ -519,7 +551,7 @@ With a `logs` url set, a crash in native code is stored on the device and export
 | Also | `thread.id`, `thread.name`, `battery.percent`, `heap.free`, `storage.free`; for C and C++ `process.pid` | |
 | Kept until the next start | about 10 MB of crashes; C and C++ crashes are kept by Android, which by default remembers the last 16 times the app closed | the last 5 crashes |
 
-A fatal JS error is exported once, as the `exception` record above. An app closed by the user or stopped by the system, for example for using too much memory, is not a crash. On Android, an `OutOfMemoryError` that leaves no memory to write the record is not reported. Crashes wait for the next start however long it takes; from then on they are sent like other logs, for up to 18 hours. They are part of what is stored [offline](#offline), so turning `diskBuffering` off also turns them off.
+A fatal JS error is exported once, as the `exception` record above; without `ErrorsInstrumentation` it arrives as a crash. An app closed by the user or stopped by the system, for example for using too much memory, is not a crash. On Android, an `OutOfMemoryError` that leaves no memory to write the record is not reported. Crashes wait for the next start however long it takes; from then on they are sent like other logs, for up to 18 hours. They are part of what is stored [offline](#offline), so turning `diskBuffering` off also turns them off. If you stop listing `CrashInstrumentation` and `AnrInstrumentation`, stored crashes are deleted.
 
 It runs next to Sentry and Firebase Crashlytics: each gets its own report.
 
@@ -537,7 +569,7 @@ Keep that folder for every version you release; the `ABI` line in the stack says
 
 ### App freezes
 
-When the main thread is stuck for 5 seconds, one `device.anr` log record with the severity `ERROR` is exported. Like crashes, it needs a `logs` url and `diskBuffering`, and there is nothing to turn on. It has the session and resource of the launch that froze.
+With `AnrInstrumentation`, when the main thread is stuck for 5 seconds, one `device.anr` log record with the severity `ERROR` is exported. Like crashes, it needs a `logs` url and `diskBuffering`. It has the session and resource of the launch that froze.
 
 | | Android 11 and later | iOS |
 | --- | --- | --- |
@@ -555,7 +587,7 @@ Not reported: freezes in the background, freezes while a debugger is attached (o
 
 ### App start
 
-How long do people wait for your app? The native part is measured for you. Only you know when *your* app is ready, so you say when:
+How long do people wait for your app? `AppStartInstrumentation` measures the native part for you. Only you know when *your* app is ready, so you say when:
 
 ```js
 import { markAppReady } from 'react-native-open-telemetry';
@@ -592,7 +624,7 @@ js.bundle                  ██████████        your JS loads
 app.ready   ██████████████████████████████   the whole wait
 ```
 
-For the native spans, [start the SDK in native code](#1-start-the-native-sdk-recommended).
+For the native spans, [start the SDK in native code](#1-start-the-native-sdk-recommended) and list `AppStartInstrumentation` there.
 
 `markAppReady()` records nothing when nobody waited for the whole start: the app has been in the background since, it was started there (by a push notification, for example), or it started more than 60 seconds ago. On web, the start is the page load, and a hidden tab counts as the background.
 
@@ -621,7 +653,7 @@ if (startTime) tracer.startSpan('home.data_loaded', { startTime }, context).end(
 
 ### Foreground and background
 
-With a `logs` url set, every change is a [`device.app.lifecycle`](https://github.com/open-telemetry/semantic-conventions-client-side) event on Android and iOS. `android.app.state` or `ios.app.state` is `foreground` or `background`, and the event carries the session and your global attributes. The first `foreground` is the start of the app.
+With `LifecycleInstrumentation` and a `logs` url, every change is a [`device.app.lifecycle`](https://github.com/open-telemetry/semantic-conventions-client-side) event on Android and iOS. `android.app.state` or `ios.app.state` is `foreground` or `background`, and the event carries the session and your global attributes. The first `foreground` is the start of the app.
 
 ### Sessions
 
@@ -689,7 +721,7 @@ const onAgree = () => { sdk = startReactNativeSdk(config); };
 const onWithdraw = () => sdk?.shutdown();
 ```
 
-**Native collects and sends the basics before the user answers**, and keeps doing so if they decline:
+**Native collects and sends what you listed there before the user answers**, and keeps doing so if they decline. With every native instrumentation on, that is:
 
 * how long the app took to start, and when it goes to the background and comes back
 * requests made by native code: all `URLSession` requests on iOS, only the clients you wrapped on Android
@@ -699,7 +731,7 @@ const onWithdraw = () => sdk?.shutdown();
 
 Nothing from JS is collected until you start it: no spans, logs, metrics, errors, presses or screens.
 
-**To collect nothing before consent**, start native only when the answer stored on an earlier launch is yes. Store it where native code can read it, such as `SharedPreferences` or `UserDefaults`. When the user first agrees, JS starts native too, so give it the full config. That launch has no native [app start](#app-start) spans; later ones do.
+**To collect nothing before consent**, start native only when the answer stored on an earlier launch is yes. Store it where native code can read it, such as `SharedPreferences` or `UserDefaults`. When the user first agrees, JS starts native too, so give it the full config, native [instrumentations](#instrumentations) included. That launch has no native [app start](#app-start) spans; later ones do.
 
 `shutdown()` stops everything, in JS and native code: spans, logs, metrics, crash and freeze reports and the `traceparent` header on requests.
 
@@ -730,7 +762,7 @@ Spans and logs reach the disk within 5 seconds, metrics within 60 seconds, and a
 
 ### Network
 
-Requests to `ignoreUrls` create no span and carry no trace headers. `propagateTraceHeaderCorsUrls` lists the URLs that receive them: `traceparent`, and `baggage` when your code has set some. Without it, every URL does on Android and iOS; list your own servers to keep trace IDs away from third parties. On web the page's own origin always receives it, and nothing else does unless listed. Set both where you init the SDK; JS follows native.
+`NetworkInstrumentation` records a client span per request and adds trace headers to it. Requests to `ignoreUrls` create no span and carry no trace headers. `propagateTraceHeaderCorsUrls` lists the URLs that receive them: `traceparent`, and `baggage` when your code has set some. Without it, every URL does on Android and iOS; list your own servers to keep trace IDs away from third parties. On web the page's own origin always receives it, and nothing else does unless listed. Set both where you init the SDK; JS follows native.
 
 ```kt
 RNOtel.start(this) { ignoreUrls = listOf("*/health"); propagateTraceHeaderCorsUrls = listOf("https://api.my-app.com/*") }
@@ -763,7 +795,7 @@ import { W3CTraceContextPropagator } from '@opentelemetry/core';
 startReactNativeSdk({ propagators: [new W3CTraceContextPropagator()] }); // no baggage
 ```
 
-**Requests made by native code** are traced too. On iOS this is automatic for `URLSession`: nothing to wrap, and requests of third-party SDKs are included, so set the lists above if you don't want them. The request is a child of the active span:
+**Requests made by native code** are traced too. On iOS, `NetworkInstrumentation` in Swift covers `URLSession`: nothing to wrap, and requests of third-party SDKs are included, so set the lists above if you don't want them. The request is a child of the active span:
 
 ```swift
 try await RNOtel.tracer("payments").spanBuilder(spanName: "pay").withActiveSpan { _ in
@@ -781,10 +813,6 @@ http.newCall(request).enqueue(callback)
 ```
 
 The request is a child of the span that is current where `newCall` runs. For work started from JS, make its context current with `RNOtel.contextFrom(traceparent).makeCurrent().use { … }`. React Native's and Expo's own clients are left alone: their JS requests are already traced, and their images and WebSockets are not.
-
-### Instrumentations (optional)
-
-`instrumentations` takes any instrumentation built on [`@opentelemetry/browser-api`](https://github.com/open-telemetry/opentelemetry-browser), the same contract as OpenTelemetry's browser SDK. The SDK enables them with its own tracer and logger, and disables them on `shutdown()`. User actions and navigation below are two of them; `fetch`, `XMLHttpRequest` and errors are always on.
 
 ### Navigation (optional)
 

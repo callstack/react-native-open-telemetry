@@ -1,4 +1,4 @@
-import {contextManager} from '../setup';
+import '../setup';
 import {OTLPLogExporter} from '@opentelemetry/exporter-logs-otlp-proto';
 import {OTLPMetricExporter} from '@opentelemetry/exporter-metrics-otlp-proto';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
@@ -9,7 +9,6 @@ import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOU
 import pkg from 'react-native-open-telemetry/package.json';
 import {attachAppStart} from './appStart.web';
 import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
-import {reportErrors} from './errors.web';
 import {globalAttributesProcessor} from './globalAttributes';
 import {createMeterProvider} from './metrics';
 import {noopHandle} from './noop';
@@ -90,7 +89,6 @@ function start(config: SdkConfig | undefined): SdkHandle {
     end,
   );
   attachAppStart();
-  if (loggerProvider) reportErrors(loggerProvider, contextManager);
   return handle;
 }
 

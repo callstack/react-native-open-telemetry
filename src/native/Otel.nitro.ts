@@ -34,6 +34,7 @@ export interface SeamConfig {
   sampleRatio?: number; traceRatio?: number;
   ignoreUrls?: string[]; propagateTraceHeaderCorsUrls?: string[];
   diskBuffering?: boolean;
+  instrumentations: string[];
 }
 export interface SeamSession { id: string; previousId?: string; startTime: number; maxLifetime: number; sampled: boolean }
 export interface SeamAppStart { startTime: number; spanContext?: SeamSpanContext }

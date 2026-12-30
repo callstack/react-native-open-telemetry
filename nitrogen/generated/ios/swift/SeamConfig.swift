@@ -18,7 +18,7 @@ public extension SeamConfig {
   /**
    * Create a new instance of `SeamConfig`.
    */
-  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, deltaMetrics: Bool?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?, diskBuffering: Bool?) {
+  init(serviceName: String, serviceVersion: String?, resourceAttributes: [SeamAttribute], traces: SeamSignal?, logs: SeamSignal?, metrics: SeamSignal?, deltaMetrics: Bool?, backgroundInactivityTimeout: Double?, maxLifetime: Double?, sampleRatio: Double?, traceRatio: Double?, ignoreUrls: [String]?, propagateTraceHeaderCorsUrls: [String]?, diskBuffering: Bool?, instrumentations: [String]) {
     self.init(std.string(serviceName), { () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = serviceVersion {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -109,6 +109,12 @@ public extension SeamConfig {
       } else {
         return .init()
       }
+    }(), { () -> bridge.std__vector_std__string_ in
+      var __vector = bridge.create_std__vector_std__string_(instrumentations.count)
+      for __item in instrumentations {
+        __vector.push_back(std.string(__item))
+      }
+      return __vector
     }())
   }
 
@@ -243,5 +249,10 @@ public extension SeamConfig {
         return nil
       }
     }()
+  }
+  
+  @inline(__always)
+  var instrumentations: [String] {
+    return self.__instrumentations.map({ __item in String(__item) })
   }
 }

@@ -10,10 +10,16 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.callstack.otel.core.CoreConfig
+import com.callstack.otel.core.CoreRum
 import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.InitResult
 import com.callstack.otel.core.OtelCore
+import com.callstack.otel.core.deleteFoldersInBackground
+import com.callstack.otel.instrumentation.AnrInstrumentation
+import com.callstack.otel.instrumentation.CrashInstrumentation
+import com.callstack.otel.instrumentation.NetworkTracing
 import com.margelo.nitro.callstack.otel.BuildConfig
+import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.Attributes
@@ -30,37 +36,50 @@ import java.util.concurrent.atomic.AtomicBoolean
 object RNOtel {
   private const val TAG = "RNOtel"
   private val observing = AtomicBoolean()
+  @Volatile private var network: NetworkTracing? = null
+  private val openTelemetry get() = OtelCore.instance?.openTelemetry ?: OpenTelemetry.noop()
 
   @JvmStatic
   fun start(context: Context, block: RNOtelConfig.() -> Unit) {
     try {
       val app = context.applicationContext
       if (processName() != app.packageName) return
-      val r = initialize(app, RNOtelConfig().apply(block).toCore())
+      val r = RNOtelConfig().apply(block).let { initialize(app, it.toCore(), it.instrumentations) }
       if (r.error != null && !r.alreadyInitialized) Log.e(TAG, "init failed; telemetry is off: ${r.error}")
-      if (!r.alreadyInitialized) OtelCore.instance?.appStart?.install(app)
     } catch (e: Exception) {
       Log.e(TAG, "init failed; telemetry is off", e)
     }
   }
 
-  internal fun initialize(context: Context, config: CoreConfig?): InitResult {
+  internal fun initialize(context: Context, config: CoreConfig?, instrumentations: List<AndroidInstrumentation>): InitResult {
     val r = OtelCore.initialize(config, context.cacheDir, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
-    if (OtelCore.instance != null && observing.compareAndSet(false, true)) {
-      OtelCore.instance?.reportCrashes(context)
+    val core = OtelCore.instance
+    if (core != null && observing.compareAndSet(false, true)) {
       Handler(Looper.getMainLooper()).post {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
           override fun onStart(owner: LifecycleOwner) {
             OtelCore.instance?.sessions?.onForeground()
-            OtelCore.instance?.emitAppState("foreground")
           }
 
           override fun onStop(owner: LifecycleOwner) {
             OtelCore.instance?.sessions?.onBackground()
-            OtelCore.instance?.emitAppState("background")
             OtelCore.instance?.forceFlush()
           }
         })
+      }
+      val reportsCrashes = instrumentations.any { it is CrashInstrumentation }
+      val reportsFreezes = instrumentations.any { it is AnrInstrumentation }
+      deleteFoldersInBackground(context.cacheDir, buildList {
+        if (!reportsCrashes) add("crashes")
+        if (!reportsCrashes && !reportsFreezes) add("launches")
+      })
+      val rum = CoreRum(core, core.openTelemetry)
+      for (instrumentation in instrumentations) {
+        try {
+          instrumentation.install(context, rum)
+        } catch (e: Exception) {
+          Log.e(TAG, "failed to install instrumentation ${instrumentation.name}", e)
+        }
       }
     }
     return r
@@ -69,22 +88,19 @@ object RNOtel {
   @JvmStatic
   @JvmOverloads
   fun tracer(name: String, version: String? = null): Tracer {
-    val provider = OtelCore.instance?.tracerProvider ?: OpenTelemetry.noop().tracerProvider
-    return provider.tracerBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
+    return openTelemetry.tracerProvider.tracerBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
   }
 
   @JvmStatic
   @JvmOverloads
   fun meter(name: String, version: String? = null): Meter {
-    val provider = OtelCore.instance?.meterProvider ?: OpenTelemetry.noop().meterProvider
-    return provider.meterBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
+    return openTelemetry.meterProvider.meterBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
   }
 
   @JvmStatic
   @JvmOverloads
   fun logger(name: String, version: String? = null): Logger {
-    val provider = OtelCore.instance?.loggerProvider ?: OpenTelemetry.noop().logsBridge
-    return provider.loggerBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
+    return openTelemetry.logsBridge.loggerBuilder(name).apply { version?.let(::setInstrumentationVersion) }.build()
   }
 
   @JvmField
@@ -102,7 +118,8 @@ object RNOtel {
 
   @JvmStatic
   fun callFactory(client: OkHttpClient): Call.Factory = Call.Factory { request ->
-    (OtelCore.instance?.network?.callFactoryFor(request.url.toString(), client) ?: client).newCall(request)
+    val tracing = OtelCore.instance?.let { core -> network ?: NetworkTracing(core).also { network = it } }
+    (tracing?.callFactoryFor(request.url.toString(), client) ?: client).newCall(request)
   }
 
   @JvmStatic

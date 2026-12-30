@@ -60,10 +60,11 @@ namespace margelo::nitro::callstack::otel {
     std::optional<std::vector<std::string>> ignoreUrls     SWIFT_PRIVATE;
     std::optional<std::vector<std::string>> propagateTraceHeaderCorsUrls     SWIFT_PRIVATE;
     std::optional<bool> diskBuffering     SWIFT_PRIVATE;
+    std::vector<std::string> instrumentations     SWIFT_PRIVATE;
 
   public:
     SeamConfig() = default;
-    explicit SeamConfig(std::string serviceName, std::optional<std::string> serviceVersion, std::vector<SeamAttribute> resourceAttributes, std::optional<SeamSignal> traces, std::optional<SeamSignal> logs, std::optional<SeamSignal> metrics, std::optional<bool> deltaMetrics, std::optional<double> backgroundInactivityTimeout, std::optional<double> maxLifetime, std::optional<double> sampleRatio, std::optional<double> traceRatio, std::optional<std::vector<std::string>> ignoreUrls, std::optional<std::vector<std::string>> propagateTraceHeaderCorsUrls, std::optional<bool> diskBuffering): serviceName(serviceName), serviceVersion(serviceVersion), resourceAttributes(resourceAttributes), traces(traces), logs(logs), metrics(metrics), deltaMetrics(deltaMetrics), backgroundInactivityTimeout(backgroundInactivityTimeout), maxLifetime(maxLifetime), sampleRatio(sampleRatio), traceRatio(traceRatio), ignoreUrls(ignoreUrls), propagateTraceHeaderCorsUrls(propagateTraceHeaderCorsUrls), diskBuffering(diskBuffering) {}
+    explicit SeamConfig(std::string serviceName, std::optional<std::string> serviceVersion, std::vector<SeamAttribute> resourceAttributes, std::optional<SeamSignal> traces, std::optional<SeamSignal> logs, std::optional<SeamSignal> metrics, std::optional<bool> deltaMetrics, std::optional<double> backgroundInactivityTimeout, std::optional<double> maxLifetime, std::optional<double> sampleRatio, std::optional<double> traceRatio, std::optional<std::vector<std::string>> ignoreUrls, std::optional<std::vector<std::string>> propagateTraceHeaderCorsUrls, std::optional<bool> diskBuffering, std::vector<std::string> instrumentations): serviceName(serviceName), serviceVersion(serviceVersion), resourceAttributes(resourceAttributes), traces(traces), logs(logs), metrics(metrics), deltaMetrics(deltaMetrics), backgroundInactivityTimeout(backgroundInactivityTimeout), maxLifetime(maxLifetime), sampleRatio(sampleRatio), traceRatio(traceRatio), ignoreUrls(ignoreUrls), propagateTraceHeaderCorsUrls(propagateTraceHeaderCorsUrls), diskBuffering(diskBuffering), instrumentations(instrumentations) {}
 
   public:
     friend bool operator==(const SeamConfig& lhs, const SeamConfig& rhs) = default;
@@ -92,7 +93,8 @@ namespace margelo::nitro {
         JSIConverter<std::optional<double>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "traceRatio"))),
         JSIConverter<std::optional<std::vector<std::string>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "ignoreUrls"))),
         JSIConverter<std::optional<std::vector<std::string>>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "propagateTraceHeaderCorsUrls"))),
-        JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "diskBuffering")))
+        JSIConverter<std::optional<bool>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "diskBuffering"))),
+        JSIConverter<std::vector<std::string>>::fromJSI(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "instrumentations")))
       );
     }
     static inline jsi::Value toJSI(jsi::Runtime& runtime, const margelo::nitro::callstack::otel::SeamConfig& arg) {
@@ -111,6 +113,7 @@ namespace margelo::nitro {
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "ignoreUrls"), JSIConverter<std::optional<std::vector<std::string>>>::toJSI(runtime, arg.ignoreUrls));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "propagateTraceHeaderCorsUrls"), JSIConverter<std::optional<std::vector<std::string>>>::toJSI(runtime, arg.propagateTraceHeaderCorsUrls));
       obj.setProperty(runtime, PropNameIDCache::get(runtime, "diskBuffering"), JSIConverter<std::optional<bool>>::toJSI(runtime, arg.diskBuffering));
+      obj.setProperty(runtime, PropNameIDCache::get(runtime, "instrumentations"), JSIConverter<std::vector<std::string>>::toJSI(runtime, arg.instrumentations));
       return obj;
     }
     static inline bool canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
@@ -135,6 +138,7 @@ namespace margelo::nitro {
       if (!JSIConverter<std::optional<std::vector<std::string>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "ignoreUrls")))) return false;
       if (!JSIConverter<std::optional<std::vector<std::string>>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "propagateTraceHeaderCorsUrls")))) return false;
       if (!JSIConverter<std::optional<bool>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "diskBuffering")))) return false;
+      if (!JSIConverter<std::vector<std::string>>::canConvert(runtime, obj.getProperty(runtime, PropNameIDCache::get(runtime, "instrumentations")))) return false;
       return true;
     }
   };

@@ -66,6 +66,10 @@ internal fun deleteSignalBuffers(cacheDir: File, config: CoreConfig) {
     }
     if (config.metrics == null) add("metrics")
   }
+  deleteFoldersInBackground(cacheDir, folders)
+}
+
+internal fun deleteFoldersInBackground(cacheDir: File, folders: List<String>) {
   if (folders.isNotEmpty()) onCleanupThread { deleteFolders(cacheDir, folders) }
 }
 

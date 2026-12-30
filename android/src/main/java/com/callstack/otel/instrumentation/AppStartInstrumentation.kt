@@ -1,15 +1,15 @@
-package com.callstack.otel.core
+package com.callstack.otel.instrumentation
 
-import android.app.ActivityManager
-import android.app.ActivityManager.RunningAppProcessInfo
 import android.content.Context
 import android.os.Process
 import android.os.SystemClock
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.callstack.otel.core.CoreRum
+import com.callstack.otel.core.core
 import io.opentelemetry.android.OpenTelemetryRum
+import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.android.instrumentation.activity.ActivityLifecycleInstrumentation
-import io.opentelemetry.android.session.SessionProvider
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.trace.SpanContext
@@ -20,8 +20,6 @@ import io.opentelemetry.api.trace.Tracer
 import io.opentelemetry.api.trace.TracerProvider
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.trace.IdGenerator
-import io.opentelemetry.sdk.trace.SdkTracerProviderBuilder
-import io.opentelemetry.sdk.trace.samplers.Sampler
 import io.opentelemetry.sdk.trace.samplers.SamplingDecision
 import java.util.concurrent.atomic.AtomicReference
 import io.opentelemetry.context.Context as OtelContext
@@ -38,25 +36,18 @@ private class ReservedIds(private val ids: IdGenerator) : IdGenerator {
   override fun generateSpanId() = nextSpanId.getAndSet(null) ?: ids.generateSpanId()
 }
 
-internal class Rum(override val openTelemetry: OpenTelemetry, override val sessionProvider: SessionProvider) : OpenTelemetryRum {
-  override val clock = DeviceClock
-  override fun emitEvent(eventName: String, body: String, attributes: Attributes) {}
-  override fun shutdown() {}
-}
+class AppStartInstrumentation : AndroidInstrumentation {
+  override val name = "app-start"
 
-class AppStart(provider: SdkTracerProviderBuilder, ids: IdGenerator, private val sampler: Sampler, private val sessions: SessionManager) {
-  private val ids = ReservedIds(ids)
-  private val tracerProvider = provider.setIdGenerator(this.ids).build()
-
-  @Volatile var spanContext: SpanContext? = null
-    private set
-
-  fun install(context: Context) {
-    val coldStartMissed = startedInBackground || ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+  override fun install(context: Context, openTelemetryRum: OpenTelemetryRum) {
+    val core = openTelemetryRum.core
+    val ids = ReservedIds(core.appStartIds)
+    val tracerProvider = core.tracerProviderBuilder().setIdGenerator(ids).build()
+    val coldStartMissed = core.startedInBackground || ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
     var coldStart = OpenTelemetry.noop()
     if (!coldStartMissed) {
       coldStart = OpenTelemetrySdk.builder().setTracerProvider(tracerProvider).build()
-      val decision = sampler.shouldSample(OtelContext.root(), ids.traceId, APP_START, SpanKind.INTERNAL, Attributes.empty(), emptyList()).decision
+      val decision = core.sampler.shouldSample(OtelContext.root(), ids.traceId, APP_START, SpanKind.INTERNAL, Attributes.empty(), emptyList()).decision
       val flags = if (decision == SamplingDecision.RECORD_AND_SAMPLE) TraceFlags.getSampled() else TraceFlags.getDefault()
       spanContext = SpanContext.create(ids.traceId, ids.spanId, flags, TraceState.getDefault())
     }
@@ -64,12 +55,12 @@ class AppStart(provider: SdkTracerProviderBuilder, ids: IdGenerator, private val
     val dropped = TracerProvider.noop().get(LIFECYCLE_SCOPE)
     ActivityLifecycleInstrumentation()
       .apply { setTracerCustomizer { Tracer { name -> (if (name == APP_START) kept else dropped).spanBuilder(name) } } }
-      .install(context, Rum(coldStart, sessions))
+      .install(context, CoreRum(core, coldStart))
   }
 
   companion object {
-    val startedInBackground =
-      RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance != RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    @Volatile var spanContext: SpanContext? = null
+      private set
 
     fun processStartMillis() = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
   }

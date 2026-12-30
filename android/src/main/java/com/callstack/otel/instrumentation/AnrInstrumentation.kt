@@ -1,4 +1,4 @@
-package com.callstack.otel.core
+package com.callstack.otel.instrumentation
 
 import android.app.ApplicationExitInfo
 import android.content.Context
@@ -6,6 +6,8 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import com.callstack.otel.core.DISTRO_NAME
+import com.callstack.otel.core.core
 import io.opentelemetry.android.OpenTelemetryRum
 import io.opentelemetry.android.instrumentation.AndroidInstrumentation
 import io.opentelemetry.api.logs.Severity
@@ -19,12 +21,12 @@ private val SUBJECT = Regex("^Subject: (.+)")
 private val DUMP_TIME = Regex("(?m)^----- pid \\d+ at (.+) -----$")
 private const val MAIN_THREAD = "\n\"main\" "
 
-internal class AnrInstrumentation : AndroidInstrumentation {
+class AnrInstrumentation : AndroidInstrumentation {
   override val name = "anr"
 
   override fun install(context: Context, openTelemetryRum: OpenTelemetryRum) {
     if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) return
-    val logger = openTelemetryRum.openTelemetry.logsBridge.get("$DISTRO_NAME/$name")
+    val logger = (previousLaunchesOf(openTelemetryRum.core) ?: return).get("$DISTRO_NAME/$name")
     readProcessExits(context, name) { exit ->
       val freeze = freezeBefore(exit) ?: return@readProcessExits
       logger.logRecordBuilder()

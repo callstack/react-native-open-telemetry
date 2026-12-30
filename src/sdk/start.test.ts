@@ -10,8 +10,12 @@ import ExceptionsManager from 'react-native/Libraries/Core/ExceptionsManager';
 import reactNativeRejectionTracking from 'react-native/Libraries/promiseRejectionTrackingOptions';
 import {MARKER} from '../context/patch';
 import {DEGRADED_ATTR, markDegraded} from '../context/scope';
+import {CrashInstrumentation} from '../crash/CrashInstrumentation';
+import {ErrorsInstrumentation} from '../errors/ErrorsInstrumentation';
 import {getOtel} from '../native/otel';
+import {NetworkInstrumentation} from '../network/NetworkInstrumentation';
 import {getAppStart, markAppReady} from './appStart';
+import type {SdkConfig} from './config';
 import {FilteringLogRecordProcessor} from './FilteringLogRecordProcessor';
 import {setGlobalAttributes} from './globalAttributes';
 import {stampProcessor} from './stampProcessor';
@@ -130,6 +134,7 @@ test('initializes native when it is not', () => {
       metrics: {url: 'https://collector.example.com:4318/v1/metrics'},
     },
     diskBuffering: {enabled: false},
+    instrumentations: [new NetworkInstrumentation(), new ErrorsInstrumentation(), new CrashInstrumentation()],
   });
   expect(calls).toEqual([
     {
@@ -139,6 +144,7 @@ test('initializes native when it is not', () => {
         {key: 'deployment.environment.name', value: 'prod'},
         {key: 'n', value: 3},
       ],
+      instrumentations: ['network', 'crash'],
       traces: {
         url: 'https://collector.example.com:4318/v1/traces',
         headers: [{key: 'x-api-key', value: 'k'}, {key: 'x-dataset', value: 'shared'}],
@@ -329,6 +335,25 @@ test('an instrumentation that throws does not stop the SDK, the other instrument
   expect(otel.shutdown).toHaveBeenCalled();
 });
 
+test('without instrumentations nothing is hooked and the app still exports its own telemetry', async () => {
+  const {spans, records, handedMetrics} = fakeOtel({metrics: true});
+  const {fetch, XMLHttpRequest} = globalThis;
+  const h = startReactNativeSdk(CONFIG);
+  trace.getTracer('app').startSpan('work').end();
+  logs.getLogger('app').emit({body: 'hello'});
+  metrics.getMeter('app').createCounter('orders').add(1);
+  await h.forceFlush();
+  expect([spans.length, records.length, handedMetrics.length]).toEqual([1, 1, 1]);
+  expect([globalThis.fetch, globalThis.XMLHttpRequest]).toEqual([fetch, XMLHttpRequest]);
+  expect(ErrorUtils.getGlobalHandler()).toBe(appHandler);
+});
+
+test('a native instrumentation given after a native-first init is ignored with a warning', () => {
+  fakeOtel({initialized: true});
+  startReactNativeSdk({instrumentations: [new NetworkInstrumentation(), new CrashInstrumentation()]});
+  expect(warn.mock.calls).toEqual([[expect.stringMatching(/ignored from JS: react-native-open-telemetry\/crash\.$/)]]);
+});
+
 test('metrics from the global API are handed to native on flush and when the app goes to background', async () => {
   const {handedMetrics} = fakeOtel({metrics: true});
   const h = startReactNativeSdk(CONFIG);
@@ -466,6 +491,7 @@ test('shutdown() stops JS at once and reaches native after the last metrics, als
 });
 
 describe('network', () => {
+  const start = (config?: SdkConfig) => startReactNativeSdk({...config, instrumentations: [new NetworkInstrumentation()]});
   const API = 'https://api.example.com/orders';
   const realFetch = globalThis.fetch;
   let sent: {url: string; traceparent: string | null}[];
@@ -515,7 +541,7 @@ describe('network', () => {
   test.each(FETCHES)('%s: one client span, its traceparent reaches any origin', async (_, impl) => {
     globalThis.fetch = impl as typeof fetch;
     const {spans} = fakeOtel({initialized: true});
-    startReactNativeSdk();
+    start();
     await fetch(API);
     expect(spans).toHaveLength(1);
     expect(spanAttrs(spans[0]!)).toMatchObject({'http.request.method': 'GET', 'url.full': API, 'http.response.status_code': 200});
@@ -529,7 +555,7 @@ describe('network', () => {
       ignoreUrls: ['*/health?full', 'https://exact.example.com/a'],
       propagateTraceHeaderCorsUrls: ['https://*.example.com/*'],
     });
-    startReactNativeSdk({ignoreUrls: ['*'], propagateTraceHeaderCorsUrls: []});
+    start({ignoreUrls: ['*'], propagateTraceHeaderCorsUrls: []});
     const urls = [
       'https://api.example.com/health?full',
       'https://exact.example.com/a',
@@ -549,7 +575,7 @@ describe('network', () => {
     const headers: Headers[] = [];
     globalThis.fetch = (async (_url: string, init?: RequestInit) => (headers.push(new Headers(init?.headers)), new Response())) as typeof fetch;
     fakeOtel({initialized: true, propagateTraceHeaderCorsUrls: [API]});
-    startReactNativeSdk({propagators});
+    start({propagators});
     await context.with(propagation.setBaggage(ROOT_CONTEXT, propagation.createBaggage({tenant: {value: 'acme'}})), async () => {
       await fetch(API);
       await fetch('https://third-party.example.com');
@@ -561,7 +587,7 @@ describe('network', () => {
   test('every React Native XMLHttpRequest is labelled, so native can tell it from its own', () => {
     Object.assign(XMLHttpRequest.prototype, {setTrackingName(name: string) { Object.assign(this, {label: name}); }});
     fakeOtel({initialized: true});
-    startReactNativeSdk();
+    start();
     expect(new XMLHttpRequest()).toHaveProperty('label', 'XMLHttpRequest');
   });
 });
@@ -653,13 +679,14 @@ test.each([[false, 1], [true, 0]])('a sampler cannot keep what the ratios drop (
 });
 
 describe('errors', () => {
+  const start = (config?: SdkConfig) => startReactNativeSdk({...config, instrumentations: [new ErrorsInstrumentation()]});
   const logAttrs = (log: SeamLog | undefined) => Object.fromEntries(log!.attributes.map(a => [a.key, a.value]));
   const throwUncaught = (error: unknown) => ErrorUtils.getGlobalHandler()(error, true);
 
   test('an uncaught error is one FATAL record, flushed before the app handler runs', () => {
     Object.assign(globalThis, {__DEV__: false});
     const {records, otel} = fakeOtel({initialized: true, globals: {tier: 'pro'}});
-    startReactNativeSdk();
+    start();
     const error = Object.assign(new TypeError('boom'), {code: 'E_CODE'});
     throwUncaught(error);
     expect(records).toHaveLength(1);
@@ -678,7 +705,7 @@ describe('errors', () => {
   test('after shutdown an uncaught error is left to the native crash reporter', async () => {
     Object.assign(globalThis, {__DEV__: false});
     const {records, otel} = fakeOtel({initialized: true});
-    await startReactNativeSdk().shutdown();
+    await start().shutdown();
     throwUncaught(new Error('late'));
     expect(records).toEqual([]);
     expect(otel.flushSync).not.toHaveBeenCalled();
@@ -690,7 +717,7 @@ describe('errors', () => {
   ])('a render error %s is one record', (_, isFatal, severity, flushes) => {
     Object.assign(globalThis, {__DEV__: false});
     const {records, otel} = fakeOtel({initialized: true});
-    startReactNativeSdk();
+    start();
     const error = Object.assign(new TypeError('render'), {isComponentError: true});
     ExceptionsManager.handleException(error, isFatal);
     expect(records).toHaveLength(1);
@@ -702,7 +729,7 @@ describe('errors', () => {
 
   test('a caught render error thrown again outside React adds one record, not two', () => {
     const {records} = fakeOtel({initialized: true});
-    startReactNativeSdk();
+    start();
     const error = Object.assign(new Error('render'), {isComponentError: true});
     ExceptionsManager.handleException(error, false);
     throwUncaught(error);
@@ -713,7 +740,7 @@ describe('errors', () => {
     jest.mocked(reactNativeRejectionTracking.onUnhandled).mockClear();
     Object.assign(globalThis, {__DEV__: dev});
     const {records, otel} = fakeOtel({initialized: true});
-    const span = startReactNativeSdk().tracerProvider.getTracer('t').startSpan('job');
+    const span = start().tracerProvider.getTracer('t').startSpan('job');
     span.end();
     context.with(trace.setSpan(ROOT_CONTEXT, span), () => rejectionTracking.onUnhandled(1, new RangeError('late')));
     expect(records).toHaveLength(1);
@@ -728,7 +755,7 @@ describe('errors', () => {
     [{status: 500}, '[object Object]'],
   ])('%p is reported by its text', (thrown, message) => {
     const {records} = fakeOtel({initialized: true});
-    startReactNativeSdk();
+    start();
     throwUncaught(thrown);
     expect(logAttrs(records[0])).toMatchObject({'exception.message': message});
   });
@@ -736,14 +763,14 @@ describe('errors', () => {
   test('sampling never drops an error', () => {
     const {records, session} = fakeOtel({initialized: true, traceRatio: 0});
     session.sampled = false;
-    startReactNativeSdk().tracerProvider.getTracer('t').startActiveSpan('dropped', () => throwUncaught(new Error('boom')));
+    start().tracerProvider.getTracer('t').startActiveSpan('dropped', () => throwUncaught(new Error('boom')));
     expect(records).toHaveLength(1);
   });
 
   test('a filtered fatal error still tells native not to report the crash', () => {
     Object.assign(globalThis, {__DEV__: false});
     const {records, otel} = fakeOtel({initialized: true});
-    startReactNativeSdk({logRecordProcessors: sdkProcessor => [new FilteringLogRecordProcessor(sdkProcessor, () => false)]});
+    start({logRecordProcessors: sdkProcessor => [new FilteringLogRecordProcessor(sdkProcessor, () => false)]});
     throwUncaught(new Error('noise'));
     expect(records).toEqual([]);
     expect(otel.flushSync).toHaveBeenCalledTimes(1);
@@ -752,7 +779,7 @@ describe('errors', () => {
   test('the app handler runs even when reporting fails', () => {
     Object.assign(globalThis, {__DEV__: false});
     const {otel} = fakeOtel({initialized: true});
-    startReactNativeSdk();
+    start();
     jest.mocked(otel.flushSync).mockImplementation(() => {
       throw new Error('nitro');
     });
@@ -762,7 +789,7 @@ describe('errors', () => {
 
   test('without a logs url nothing is hooked', () => {
     fakeOtel({initialized: true, logs: false});
-    startReactNativeSdk();
+    start();
     expect(ErrorUtils.getGlobalHandler()).toBe(appHandler);
     expect(ExceptionsManager.handleException).toBe(reactNativeHandler);
     expect(rejectionTracking).toBeUndefined();

@@ -1,4 +1,4 @@
-package com.callstack.otel.core
+package com.callstack.otel.instrumentation
 
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo

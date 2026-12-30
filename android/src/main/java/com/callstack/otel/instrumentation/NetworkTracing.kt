@@ -1,9 +1,7 @@
-package com.callstack.otel.core
+package com.callstack.otel.instrumentation
 
-import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator
-import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator
+import com.callstack.otel.core.OtelCore
 import io.opentelemetry.context.propagation.ContextPropagators
-import io.opentelemetry.context.propagation.TextMapPropagator
 import io.opentelemetry.instrumentation.okhttp.v3_0.OkHttpTelemetry
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.trace.SdkTracerProvider
@@ -16,14 +14,11 @@ private fun telemetry(tracerProvider: SdkTracerProvider, propagators: ContextPro
   OpenTelemetrySdk.builder().setTracerProvider(tracerProvider).setPropagators(propagators).build(),
 )
 
-class NetworkTracing(tracerProvider: SdkTracerProvider, ignoreUrls: List<String>, propagateUrls: List<String>) {
-  private val ignored = ignoreUrls.map(::wildcardToRegex)
-  private val propagated = propagateUrls.map(::wildcardToRegex)
-  private val spanOnly = telemetry(tracerProvider, ContextPropagators.noop())
-  private val spanAndHeader = telemetry(
-    tracerProvider,
-    ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance())),
-  )
+internal class NetworkTracing(core: OtelCore) {
+  private val ignored = core.config.ignoreUrls.map(::wildcardToRegex)
+  private val propagated = core.config.propagateTraceHeaderCorsUrls.map(::wildcardToRegex)
+  private val spanOnly = telemetry(core.tracerProvider, ContextPropagators.noop())
+  private val spanAndHeader = telemetry(core.tracerProvider, core.openTelemetry.propagators)
 
   fun callFactoryFor(url: String, client: OkHttpClient): Call.Factory = when {
     ignored.any(url::matches) -> client

@@ -1,7 +1,12 @@
 import {Platform} from 'react-native';
 import {FilteringLogRecordProcessor, startReactNativeSdk, type SdkConfig} from 'react-native-open-telemetry';
 import {SamplingDecision} from '@opentelemetry/sdk-trace';
+import {AnrInstrumentation} from 'react-native-open-telemetry/anr';
+import {CrashInstrumentation} from 'react-native-open-telemetry/crash';
+import {ErrorsInstrumentation} from 'react-native-open-telemetry/errors';
+import {LifecycleInstrumentation} from 'react-native-open-telemetry/lifecycle';
 import {NavigationInstrumentation} from 'react-native-open-telemetry/navigation';
+import {NetworkInstrumentation} from 'react-native-open-telemetry/network';
 import {RenderInstrumentation} from 'react-native-open-telemetry/render';
 
 export const navigationInstrumentation = new NavigationInstrumentation();
@@ -26,7 +31,13 @@ export const startSdk = (config?: SdkConfig) =>
     ...config,
     spanLimits: {attributeCountLimit: 10, eventCountLimit: 2, linkCountLimit: 1, attributePerEventCountLimit: 3, attributePerLinkCountLimit: 2},
     logRecordLimits: {attributeCountLimit: 8},
-    instrumentations: [navigationInstrumentation, renderInstrumentation],
+    instrumentations: [
+      new NetworkInstrumentation(),
+      new ErrorsInstrumentation(),
+      navigationInstrumentation,
+      renderInstrumentation,
+      ...(config ? [new LifecycleInstrumentation(), new CrashInstrumentation(), new AnrInstrumentation()] : []),
+    ],
     sampler: {shouldSample: (_context, _traceId, name) => ({decision: name === 'noise' ? SamplingDecision.NOT_RECORD : SamplingDecision.RECORD_AND_SAMPLED})},
     logRecordProcessors: sdkProcessor => [
       new FilteringLogRecordProcessor(sdkProcessor, ({attributes}) => attributes['exception.message'] !== 'noise'),
