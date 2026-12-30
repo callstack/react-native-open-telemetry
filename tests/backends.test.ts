@@ -48,12 +48,12 @@ async function ask(url: string, params: Record<string, string> = {}) {
   return (await response.json()) as any;
 }
 
-const logsWhere = async (field: string, value: string): Promise<Record<string, string>[]> => {
-  const query = `"service.name":="verify" "${field}":="${value}"`;
+const askLogs = async (query: string): Promise<Record<string, string>[]> => {
   const response = await fetch(`http://localhost:9428/select/logsql/query?${new URLSearchParams({query})}`);
   if (!response.ok) throw new Error(`${query}: ${response.status} ${await response.text()}`);
   return (await response.text()).split('\n').filter(Boolean).map(line => JSON.parse(line));
 };
+const logsWhere = (field: string, value: string) => askLogs(`"service.name":="verify" "${field}":="${value}"`);
 
 const tracesOfSession = async (session: string): Promise<string[]> => {
   const {traces} = await ask('http://localhost:3200/api/search', {q: `{ span.session.id = "${session}" }`, limit: '100'});
@@ -129,4 +129,27 @@ test('the counters and histograms of two devices add up', async () => {
   });
 }, 90_000);
 
-test.todo('the share of sessions without a crash is right (#158)');
+test('5 of 10 app sessions are without a native crash or a fatal JS error', async () => {
+  const service = {key: 'service.name', value: {stringValue: 'crash-free'}};
+  const os = {key: 'os.name', value: {stringValue: 'iOS'}};
+  const sent = [
+    {file: 'session-events', devices: [1, 2, 3, 4], attributes: [service, os]},
+    {file: 'session-events', devices: [5], attributes: [service]},
+    {file: 'crash-ios-at-launch', devices: [1, 1, 2], attributes: [service, os]},
+    {file: 'js-error-uncaught', devices: [3], attributes: [service, os]},
+    {file: 'js-rejection-unhandled', devices: [4], attributes: [service, os]},
+  ];
+  for (const {file, devices, attributes} of sent) {
+    for (const device of devices) {
+      const {resourceLogs} = asSentByADevice(`${file}.otlp.json`, device);
+      for (const {resource} of resourceLogs) resource.attributes = attributes;
+      await send('logs', {resourceLogs});
+    }
+  }
+  const query = `"service.name":="crash-free" "os.name":* event_name:in("session.start", "app.crash", "exception")
+    | stats count_uniq("session.id") sessions, count_uniq("session.id") if (severity_number:=21) crashed
+    | math 1 - crashed / sessions as crash_free`;
+  await eventually(async () => {
+    expect(await askLogs(query)).toEqual([{sessions: '10', crashed: '5', crash_free: '0.5'}]);
+  });
+}, 90_000);
