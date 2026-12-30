@@ -22,7 +22,10 @@ import {stampProcessor} from './stampProcessor';
 import {startReactNativeSdk} from './start';
 
 jest.mock('../native/otel', () => ({getOtel: jest.fn()}));
-jest.mock('react-native', () => ({AppState: {addEventListener: jest.fn()}}));
+jest.mock('react-native-nitro-modules', () => {
+  throw new Error('Failed to get NitroModules');
+});
+jest.mock('react-native', () => ({AppState: {addEventListener: jest.fn()}, TurboModuleRegistry: {get: () => null}}));
 jest.mock('react-native/Libraries/Core/ExceptionsManager', () => ({__esModule: true, default: {}}));
 jest.mock('react-native/Libraries/promiseRejectionTrackingOptions', () => ({
   __esModule: true,
@@ -173,9 +176,10 @@ test('initializes native when it is not', () => {
 });
 
 test('no native module returns a no-op handle and logs once', async () => {
-  jest.mocked(getOtel).mockReturnValue(undefined);
+  const {getOtel: actualGetOtel} = jest.requireActual<typeof import('../native/otel')>('../native/otel');
+  jest.mocked(getOtel).mockImplementation(actualGetOtel);
   const h = startReactNativeSdk(CONFIG);
-  expect(err).toHaveBeenCalledTimes(1);
+  expect(err.mock.calls).toEqual([[expect.stringMatching(/native module not found/)]]);
   expect(isNoop(h)).toBe(true);
   await h.forceFlush();
   await h.shutdown();

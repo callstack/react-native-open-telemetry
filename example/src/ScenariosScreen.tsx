@@ -148,7 +148,7 @@ export function ScenariosScreen({navigation}: {navigation: ScenarioNavigation}) 
   const [testMode, setTestMode] = useState<string>('');
 
   useEffect(() => {
-    const otel = getOtel();
+    const otel = Platform.OS === 'web' ? undefined : getOtel();
     setTestMode(otel ? `native testMode=${otel.initialize().testMode}` : 'native: no HybridObject');
   }, []);
 
