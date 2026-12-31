@@ -90,6 +90,7 @@ test('a disabled instrumentation records nothing', () => {
 test('mounted profilers that never report warn once about the release setup', () => {
   jest.useFakeTimers();
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  noteMount();
   setup();
   noteMount();
   jest.advanceTimersByTime(SILENT_WARNING_DELAY_MS);
