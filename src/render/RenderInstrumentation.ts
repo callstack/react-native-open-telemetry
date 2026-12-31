@@ -29,7 +29,8 @@ export class RenderInstrumentation extends InstrumentationBase<RenderInstrumenta
     const {minDurationMs = 16, requireParent = false} = this._config;
     if (minDurationMs > 0 && render.actualDuration < minDurationMs) return;
     if (requireParent && !trace.getSpan(context.active())) return;
-    const {name, phase, actualDuration, startTime, changed} = render;
+    const {name, phase, actualDuration, startTime, previousProps, props} = render;
+    const changed = previousProps && props && Object.keys(props).filter(key => !Object.is(previousProps[key], props[key])).sort();
     this.tracer
       .startSpan(COMPONENT_RENDER, {
         startTime,

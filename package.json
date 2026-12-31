@@ -146,6 +146,7 @@
     "@react-native/babel-preset": "^0.88.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.0.0",
+    "@types/react-dom": "19.0.4",
     "babel-jest": "^30.5.2",
     "e2e": "0.26.1",
     "jest": "^30.5.2",
@@ -153,6 +154,7 @@
     "nitrogen": "0.37.2",
     "oxlint": "^1.95.0",
     "protobufjs": "^8.8.1",
+    "react-dom": "19.0.0",
     "react-native-builder-bob": "^0.40.6",
     "react-native-nitro-modules": "^0.37.2",
     "typescript": "^5.8.3"
