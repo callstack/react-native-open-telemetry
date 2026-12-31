@@ -3,7 +3,6 @@ package com.margelo.nitro.callstack.otel
 import androidx.annotation.Keep
 import com.callstack.otel.RNOtel
 import com.callstack.otel.core.CoreConfig
-import com.callstack.otel.core.EVERY_URL
 import com.callstack.otel.core.GlobalAttributes
 import com.callstack.otel.core.OtelCore
 import com.callstack.otel.core.SignalExport
@@ -28,6 +27,7 @@ class HybridOtel : HybridOtelSpec() {
   override fun initialize(config: SeamConfig?): SeamInitResult {
     CrashInstrumentation.jsReportedFatalError = false
     val r = RNOtel.initialize(checkNotNull(NitroModules.applicationContext), config?.let {
+      val defaults = CoreConfig(it.serviceName)
       CoreConfig(
         serviceName = it.serviceName,
         serviceVersion = it.serviceVersion,
@@ -35,26 +35,27 @@ class HybridOtel : HybridOtelSpec() {
         traces = it.traces?.let(::signalExport),
         logs = it.logs?.let(::signalExport),
         metrics = it.metrics?.let(::signalExport),
-        deltaMetrics = it.deltaMetrics ?: false,
+        deltaMetrics = it.deltaMetrics ?: defaults.deltaMetrics,
         backgroundInactivityTimeout = it.backgroundInactivityTimeout?.milliseconds,
         maxLifetime = it.maxLifetime?.milliseconds,
-        sampleRatio = it.sampleRatio ?: 1.0,
-        traceRatio = it.traceRatio ?: 1.0,
-        ignoreUrls = it.ignoreUrls?.toList().orEmpty(),
-        propagateTraceHeaderCorsUrls = it.propagateTraceHeaderCorsUrls?.toList() ?: EVERY_URL,
-        diskBuffering = it.diskBuffering ?: true,
+        sampleRatio = it.sampleRatio ?: defaults.sampleRatio,
+        traceRatio = it.traceRatio ?: defaults.traceRatio,
+        ignoreUrls = it.ignoreUrls?.toList() ?: defaults.ignoreUrls,
+        propagateTraceHeaderCorsUrls = it.propagateTraceHeaderCorsUrls?.toList() ?: defaults.propagateTraceHeaderCorsUrls,
+        diskBuffering = it.diskBuffering ?: defaults.diskBuffering,
       )
     }, listOf(LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), SessionInstrumentation())
       .filter { config != null && it.name in config.instrumentations })
+    val active = OtelCore.instance?.config ?: CoreConfig(serviceName = "")
     return SeamInitResult(
       r.alreadyInitialized,
       r.testMode,
-      r.traceRatio,
-      r.ignoreUrls.toTypedArray(),
-      r.propagateTraceHeaderCorsUrls.toTypedArray(),
-      r.logs,
-      r.metrics,
-      r.deltaMetrics,
+      active.traceRatio,
+      active.ignoreUrls.toTypedArray(),
+      active.propagateTraceHeaderCorsUrls.toTypedArray(),
+      active.logs != null,
+      active.metrics != null,
+      active.deltaMetrics,
       r.error,
     )
   }

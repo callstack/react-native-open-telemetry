@@ -12,19 +12,28 @@ class HybridOtel: HybridOtelSpec {
   func initialize(config: SeamConfig?) throws -> SeamInitResult {
     CrashInstrumentation.jsReportedFatalError = false
     let r = RNOtel.initialize(config.map {
-      CoreConfig(serviceName: $0.serviceName, serviceVersion: $0.serviceVersion,
-                 resourceAttributes: attributes(of: $0.resourceAttributes), traces: $0.traces.map(signalExport), logs: $0.logs.map(signalExport),
-                 metrics: $0.metrics.map(signalExport), deltaMetrics: $0.deltaMetrics ?? false,
-                 backgroundInactivityTimeout: $0.backgroundInactivityTimeout.map { $0 / 1000 },
-                 maxLifetime: $0.maxLifetime.map { $0 / 1000 },
-                 sampleRatio: $0.sampleRatio ?? 1, traceRatio: $0.traceRatio ?? 1,
-                 ignoreUrls: $0.ignoreUrls ?? [], propagateTraceHeaderCorsUrls: $0.propagateTraceHeaderCorsUrls ?? everyUrl,
-                 diskBuffering: $0.diskBuffering ?? true)
+      var core = CoreConfig()
+      core.serviceName = $0.serviceName
+      core.serviceVersion = $0.serviceVersion
+      core.resourceAttributes = attributes(of: $0.resourceAttributes)
+      core.traces = $0.traces.map(signalExport)
+      core.logs = $0.logs.map(signalExport)
+      core.metrics = $0.metrics.map(signalExport)
+      core.deltaMetrics = $0.deltaMetrics ?? core.deltaMetrics
+      core.backgroundInactivityTimeout = $0.backgroundInactivityTimeout.map { $0 / 1000 }
+      core.maxLifetime = $0.maxLifetime.map { $0 / 1000 }
+      core.sampleRatio = $0.sampleRatio ?? core.sampleRatio
+      core.traceRatio = $0.traceRatio ?? core.traceRatio
+      core.ignoreUrls = $0.ignoreUrls ?? core.ignoreUrls
+      core.propagateTraceHeaderCorsUrls = $0.propagateTraceHeaderCorsUrls ?? core.propagateTraceHeaderCorsUrls
+      core.diskBuffering = $0.diskBuffering ?? core.diskBuffering
+      return core
     }, instrumentations: ([LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), NetworkInstrumentation(), SessionInstrumentation()] as [any RNOtelInstrumentation])
       .filter { (config?.instrumentations ?? []).contains($0.name) })
-    return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: r.traceRatio,
-                          ignoreUrls: r.ignoreUrls, propagateTraceHeaderCorsUrls: r.propagateTraceHeaderCorsUrls,
-                          logs: r.logs, metrics: r.metrics, deltaMetrics: r.deltaMetrics, error: r.error)
+    let active = OtelCore.instance?.config ?? CoreConfig()
+    return SeamInitResult(alreadyInitialized: r.alreadyInitialized, testMode: r.testMode, traceRatio: active.traceRatio,
+                          ignoreUrls: active.ignoreUrls, propagateTraceHeaderCorsUrls: active.propagateTraceHeaderCorsUrls,
+                          logs: active.logs != nil, metrics: active.metrics != nil, deltaMetrics: active.deltaMetrics, error: r.error)
   }
 
   func handOff(spans: [SeamSpan]) throws {

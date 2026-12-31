@@ -22,7 +22,7 @@ for (const s of allScenarios().filter(s => s.runners.includes('jest'))) {
   }
   test(`${s.name} [js]`, async () => {
     const provider = new TracerProvider({
-      idGenerator: sequentialIds('0a'),
+      idGenerator: sequentialIds(),
       resource: defaultResource().merge(resourceFromAttributes({'service.name': 'verify'})),
       spanProcessors: [
         sessionProcessor(() => ({id: sequentialSessionId(), sampled: true})),

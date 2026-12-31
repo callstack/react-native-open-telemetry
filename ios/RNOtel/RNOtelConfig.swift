@@ -83,16 +83,28 @@ public final class RNOtelConfig {
   init() {}
 
   func toCore() -> CoreConfig {
-    CoreConfig(serviceName: serviceName, serviceVersion: serviceVersion,
-               resourceAttributes: resourceAttributes.mapValues { .string($0) },
-               traces: export.traces?.toCore(shared: export), logs: export.logs?.toCore(shared: export),
-               metrics: export.metrics?.signal.toCore(shared: export),
-               deltaMetrics: export.metrics?.temporalityPreference == .delta,
-               backgroundInactivityTimeout: session.backgroundInactivityTimeout, maxLifetime: session.maxLifetime,
-               sampleRatio: session.sampleRatio, traceRatio: traceRatio,
-               ignoreUrls: ignoreUrls, propagateTraceHeaderCorsUrls: propagateTraceHeaderCorsUrls,
-               diskBuffering: diskBuffering.enabled,
-               sampler: sampler, spanProcessors: spanProcessors, logRecordProcessors: logRecordProcessors, views: views,
-               spanLimits: spanLimits, logRecordLimits: logRecordLimits, propagators: propagators)
+    var core = CoreConfig()
+    core.serviceName = serviceName
+    core.serviceVersion = serviceVersion
+    core.resourceAttributes = resourceAttributes.mapValues { .string($0) }
+    core.traces = export.traces?.toCore(shared: export)
+    core.logs = export.logs?.toCore(shared: export)
+    core.metrics = export.metrics?.signal.toCore(shared: export)
+    core.deltaMetrics = export.metrics?.temporalityPreference == .delta
+    core.backgroundInactivityTimeout = session.backgroundInactivityTimeout
+    core.maxLifetime = session.maxLifetime
+    core.sampleRatio = session.sampleRatio
+    core.traceRatio = traceRatio
+    core.ignoreUrls = ignoreUrls
+    core.propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls
+    core.diskBuffering = diskBuffering.enabled
+    core.sampler = sampler
+    core.spanProcessors = spanProcessors
+    core.logRecordProcessors = logRecordProcessors
+    core.views = views
+    core.spanLimits = spanLimits
+    core.logRecordLimits = logRecordLimits
+    core.propagators = propagators
+    return core
   }
 }

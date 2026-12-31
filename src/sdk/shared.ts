@@ -32,18 +32,16 @@ export function register(
 ): SdkHandle {
   const getTracer = provider.getTracer.bind(provider);
   provider.getTracer = (name, version, options) => stampScope(getTracer(name, version, options));
-  if (!trace.setGlobalTracerProvider(provider)) {
-    console.error(`${TAG} another tracer provider is already registered; trace.getTracer() will not reach this SDK.`);
-  }
-  if (meterProvider && !metrics.setGlobalMeterProvider(meterProvider)) {
-    console.error(`${TAG} another meter provider is already registered; metrics.getMeter() will not reach this SDK.`);
-  }
-  if (loggerProvider && !logs.setGlobalLoggerProvider(loggerProvider)) {
-    console.error(`${TAG} another logger provider is already registered; logs.getLogger() will not reach this SDK.`);
-  }
   const propagator = new CompositePropagator({propagators: propagators ?? [new W3CTraceContextPropagator(), new W3CBaggagePropagator()]});
-  if (!propagation.setGlobalPropagator(propagator)) {
-    console.error(`${TAG} another propagator is already registered; requests send its headers.`);
+  const registered = {
+    trace: trace.setGlobalTracerProvider(provider),
+    propagation: propagation.setGlobalPropagator(propagator),
+    metrics: !meterProvider || metrics.setGlobalMeterProvider(meterProvider),
+    logs: !loggerProvider || logs.setGlobalLoggerProvider(loggerProvider),
+  };
+  const taken = Object.entries(registered).flatMap(([api, isOurs]) => (isOurs ? [] : [api]));
+  if (taken.length > 0) {
+    console.error(`${TAG} something else is already registered as the global ${taken.join(', ')} of @opentelemetry/api; it stays in use instead of this SDK.`);
   }
   const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {
     for (const instrumentation of instrumentations)
@@ -55,7 +53,7 @@ export function register(
   };
   const deps: SdkInstrumentationDeps = {tracerProvider: provider, loggerProvider, ignoreUrls, propagateTraceHeaderCorsUrls};
   forEachInstrumentation('enable', i => i.enable(deps));
-  probeAsyncContext().catch(() => {});
+  void probeAsyncContext();
   return {
     tracerProvider: provider,
     meterProvider: meterProvider ?? noopMeterProvider,

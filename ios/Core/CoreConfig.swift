@@ -18,60 +18,35 @@ package struct SignalExport {
 }
 
 package struct CoreConfig {
-  var serviceName: String
-  var serviceVersion: String? = nil
-  var resourceAttributes: [String: AttributeValue] = [:]
-  var traces: SignalExport?
-  var logs: SignalExport?
-  var metrics: SignalExport?
-  var deltaMetrics = false
-  var signals: [SignalExport] { [traces, logs, metrics].compactMap { $0 } }
-  var backgroundInactivityTimeout: TimeInterval? = nil
-  var maxLifetime: TimeInterval? = nil
-  var sampleRatio = 1.0
-  var traceRatio = 1.0
-  var ignoreUrls: [String] = []
-  var propagateTraceHeaderCorsUrls = everyUrl
-  var diskBuffering = true
-  var sampler: any Sampler
-  var spanProcessors: [any SpanProcessor]
-  var logRecordProcessors: (any LogRecordProcessor) -> [any LogRecordProcessor]
-  var views: [(InstrumentSelector, View)]
-  var spanLimits: SpanLimits
-  var logRecordLimits: LogLimits
+  package var serviceName = ""
+  package var serviceVersion: String?
+  package var resourceAttributes: [String: AttributeValue] = [:]
+  package var traces: SignalExport?
+  package var logs: SignalExport?
+  package var metrics: SignalExport?
+  package var deltaMetrics = false
+  package var backgroundInactivityTimeout: TimeInterval?
+  package var maxLifetime: TimeInterval?
+  package var sampleRatio = 1.0
+  package var traceRatio = 1.0
+  package var ignoreUrls: [String] = []
+  package var propagateTraceHeaderCorsUrls = everyUrl
+  package var diskBuffering = true
+  var sampler: any Sampler = Samplers.alwaysOn
+  var spanProcessors: [any SpanProcessor] = []
+  var logRecordProcessors: (any LogRecordProcessor) -> [any LogRecordProcessor] = { [$0] }
+  var views: [(InstrumentSelector, View)] = []
+  var spanLimits = SpanLimits()
+  var logRecordLimits = LogLimits()
   var propagators: (any ContextPropagators)?
-  package init(serviceName: String, serviceVersion: String? = nil, resourceAttributes: [String: AttributeValue] = [:],
-               traces: SignalExport? = nil, logs: SignalExport? = nil, metrics: SignalExport? = nil,
-               deltaMetrics: Bool = false,
-               backgroundInactivityTimeout: TimeInterval? = nil, maxLifetime: TimeInterval? = nil,
-               sampleRatio: Double = 1, traceRatio: Double = 1,
-               ignoreUrls: [String] = [], propagateTraceHeaderCorsUrls: [String] = everyUrl, diskBuffering: Bool = true,
-               sampler: any Sampler = Samplers.alwaysOn, spanProcessors: [any SpanProcessor] = [],
-               logRecordProcessors: @escaping (any LogRecordProcessor) -> [any LogRecordProcessor] = { [$0] },
-               views: [(InstrumentSelector, View)] = [], spanLimits: SpanLimits = SpanLimits(), logRecordLimits: LogLimits = LogLimits(),
-               propagators: (any ContextPropagators)? = nil) {
-    self.serviceName = serviceName; self.serviceVersion = serviceVersion; self.resourceAttributes = resourceAttributes
-    self.traces = traces; self.logs = logs; self.metrics = metrics
-    self.deltaMetrics = deltaMetrics
-    self.backgroundInactivityTimeout = backgroundInactivityTimeout; self.maxLifetime = maxLifetime
-    self.sampleRatio = sampleRatio; self.traceRatio = traceRatio
-    self.ignoreUrls = ignoreUrls; self.propagateTraceHeaderCorsUrls = propagateTraceHeaderCorsUrls
-    self.diskBuffering = diskBuffering
-    self.sampler = sampler; self.spanProcessors = spanProcessors; self.logRecordProcessors = logRecordProcessors; self.views = views
-    self.spanLimits = spanLimits; self.logRecordLimits = logRecordLimits; self.propagators = propagators
-  }
+  var signals: [SignalExport] { [traces, logs, metrics].compactMap { $0 } }
+  package init() {}
 }
 
 package struct InitResult: Equatable {
   package var alreadyInitialized: Bool
   package var testMode: Bool
-  package var error: String? = nil
-  package var traceRatio = 1.0
-  package var ignoreUrls: [String] = []
-  package var propagateTraceHeaderCorsUrls = everyUrl
-  package var logs = false
-  package var metrics = false
-  package var deltaMetrics = false
+  package var error: String?
 }
 
 func validateTraceRatio(_ ratio: Double) -> String? {

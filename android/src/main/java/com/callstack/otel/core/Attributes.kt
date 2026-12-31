@@ -52,4 +52,4 @@ private fun seamValue(type: AttributeType, v: Any): AttrValue? = when (type) {
 fun seamAttributesOf(attributes: Attributes): Array<SeamAttribute> =
   attributes.asMap().mapNotNull { (k, v) -> seamValue(k.type, v)?.let { SeamAttribute(k.key, it) } }.toTypedArray()
 
-fun epochNanos(t: DoubleArray): Long = t.getOrElse(0) { 0.0 }.toLong() * 1_000_000_000L + t.getOrElse(1) { 0.0 }.toLong()
+fun epochNanos(t: DoubleArray): Long = t[0].toLong() * 1_000_000_000L + t[1].toLong()

@@ -24,8 +24,7 @@ const browserOptions = <T extends SignalExport>({compression: _nodeOnly, ...opti
 
 function isHttpUrl(url: string): boolean {
   try {
-    const u = new URL(url);
-    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname !== '';
+    return /^https?:$/.test(new URL(url).protocol);
   } catch {
     return false;
   }
@@ -75,7 +74,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
       resource,
       sampler: sessionSampler(current, traceRatio, config.sampler),
       spanLimits: config.spanLimits,
-      ...(testMode ? {idGenerator: sequentialIds('0a')} : {}),
+      ...(testMode ? {idGenerator: sequentialIds()} : {}),
       spanProcessors: [
         globalAttributesProcessor,
         stampSession,

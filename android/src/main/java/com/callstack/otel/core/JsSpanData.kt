@@ -8,6 +8,7 @@ import io.opentelemetry.api.trace.SpanKind
 import io.opentelemetry.api.trace.StatusCode
 import io.opentelemetry.api.trace.TraceFlags
 import io.opentelemetry.api.trace.TraceState
+import io.opentelemetry.api.trace.propagation.internal.W3CTraceContextEncoding
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.sdk.common.InstrumentationLibraryInfo
 import io.opentelemetry.sdk.common.InstrumentationScopeInfo
@@ -19,15 +20,8 @@ import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.data.StatusData
 import java.util.concurrent.ConcurrentHashMap
 
-private fun traceState(s: String?): TraceState {
-  if (s.isNullOrEmpty()) return TraceState.getDefault()
-  val b = TraceState.builder()
-  for (kv in s.split(',').asReversed()) {
-    val i = kv.indexOf('=')
-    if (i > 0) b.put(kv.substring(0, i).trim(), kv.substring(i + 1).trim())
-  }
-  return b.build()
-}
+private fun traceState(s: String?): TraceState =
+  runCatching { W3CTraceContextEncoding.decodeTraceState(s.orEmpty()) }.getOrDefault(TraceState.getDefault())
 
 internal fun contextOf(c: SeamSpanContext): SpanContext =
   SpanContext.create(c.traceId, c.spanId, TraceFlags.fromByte(c.traceFlags.toInt().toByte()), traceState(c.traceState))

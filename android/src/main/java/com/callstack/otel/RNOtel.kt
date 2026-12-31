@@ -31,11 +31,9 @@ import io.opentelemetry.context.Context as OtelContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 object RNOtel {
   private const val TAG = "RNOtel"
-  private val observing = AtomicBoolean()
   @Volatile private var network: NetworkTracing? = null
   private val openTelemetry get() = OtelCore.instance?.openTelemetry ?: OpenTelemetry.noop()
 
@@ -54,7 +52,7 @@ object RNOtel {
   internal fun initialize(context: Context, config: CoreConfig?, instrumentations: List<AndroidInstrumentation>): InitResult {
     val r = OtelCore.initialize(config, context, BuildConfig.OTEL_TEST_MODE, BuildConfig.OTEL_DISTRO_VERSION)
     val core = OtelCore.instance
-    if (core != null && observing.compareAndSet(false, true)) {
+    if (core != null && !r.alreadyInitialized) {
       Handler(Looper.getMainLooper()).post {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
           override fun onStart(owner: LifecycleOwner) {

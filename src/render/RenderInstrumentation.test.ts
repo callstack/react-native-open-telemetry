@@ -2,11 +2,16 @@
 import {context, trace} from '@opentelemetry/api';
 import {hrTimeToMilliseconds} from '@opentelemetry/core';
 import {InMemorySpanExporter, SimpleSpanProcessor, StackContextManager, TracerProvider} from '@opentelemetry/sdk-trace';
+import {act, createElement} from 'react';
+import {createRoot} from 'react-dom/client';
 import {RenderInstrumentation} from './RenderInstrumentation';
-import {noteMount, noteRender, renderState, resetRenderState, SILENT_WARNING_DELAY_MS} from './state';
+import {RenderProfiler} from './RenderProfiler';
+import {noteMount, noteRender, renderState, SILENT_WARNING_DELAY_MS} from './state';
 
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const resetRenderState = () => Object.assign(renderState, {instrumentation: undefined, isWatching: false, reported: false});
 beforeEach(resetRenderState);
-afterEach(resetRenderState);
 
 const attr = (span: {attributes: Record<string, unknown>} | undefined, key: string) => span?.attributes[key];
 
@@ -29,24 +34,16 @@ test('a mount report is one app.component.render span with the render clock', ()
   expect(hrTimeToMilliseconds(span!.endTime) - hrTimeToMilliseconds(span!.startTime)).toBeCloseTo(20);
 });
 
-test('an update carries only the prop keys that changed, sorted', () => {
-  const {exporter, instrumentation} = setup();
-  renderState.instrumentation = instrumentation;
-  const items: number[] = [];
-  noteRender({id: 'OrderList', name: 'OrderList', phase: 'mount', actualDuration: 20, startTime: 1, child: {props: {count: 1, items}}});
-  noteRender({id: 'OrderList', name: 'OrderList', phase: 'update', actualDuration: 20, startTime: 2, child: {props: {count: 2, items, label: 'x'}}});
-  const [, update] = exporter.getFinishedSpans();
-  expect(attr(update, 'app.component.phase')).toBe('update');
-  expect(attr(update, 'app.component.changed_props')).toBe('count label');});
-
-test('a first update with no previous props and a mount without children record no changed props', () => {
-  const {exporter, instrumentation} = setup();
-  renderState.instrumentation = instrumentation;
-  noteRender({id: 'A', phase: 'update', actualDuration: 20, startTime: 1, child: {props: {count: 1}}});
-  noteRender({id: 'B', phase: 'mount', actualDuration: 20, startTime: 2, child: null});
-  const [first, second] = exporter.getFinishedSpans();
-  expect('app.component.changed_props' in (first?.attributes ?? {})).toBe(false);
-  expect('app.component.changed_props' in (second?.attributes ?? {})).toBe(false);
+test('an update carries the prop keys that changed in that component, also next to one with the same name', () => {
+  const {exporter} = setup({minDurationMs: 0});
+  const root = createRoot(document.createElement('div'));
+  const Item = (_: {id: number; count: number; label: string}) => null;
+  const row = (id: number, count: number, label: string) =>
+    createElement(RenderProfiler, {key: id, name: 'Row'}, createElement(Item, {id, count, label}));
+  act(() => root.render([row(1, 1, 'a'), row(2, 1, 'a')]));
+  act(() => root.render([row(1, 2, 'b'), row(2, 1, 'a')]));
+  const changed = exporter.getFinishedSpans().map(span => [attr(span, 'app.component.phase'), attr(span, 'app.component.changed_props')]);
+  expect(changed).toEqual([['mount', undefined], ['mount', undefined], ['update', 'count label'], ['update', undefined]]);
 });
 
 test('the default drops renders under one frame, minDurationMs 0 records every render', () => {
@@ -86,14 +83,14 @@ test('a render without a name records no app.component.name', () => {
 test('a disabled instrumentation records nothing', () => {
   const {exporter, instrumentation} = setup();
   instrumentation.disable();
-  renderState.instrumentation = instrumentation;
-  noteRender({id: 'A', phase: 'mount', actualDuration: 20, startTime: 1, child: {props: {}}});
+  noteRender({phase: 'mount', actualDuration: 20, startTime: 1});
   expect(exporter.getFinishedSpans()).toHaveLength(0);
 });
 
 test('mounted profilers that never report warn once about the release setup', () => {
   jest.useFakeTimers();
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  noteMount();
   setup();
   noteMount();
   jest.advanceTimersByTime(SILENT_WARNING_DELAY_MS);
@@ -112,7 +109,7 @@ test('a reported render, no mount or no instrumentation never warns', () => {
 
   setup();
   noteMount();
-  noteRender({id: 'A', phase: 'mount', actualDuration: 20, startTime: 1, child: null});
+  noteRender({phase: 'mount', actualDuration: 20, startTime: 1});
   jest.advanceTimersByTime(SILENT_WARNING_DELAY_MS);
   expect(warn).not.toHaveBeenCalled();
 

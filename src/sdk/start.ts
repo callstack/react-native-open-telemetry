@@ -30,17 +30,18 @@ function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
   if (!(traces || logs || metrics)) return undefined;
   return {
     serviceName: c.serviceName ?? '',
-    ...(c.serviceVersion ? {serviceVersion: c.serviceVersion} : {}),
+    serviceVersion: c.serviceVersion || undefined,
     resourceAttributes: attrs(c.resourceAttributes),
     instrumentations: nativeNames(c.instrumentations),
-    ...(traces ? {traces: toSeamSignal(traces)} : {}),
-    ...(logs ? {logs: toSeamSignal(logs)} : {}),
-    ...(metrics ? {metrics: toSeamSignal(metrics), deltaMetrics: metrics.temporalityPreference === AggregationTemporality.DELTA} : {}),
+    traces: traces && toSeamSignal(traces),
+    logs: logs && toSeamSignal(logs),
+    metrics: metrics && toSeamSignal(metrics),
+    deltaMetrics: metrics?.temporalityPreference === AggregationTemporality.DELTA,
     ...c.session,
-    ...(c.traceRatio !== undefined ? {traceRatio: c.traceRatio} : {}),
-    ...(c.ignoreUrls ? {ignoreUrls: c.ignoreUrls} : {}),
-    ...(c.propagateTraceHeaderCorsUrls ? {propagateTraceHeaderCorsUrls: c.propagateTraceHeaderCorsUrls} : {}),
-    ...(c.diskBuffering?.enabled !== undefined ? {diskBuffering: c.diskBuffering.enabled} : {}),
+    traceRatio: c.traceRatio,
+    ignoreUrls: c.ignoreUrls || undefined,
+    propagateTraceHeaderCorsUrls: c.propagateTraceHeaderCorsUrls || undefined,
+    diskBuffering: c.diskBuffering?.enabled,
   };
 }
 
@@ -56,13 +57,7 @@ function nativeSession(native: Otel): () => Session {
 }
 
 function start(config: SdkConfig | undefined): SdkHandle {
-  let native;
-  try {
-    native = getOtel();
-  } catch (e) {
-    console.error(`${TAG} the native Otel module failed to load; telemetry is off.`, e);
-    return noopHandle();
-  }
+  const native = getOtel();
   if (!native) {
     console.error(`${TAG} native module not found (Expo Go or a build without it); telemetry is off.`);
     return noopHandle();
@@ -96,7 +91,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
     resource: emptyResource(),
     sampler: sessionSampler(session, result.traceRatio, config?.sampler),
     spanLimits: config?.spanLimits,
-    ...(result.testMode ? {idGenerator: sequentialIds('0a')} : {}),
+    ...(result.testMode ? {idGenerator: sequentialIds()} : {}),
     spanProcessors: [
       globalAttributesProcessor,
       stampSession,

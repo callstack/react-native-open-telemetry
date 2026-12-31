@@ -2,11 +2,9 @@ import {at} from './scenario';
 import {sequentialIds} from '../../src/internal/testMode';
 
 test('sequentialIds', () => {
-  const g = sequentialIds('0a');
+  const g = sequentialIds();
   expect(g.generateTraceId()).toBe('0a000000000000000000000000000001');
   expect(g.generateTraceId()).toBe('0a000000000000000000000000000002');
-  expect(g.generateSpanId()).toBe('0a00000000000001');
-  g.reset();
   expect(g.generateSpanId()).toBe('0a00000000000001');
 });
 

@@ -48,7 +48,7 @@ func seamValue(_ v: AttributeValue) -> AttrValue? {
 }
 
 func date(_ t: [Double]) -> Date {
-  Date(timeIntervalSince1970: (t.count > 0 ? t[0] : 0) + (t.count > 1 ? t[1] : 0) / 1e9)
+  Date(timeIntervalSince1970: t[0] + t[1] / 1e9)
 }
 
 private func spanKind(_ k: Int) -> SpanKind {
