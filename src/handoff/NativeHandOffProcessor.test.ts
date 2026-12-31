@@ -1,3 +1,4 @@
+import {SpanStatusCode} from '@opentelemetry/api';
 import {SamplingDecision} from '@opentelemetry/sdk-trace';
 import {resourceFromAttributes} from '@opentelemetry/resources';
 import {TracerProvider} from '@opentelemetry/sdk-trace';
@@ -13,7 +14,7 @@ function setup() {
     flush: async () => {},
   } as unknown as Otel;
   const provider = new TracerProvider({
-    idGenerator: sequentialIds('0a'),
+    idGenerator: sequentialIds(),
     resource: resourceFromAttributes({'service.name': 'verify'}),
     spanProcessors: [new NativeHandOffProcessor(native)],
   });
@@ -55,6 +56,14 @@ describe('NativeHandOffProcessor', () => {
     const keys = (a: {key: string}[]) => a.map(x => x.key);
     expect(keys(calls[0]![0]!.attributes)).toEqual(['keep', 'ok', 'empty']);
     expect(keys(calls[0]![0]!.events[0]!.attributes)).toEqual(['keep', 'ok', 'empty']);
+  });
+
+  test('null in an optional field crosses as missing', () => {
+    const {calls, provider} = setup();
+    const span = provider.getTracer('t', null as any, {schemaUrl: null as any}).startSpan('a');
+    span.setStatus({code: SpanStatusCode.ERROR, message: null as any}).end();
+    const {scope, status} = calls[0]![0]!;
+    expect([scope.version, scope.schemaUrl, status.message]).toEqual([undefined, undefined, undefined]);
   });
 
   test('a throwing handOff never escapes span.end()', () => {

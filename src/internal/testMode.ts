@@ -14,14 +14,11 @@ export const sequentialSessionId = (previousId?: string) => hex('0c', previousId
 
 export const TEST_SESSION_TIMEOUTS = {backgroundInactivityTimeout: 2_000, maxLifetime: 30_000};
 
-export function sequentialIds(prefix: '0a' | '0b'): IdGenerator & {reset(): void} {
+export function sequentialIds(): IdGenerator {
   let t = 0;
   let s = 0;
   return {
-    generateTraceId: () => hex(prefix, ++t, 32),
-    generateSpanId: () => hex(prefix, ++s, 16),
-    reset() {
-      t = s = 0;
-    },
+    generateTraceId: () => hex('0a', ++t, 32),
+    generateSpanId: () => hex('0a', ++s, 16),
   };
 }

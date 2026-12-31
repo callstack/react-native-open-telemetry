@@ -32,18 +32,15 @@ export function register(
 ): SdkHandle {
   const getTracer = provider.getTracer.bind(provider);
   provider.getTracer = (name, version, options) => stampScope(getTracer(name, version, options));
-  if (!trace.setGlobalTracerProvider(provider)) {
-    console.error(`${TAG} another tracer provider is already registered; trace.getTracer() will not reach this SDK.`);
-  }
-  if (meterProvider && !metrics.setGlobalMeterProvider(meterProvider)) {
-    console.error(`${TAG} another meter provider is already registered; metrics.getMeter() will not reach this SDK.`);
-  }
-  if (loggerProvider && !logs.setGlobalLoggerProvider(loggerProvider)) {
-    console.error(`${TAG} another logger provider is already registered; logs.getLogger() will not reach this SDK.`);
-  }
   const propagator = new CompositePropagator({propagators: propagators ?? [new W3CTraceContextPropagator(), new W3CBaggagePropagator()]});
-  if (!propagation.setGlobalPropagator(propagator)) {
-    console.error(`${TAG} another propagator is already registered; requests send its headers.`);
+  const registrations = [
+    trace.setGlobalTracerProvider(provider),
+    propagation.setGlobalPropagator(propagator),
+    !meterProvider || metrics.setGlobalMeterProvider(meterProvider),
+    !loggerProvider || logs.setGlobalLoggerProvider(loggerProvider),
+  ];
+  if (registrations.includes(false)) {
+    console.error(`${TAG} another OpenTelemetry SDK is already registered; parts of the global OpenTelemetry API will not reach this one.`);
   }
   const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {
     for (const instrumentation of instrumentations)
@@ -55,7 +52,7 @@ export function register(
   };
   const deps: SdkInstrumentationDeps = {tracerProvider: provider, loggerProvider, ignoreUrls, propagateTraceHeaderCorsUrls};
   forEachInstrumentation('enable', i => i.enable(deps));
-  probeAsyncContext().catch(() => {});
+  void probeAsyncContext();
   return {
     tracerProvider: provider,
     meterProvider: meterProvider ?? noopMeterProvider,
