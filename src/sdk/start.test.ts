@@ -1,4 +1,4 @@
-import {context, logs, metrics, propagation, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
+import {context, createNoopMeter, logs, metrics, propagation, ROOT_CONTEXT, SeverityNumber, trace, type ProxyTracerProvider} from '@opentelemetry/api';
 import {InstrumentationBase} from '@opentelemetry/browser-api';
 import {W3CTraceContextPropagator} from '@opentelemetry/core';
 import {BatchLogRecordProcessor, InMemoryLogRecordExporter} from '@opentelemetry/sdk-logs';
@@ -415,6 +415,15 @@ test('without a logs url in native, the global logger stays a no-op', async () =
   h.loggerProvider.getLogger('shop.logs').emit({body: 'dropped'});
   await h.forceFlush();
   expect(records).toEqual([]);
+});
+
+test('globals that something else registered are named in one error', () => {
+  fakeOtel({metrics: true});
+  propagation.setGlobalPropagator({inject() {}, extract: context => context, fields: () => []});
+  metrics.setGlobalMeterProvider({getMeter: createNoopMeter});
+  startReactNativeSdk(CONFIG);
+  expect(err).toHaveBeenCalledTimes(1);
+  expect(err.mock.calls[0]![0]).toContain('global propagation, metrics of');
 });
 
 test('test-mode native gives 0a ids', () => {

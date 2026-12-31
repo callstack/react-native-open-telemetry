@@ -33,14 +33,15 @@ export function register(
   const getTracer = provider.getTracer.bind(provider);
   provider.getTracer = (name, version, options) => stampScope(getTracer(name, version, options));
   const propagator = new CompositePropagator({propagators: propagators ?? [new W3CTraceContextPropagator(), new W3CBaggagePropagator()]});
-  const registrations = [
-    trace.setGlobalTracerProvider(provider),
-    propagation.setGlobalPropagator(propagator),
-    !meterProvider || metrics.setGlobalMeterProvider(meterProvider),
-    !loggerProvider || logs.setGlobalLoggerProvider(loggerProvider),
-  ];
-  if (registrations.includes(false)) {
-    console.error(`${TAG} another OpenTelemetry SDK is already registered; parts of the global OpenTelemetry API will not reach this one.`);
+  const registered = {
+    trace: trace.setGlobalTracerProvider(provider),
+    propagation: propagation.setGlobalPropagator(propagator),
+    metrics: !meterProvider || metrics.setGlobalMeterProvider(meterProvider),
+    logs: !loggerProvider || logs.setGlobalLoggerProvider(loggerProvider),
+  };
+  const taken = Object.entries(registered).flatMap(([api, isOurs]) => (isOurs ? [] : [api]));
+  if (taken.length > 0) {
+    console.error(`${TAG} something else is already registered as the global ${taken.join(', ')} of @opentelemetry/api; it stays in use instead of this SDK.`);
   }
   const forEachInstrumentation = (action: 'enable' | 'disable', call: (instrumentation: Instrumentation) => void) => {
     for (const instrumentation of instrumentations)
