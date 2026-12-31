@@ -46,15 +46,16 @@ class HybridOtel : HybridOtelSpec() {
       )
     }, listOf(LifecycleInstrumentation(), CrashInstrumentation(), AnrInstrumentation(), SessionInstrumentation())
       .filter { config != null && it.name in config.instrumentations })
+    val active = OtelCore.instance?.config ?: CoreConfig(serviceName = "")
     return SeamInitResult(
       r.alreadyInitialized,
       r.testMode,
-      r.traceRatio,
-      r.ignoreUrls.toTypedArray(),
-      r.propagateTraceHeaderCorsUrls.toTypedArray(),
-      r.logs,
-      r.metrics,
-      r.deltaMetrics,
+      active.traceRatio,
+      active.ignoreUrls.toTypedArray(),
+      active.propagateTraceHeaderCorsUrls.toTypedArray(),
+      active.logs != null,
+      active.metrics != null,
+      active.deltaMetrics,
       r.error,
     )
   }

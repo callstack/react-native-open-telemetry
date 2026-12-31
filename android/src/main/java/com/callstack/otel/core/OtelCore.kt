@@ -12,8 +12,6 @@ import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.baggage.propagation.W3CBaggagePropagator
 import io.opentelemetry.api.common.AttributeKey.stringKey
 import io.opentelemetry.api.common.Attributes
-import io.opentelemetry.api.logs.LoggerProvider
-import io.opentelemetry.api.metrics.MeterProvider
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator
 import io.opentelemetry.context.Context as OtelContext
 import io.opentelemetry.context.propagation.ContextPropagators
@@ -21,6 +19,7 @@ import io.opentelemetry.context.propagation.TextMapPropagator
 import io.opentelemetry.exporter.otlp.http.logs.OtlpHttpLogRecordExporter
 import io.opentelemetry.exporter.otlp.http.metrics.OtlpHttpMetricExporter
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter
+import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.common.Clock
 import io.opentelemetry.sdk.common.CompletableResultCode
 import io.opentelemetry.sdk.common.InternalTelemetryVersion
@@ -221,15 +220,14 @@ class OtelCore(val config: CoreConfig, context: Context, internal val testMode: 
 
   internal val bufferedLogs = immediateLogProcessor?.takeIf { logExporter is BufferedLogExporter }
 
-  private val propagators = config.propagators
-    ?: ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance()))
-
-  val openTelemetry: OpenTelemetry = object : OpenTelemetry by OpenTelemetry.noop() {
-    override fun getTracerProvider() = this@OtelCore.tracerProvider
-    override fun getLogsBridge() = loggerProvider ?: LoggerProvider.noop()
-    override fun getMeterProvider() = this@OtelCore.meterProvider ?: MeterProvider.noop()
-    override fun getPropagators() = this@OtelCore.propagators
-  }
+  val openTelemetry: OpenTelemetry = OpenTelemetrySdk.builder()
+    .setTracerProvider(tracerProvider)
+    .setPropagators(
+      config.propagators
+        ?: ContextPropagators.create(TextMapPropagator.composite(W3CTraceContextPropagator.getInstance(), W3CBaggagePropagator.getInstance())),
+    )
+    .apply { loggerProvider?.let(::setLoggerProvider); meterProvider?.let(::setMeterProvider) }
+    .build()
 
   fun forceFlush(): CompletableResultCode =
     CompletableResultCode.ofAll(listOfNotNull(tracerProvider.forceFlush(), loggerProvider?.forceFlush(), logProcessor?.forceFlush(), meterProvider?.forceFlush()))
@@ -262,20 +260,13 @@ class OtelCore(val config: CoreConfig, context: Context, internal val testMode: 
       state?.let { return it.copy(alreadyInitialized = true) }
       if (config == null) return InitResult(false, testMode, "not initialized: no config")
       val cacheDir = context.cacheDir
-      val err = validateExport(config) ?: validateTraceRatio(config.traceRatio)
+      var error = validateExport(config) ?: validateTraceRatio(config.traceRatio)
       if (!config.diskBuffering) onCleanupThread { deleteBuffers(cacheDir) }
-      else if (err == null) deleteSignalBuffers(cacheDir, config)
-      val result = InitResult(
-        false, testMode, err, config.traceRatio, config.ignoreUrls, config.propagateTraceHeaderCorsUrls,
-        config.logs != null, config.metrics != null, config.deltaMetrics,
-      )
-      if (err == null) {
-        try { instance = OtelCore(config, context, testMode, distroVersion) } catch (e: Exception) {
-          return InitResult(false, testMode, "init failed: ${e.message}").also { state = it }
-        }
+      else if (error == null) deleteSignalBuffers(cacheDir, config)
+      if (error == null) {
+        try { instance = OtelCore(config, context, testMode, distroVersion) } catch (e: Exception) { error = "init failed: ${e.message}" }
       }
-      state = result
-      return result
+      return InitResult(false, testMode, error).also { state = it }
     }
 
     fun shutdown() {
@@ -287,7 +278,5 @@ class OtelCore(val config: CoreConfig, context: Context, internal val testMode: 
       }
       core?.shutdown()
     }
-
-    @Synchronized internal fun resetForTest() { state = null; instance = null }
   }
 }

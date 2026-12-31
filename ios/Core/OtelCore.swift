@@ -10,7 +10,7 @@ final class SequentialIds: IdGenerator, @unchecked Sendable {
   private var t = 0
   private var s = 0
   init(prefix: String) { self.prefix = prefix }
-  private func pad(_ n: Int, _ w: Int) -> String { prefix + String(repeating: "0", count: w - String(n).count) + String(n) }
+  private func pad(_ n: Int, _ w: Int) -> String { prefix + String(format: "%0\(w)d", n) }
   func generateTraceId() -> TraceId { lock.withLock { t += 1; return TraceId(fromHexString: pad(t, 30)) } }
   func generateSpanId() -> SpanId { lock.withLock { s += 1; return SpanId(fromHexString: pad(s, 14)) } }
 }
@@ -56,7 +56,7 @@ private final class LazyExporter: SpanExporter, @unchecked Sendable {
 package final class OtelCore {
   package let resource: Resource
   let tracerProvider: TracerProviderSdk
-  let config: CoreConfig
+  package let config: CoreConfig
   let instrumentations: [any RNOtelInstrumentation]
   let sampler: any Sampler
   let tracerProviderBuilder: TracerProviderBuilder
@@ -197,9 +197,7 @@ package final class OtelCore {
       if !config.diskBuffering { DispatchQueue.global(qos: .utility).async(execute: deleteBufferFolders) }
       let err = validateExport(config) ?? validateTraceRatio(config.traceRatio)
       if err == nil && config.diskBuffering { deleteSignalBufferFolders(config) }
-      let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err, traceRatio: config.traceRatio,
-                              ignoreUrls: config.ignoreUrls, propagateTraceHeaderCorsUrls: config.propagateTraceHeaderCorsUrls,
-                              logs: config.logs != nil, metrics: config.metrics != nil, deltaMetrics: config.deltaMetrics)
+      let result = InitResult(alreadyInitialized: false, testMode: testMode, error: err)
       if err == nil { instance = OtelCore(config: config, instrumentations: instrumentations, testMode: testMode, distroVersion: distroVersion) }
       state = result
       return result
@@ -216,6 +214,4 @@ package final class OtelCore {
     }
     core?.shutdown()
   }
-
-  static func resetForTest() { lock.withLock { state = nil; instance = nil } }
 }
