@@ -423,6 +423,7 @@ Each has its own e2e file; the ScenariosScreen does not `forceFlush()` after `co
 | `event-emitter-listener` | a synchronous `DeviceEventEmitter` listener is a child of the emitter's span |
 | `handoff-basic` | a span crosses the seam intact |
 | `rich-span` | every attribute type, events, links, status, scope survive the seam |
+| `invalid-trace-state` | Android: one invalid trace state entry drops the whole trace state of that link, as in opentelemetry-java; the span stays |
 | `limits` | a span and a log over the limits are cut and exported with their dropped counts (iOS: only the counts of the span itself) |
 | `odd-attributes` | NaN, ±Infinity, -0, big ints, empty arrays survive the seam |
 | `export-headers` | configured export headers are sent on every request; also run with a 2 s timeout and metrics without compression: an unanswered export is given up and sent again |
