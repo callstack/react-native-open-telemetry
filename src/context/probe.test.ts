@@ -4,15 +4,17 @@ import {probeAsyncContext} from './probe';
 import {DEGRADED_ATTR, stampScope} from './scope';
 import '../setup';
 
-test('the probe is silent when context survives await, and marks tracers when it does not', async () => {
+const nativeStep = new Function('context', 'return (async () => { await null; return context.active(); })')(context);
+
+test('the probe is silent when then is patched, and marks tracers when async is native', async () => {
   const err = jest.spyOn(console, 'error').mockImplementation(() => {});
-  const scope = () => (stampScope(new TracerProvider().getTracer('t')) as any).instrumentationScope;
+  const {instrumentationScope} = stampScope(new TracerProvider().getTracer('t')) as any;
   await probeAsyncContext();
   expect(err).not.toHaveBeenCalled();
-  expect(scope().attributes).toEqual({});
+  expect(instrumentationScope.attributes).toEqual({});
 
-  context.disable();
-  await probeAsyncContext();
+  await probeAsyncContext(nativeStep);
   expect(err).toHaveBeenCalledTimes(1);
-  expect(scope().attributes).toEqual({[DEGRADED_ATTR]: true});
+  expect(String(err.mock.calls[0]?.[0])).toMatch(/await/);
+  expect(instrumentationScope.attributes).toEqual({[DEGRADED_ATTR]: true});
 });
