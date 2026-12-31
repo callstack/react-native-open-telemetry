@@ -2,6 +2,7 @@ package com.callstack.otel.core
 
 import android.app.ActivityManager
 import android.app.ActivityManager.RunningAppProcessInfo
+import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import com.margelo.nitro.callstack.otel.SeamLog
@@ -14,7 +15,7 @@ import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.logs.LoggerProvider
 import io.opentelemetry.api.metrics.MeterProvider
 import io.opentelemetry.api.trace.propagation.W3CTraceContextPropagator
-import io.opentelemetry.context.Context
+import io.opentelemetry.context.Context as OtelContext
 import io.opentelemetry.context.propagation.ContextPropagators
 import io.opentelemetry.context.propagation.TextMapPropagator
 import io.opentelemetry.exporter.otlp.http.logs.OtlpHttpLogRecordExporter
@@ -88,22 +89,24 @@ private val SESSION_ID = stringKey("session.id")
 private const val SHUTDOWN_TIMEOUT_MS = 10_000L
 private const val TEST_SCHEDULE_DELAY_SECONDS = 120L
 
-private val platformAttributes = Attributes.builder()
+private fun detectedAttributes(context: Context) = Attributes.builder()
+  .put("service.name", context.packageName)
+  .apply { context.packageManager.getPackageInfo(context.packageName, 0).versionName?.let { put("service.version", it) } }
   .put("os.type", "linux")
   .put("os.name", "Android")
   .put("os.version", Build.VERSION.RELEASE)
   .put("android.os.api_level", Build.VERSION.SDK_INT.toString())
   .put("device.manufacturer", Build.MANUFACTURER)
   .put("device.model.identifier", Build.MODEL)
-  .build()
 
-class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val testMode: Boolean = false, distroVersion: String = "unknown") {
+class OtelCore(val config: CoreConfig, context: Context, internal val testMode: Boolean = false, distroVersion: String = "unknown") {
+  private val cacheDir = context.cacheDir
   val resource: Resource = Resource.getDefault().merge(
     Resource.create(
-      platformAttributes.toBuilder()
+      detectedAttributes(context)
         .putAll(config.resourceAttributes)
-        .put("service.name", config.serviceName)
-        .apply { config.serviceVersion?.let { put("service.version", it) } }
+        .apply { if (config.serviceName.isNotEmpty()) put("service.name", config.serviceName) }
+        .apply { if (!config.serviceVersion.isNullOrEmpty()) put("service.version", config.serviceVersion) }
         .put("telemetry.distro.name", DISTRO_NAME)
         .put("telemetry.distro.version", distroVersion)
         .build(),
@@ -207,7 +210,7 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val 
   }
 
   fun handOffLogs(logs: Array<SeamLog>) {
-    logProcessor?.let { for (log in logs) it.onEmit(Context.root(), JsLogRecord(log, resource)) }
+    logProcessor?.let { for (log in logs) it.onEmit(OtelContext.root(), JsLogRecord(log, resource)) }
   }
 
   fun handOffMetrics(metrics: Array<SeamScopeMetrics>) {
@@ -252,12 +255,13 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val 
 
     @Synchronized fun initialize(
       config: CoreConfig?,
-      cacheDir: File,
+      context: Context,
       testMode: Boolean = false,
       distroVersion: String = "unknown",
     ): InitResult {
       state?.let { return it.copy(alreadyInitialized = true) }
       if (config == null) return InitResult(false, testMode, "not initialized: no config")
+      val cacheDir = context.cacheDir
       val err = validateExport(config) ?: validateTraceRatio(config.traceRatio)
       if (!config.diskBuffering) onCleanupThread { deleteBuffers(cacheDir) }
       else if (err == null) deleteSignalBuffers(cacheDir, config)
@@ -266,7 +270,7 @@ class OtelCore(val config: CoreConfig, private val cacheDir: File, internal val 
         config.logs != null, config.metrics != null, config.deltaMetrics,
       )
       if (err == null) {
-        try { instance = OtelCore(config, cacheDir, testMode, distroVersion) } catch (e: Exception) {
+        try { instance = OtelCore(config, context, testMode, distroVersion) } catch (e: Exception) {
           return InitResult(false, testMode, "init failed: ${e.message}").also { state = it }
         }
       }

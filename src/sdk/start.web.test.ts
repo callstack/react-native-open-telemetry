@@ -208,6 +208,31 @@ test('resource, user processors and the global provider', () => {
   });
 });
 
+test('the resource says which browser it came from, and the app can change it', () => {
+  const userAgentData = {platform: 'macOS', mobile: false, brands: [{brand: 'Chromium', version: '150'}]};
+  jest.replaceProperty(globalThis, 'navigator', {userAgent: 'Mozilla/5.0', language: 'en-US', userAgentData} as any);
+  Object.assign(globalThis, {window: {}, document: {addEventListener: () => {}}});
+  try {
+    const exporter = new InMemorySpanExporter();
+    const h = startReactNativeSdk({
+      ...CONFIG,
+      resourceAttributes: {'user_agent.original': 'redacted'},
+      spanProcessors: [new SimpleSpanProcessor({exporter})],
+    });
+    h.tracerProvider.getTracer('t').startSpan('s').end();
+    expect(exporter.getFinishedSpans()[0]!.resource.attributes).toMatchObject({
+      'browser.platform': 'macOS',
+      'browser.brands': ['Chromium 150'],
+      'browser.mobile': false,
+      'browser.language': 'en-US',
+      'user_agent.original': 'redacted',
+    });
+  } finally {
+    delete (globalThis as any).window;
+    delete (globalThis as any).document;
+  }
+});
+
 test('test mode: 0a ids', () => {
   process.env.OTEL_TEST_MODE = '1';
   const exporter = new InMemorySpanExporter();

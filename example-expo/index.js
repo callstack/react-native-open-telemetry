@@ -5,7 +5,7 @@ import {exportConfig, startSdk} from '../example/src/instrumentations';
 const webOption = name => (Platform.OS === 'web' ? new URLSearchParams(location.search).get(name) : null);
 
 if (webOption('start') !== 'later') startSdk({
-  serviceName: 'verify',
+  ...(Platform.OS === 'web' ? {serviceName: 'verify'} : {resourceAttributes: {'service.name': 'verify'}}),
   exportConfig: {
     ...exportConfig,
     ...(webOption('logs') === 'off' && {logs: undefined}),

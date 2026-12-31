@@ -99,7 +99,6 @@ startReactNativeSdk({
     new ErrorsInstrumentation(),
   ],
   serviceName: 'my-app',
-  serviceVersion: '1.0.0',
   resourceAttributes: {
     'deployment.environment.name': 'production',
   },
@@ -120,6 +119,20 @@ startReactNativeSdk({
 });
 ```
 
+On Android and iOS, `serviceName` and `serviceVersion` are optional: they default to the ID and version of the [installed app](core/sessions.md#app-and-device). On web, `serviceName` is required and there is no version to detect. Set it yourself, for example from `package.json`:
+
+```ts
+import { Platform } from 'react-native';
+import { version } from './package.json';
+
+startReactNativeSdk({
+  serviceVersion: Platform.OS === 'web' ? version : undefined,
+  // …
+});
+```
+
+This puts the whole `package.json` in your bundle, which anyone can read on web.
+
 ## Start in native code (recommended)
 
 To also measure the app start, and catch crashes that happen before your JS runs, start the SDK in native code first. Keep `startReactNativeSdk`, which records what your JS does. If Expo generates your native folders, starting only in JS is simpler.
@@ -139,7 +152,6 @@ class MainApplication : Application(), ReactApplication {
         // Start the SDK, before loadReactNative(this)
         RNOtel.start(this) {
             serviceName = "my-app"
-            serviceVersion = "1.0.0"
             resourceAttributes = mapOf("deployment.environment.name" to "production")
             instrumentations = listOf(
                 AppStartInstrumentation(),
@@ -167,7 +179,6 @@ import ReactNativeOpenTelemetryCore
 // AppDelegate, application(_:didFinishLaunchingWithOptions:), before React Native starts
 RNOtel.start { c in
   c.serviceName = "my-app"
-  c.serviceVersion = "1.0.0"
   c.instrumentations = [
     AppStartInstrumentation(),
     LifecycleInstrumentation(),

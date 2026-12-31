@@ -62,12 +62,18 @@ const pinScope = (scope: any) => {
 };
 
 const PLATFORM_ATTRIBUTES = [
+  'browser.brands', 'browser.language', 'browser.mobile', 'browser.platform', 'user_agent.original',
   'android.os.api_level', 'device.manufacturer', 'device.model.identifier', 'os.name', 'os.type', 'os.version',
   'telemetry.distro.name', 'telemetry.distro.version', 'telemetry.sdk.language', 'telemetry.sdk.name', 'telemetry.sdk.version',
 ];
 
-const withoutPlatform = (resource: any) =>
-  resource?.attributes ? {...resource, attributes: resource.attributes.filter((a: any) => !PLATFORM_ATTRIBUTES.includes(a.key))} : resource;
+const EXAMPLE_APP_VERSION = '1.0';
+
+const isDetected = ({key, value}: any) =>
+  PLATFORM_ATTRIBUTES.includes(key) || (key === 'service.version' && value.stringValue === EXAMPLE_APP_VERSION);
+
+const withoutDetected = (resource: any) =>
+  resource?.attributes ? {...resource, attributes: resource.attributes.filter((a: any) => !isDetected(a))} : resource;
 
 export const LIFECYCLE_EVENTS = 'react-native-open-telemetry/lifecycle';
 export const START_SPANS = 'io.opentelemetry.lifecycle';
@@ -238,7 +244,7 @@ function merge(requests: OtlpJson[], signal: typeof SPANS | typeof LOGS | typeof
   const resources: any[] = [];
   for (const req of requests)
     for (const rs of req[signal.resources] ?? []) {
-      const resource = withoutPlatform(rs.resource);
+      const resource = withoutDetected(rs.resource);
       let r = resources.find(
         x => eq(x.resource, resource) && x.schemaUrl === rs.schemaUrl,
       );

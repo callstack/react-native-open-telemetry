@@ -2,12 +2,13 @@ import '../setup';
 import {OTLPLogExporter} from '@opentelemetry/exporter-logs-otlp-proto';
 import {OTLPMetricExporter} from '@opentelemetry/exporter-metrics-otlp-proto';
 import {OTLPTraceExporter} from '@opentelemetry/exporter-trace-otlp-proto';
-import {defaultResource, resourceFromAttributes} from '@opentelemetry/resources';
+import {defaultResource, detectResources, resourceFromAttributes} from '@opentelemetry/resources';
 import {BatchLogRecordProcessor, LoggerProvider} from '@opentelemetry/sdk-logs';
 import {BatchSpanProcessor, RandomIdGenerator, TracerProvider} from '@opentelemetry/sdk-trace';
 import {isTestModeBuild, sequentialIds, sequentialSessionId, TEST_SESSION_TIMEOUTS} from '../internal/testMode';
 import pkg from 'react-native-open-telemetry/package.json';
 import {attachAppStart} from './appStart.web';
+import {browserDetector} from './browserDetector';
 import {signals, type SdkConfig, type SdkHandle, type SignalExport} from './config';
 import {globalAttributesProcessor} from './globalAttributes';
 import {createMeterProvider} from './metrics';
@@ -48,7 +49,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   }
   const testMode = isTestModeBuild();
   const {serviceName, serviceVersion, resourceAttributes, spanProcessors = [], logRecordProcessors = [], views, session} = config;
-  const resource = defaultResource().merge(resourceFromAttributes({
+  const resource = defaultResource().merge(detectResources({detectors: [browserDetector]})).merge(resourceFromAttributes({
     ...resourceAttributes,
     'service.name': serviceName,
     ...(serviceVersion ? {'service.version': serviceVersion} : {}),

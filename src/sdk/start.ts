@@ -27,9 +27,9 @@ const toSeamSignal = ({url, headers, timeoutMillis, compression}: SignalExport):
 
 function toSeamConfig(c: SdkConfig): SeamConfig | undefined {
   const {traces, logs, metrics} = signals(c.exportConfig);
-  if (!c.serviceName || !(traces || logs || metrics)) return undefined;
+  if (!(traces || logs || metrics)) return undefined;
   return {
-    serviceName: c.serviceName,
+    serviceName: c.serviceName ?? '',
     ...(c.serviceVersion ? {serviceVersion: c.serviceVersion} : {}),
     resourceAttributes: attrs(c.resourceAttributes),
     instrumentations: nativeNames(c.instrumentations),
@@ -72,7 +72,7 @@ function start(config: SdkConfig | undefined): SdkHandle {
   if (result.error) {
     if (result.alreadyInitialized) return noopHandle();
     if (config && !seam) {
-      console.error(`${TAG} serviceName and a url in exportConfig.traces, logs or metrics are required to initialize native; telemetry is off.`);
+      console.error(`${TAG} a url in exportConfig.traces, logs or metrics is required to initialize native; telemetry is off.`);
     } else {
       console.error(`${TAG} native init failed; telemetry is off: ${result.error}`);
     }

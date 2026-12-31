@@ -195,12 +195,20 @@ test('init error returns a no-op handle and logs once', () => {
   expect(isNoop(h)).toBe(true);
 });
 
+test('without a serviceName, native is still initialized', () => {
+  const {calls} = fakeOtel();
+  const h = startReactNativeSdk({exportConfig: CONFIG.exportConfig});
+  expect(calls).toMatchObject([{serviceName: ''}]);
+  expect(isNoop(h)).toBe(false);
+  expect(err).not.toHaveBeenCalled();
+});
+
 test('a partial config names the missing fields, not native\'s "no config"', () => {
   const {calls} = fakeOtel();
   expect(isNoop(startReactNativeSdk({serviceName: 'shop'}))).toBe(true);
   expect(calls).toEqual([undefined]);
   expect(err).toHaveBeenCalledTimes(1);
-  expect(String(err.mock.calls[0])).toMatch(/serviceName and a url in exportConfig\.traces, logs or metrics are required/);
+  expect(String(err.mock.calls[0])).toMatch(/a url in exportConfig\.traces, logs or metrics is required/);
 });
 
 test('a failed native-first init (sticky) was reported by native: no second report', () => {
